@@ -165,6 +165,7 @@ stylesheet sets must reach 4.5:1 in both themes, or the gate fails naming it.
 ```bash
 npm ci
 npm run verify   # build:tokens → typecheck → prettier:check → lint → lint:styles → drift:verify → test
+npx --yes knip@6.46.1   # unused files, exports and dependencies; build / ci runs it after verify
 npm run build-storybook   # the Storybook; this checkout's is built by storybook / ci on a PR, deploy-pages.yml on main
 ```
 

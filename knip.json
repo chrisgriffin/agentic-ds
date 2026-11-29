@@ -4,8 +4,5 @@
     "components/*/index.ts",
     "scripts/init.mjs",
     ".claude/hooks/design-delta-verify.mjs"
-  ],
-  "ignoreIssues": {
-    "components/*/index.ts": ["exports", "types"]
-  }
+  ]
 }

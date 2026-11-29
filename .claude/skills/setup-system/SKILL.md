@@ -142,7 +142,9 @@ ADR's text as written (step 4).
 
 1. Run `npx prettier --write .`: a deleted table row leaves its table's
    columns misaligned.
-2. Run `npm run verify` and fix what fails until it passes. Fix the cause:
+2. Run `npm run verify`, then `npx --yes knip@6.46.1`, and fix what fails
+   until both pass: deleting examples can leave an export or a file nothing
+   uses, and `build / ci` runs both. Fix the cause:
    never loosen a lint rule, a test or a `design-delta.json` severity.
 3. Run `npm run build-storybook`. The gate checks the text pairs component
    stylesheets set; anything else on a page is only checked in a browser, so

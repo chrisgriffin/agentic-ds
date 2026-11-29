@@ -177,6 +177,17 @@ test("the copy keeps its managed skills, npm run update:skills and its test, and
   assert.equal(pkg.skillsFrom, "https://github.com/chrisgriffin/agentic-ds.git")
 })
 
+test("the copy's knip.json drops the entry for the init script it no longer has", () => {
+  const knip = JSON.parse(readFileSync(path.join(copy, "knip.json"), "utf8"))
+  assert.ok(!existsSync(path.join(copy, "scripts/init.mjs")))
+  assert.ok(!knip.entry.includes("scripts/init.mjs"), "knip.json keeps it")
+  for (const entry of knip.entry)
+    assert.ok(
+      entry.includes("*") || existsSync(path.join(copy, entry)),
+      `knip.json names ${entry}, which the copy does not have`,
+    )
+})
+
 test("the copy has no demo or demo:clean script, which run the cli/ init removes", () => {
   assert.equal(pkg.scripts.demo, undefined)
   assert.equal(pkg.scripts["demo:clean"], undefined)
