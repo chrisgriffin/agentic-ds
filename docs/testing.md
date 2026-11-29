@@ -13,7 +13,7 @@ The tests prove that the token build emits what the components may use and nothi
 
 ## Running tests
 
-`build-check.yml` runs `npm run verify`, which is these seven in order:
+`build-check.yml` runs `npm run verify` and then `npx --yes knip@6.46.1` (an unused file, export or dependency fails it; `knip.json` declares the entry points Knip cannot see); run both before pushing. `npm run verify` is these seven in order:
 
 - `npm run build:tokens` — Terrazzo over `tokens/json`, then the primitive inlining; the later steps read its output.
 - `npm run typecheck` — `tsc --noEmit` over the program `tsconfig.json` includes: `components`, `.storybook` (named by its `.storybook/**/*` glob, since `tsc` skips a dot-directory a bare name reaches), `test-utils` (the gate's own tests), `types`, `vitest.setup.ts`, and from `tokens/scripts` only `build-manifest.d.mts`, its `.mjs` scripts being plain ESM outside the program; a type error fails it, naming the file and the line.

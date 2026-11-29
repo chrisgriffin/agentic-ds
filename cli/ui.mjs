@@ -5,7 +5,7 @@
 // terminal with NO_COLOR unset; piped, as in the tests and CI, it is plain text.
 import { stripVTControlCharacters, styleText } from "node:util"
 
-export const colored = stream => Boolean(stream.isTTY) && !process.env.NO_COLOR
+const colored = stream => Boolean(stream.isTTY) && !process.env.NO_COLOR
 
 // styleText checks the stream itself only from Node 22.13, so the check is ours.
 const painter = stream => (format, text) =>

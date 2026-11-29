@@ -69,10 +69,11 @@ npm run build:tokens      # tokens/json → tokens/css/tokens.css
 npm run storybook         # the stories and the two system pages
 npm run drift:verify      # every contract against its code and styles
 npm run scaffold -- name  # a new component directory plus a draft contract
-npm run verify            # the gate CI runs as build / ci; Storybook builds in storybook / ci
+npm run verify            # the first half of build / ci; Storybook builds in storybook / ci
+npx --yes knip@6.46.1     # the second half of build / ci: unused files, exports and dependencies
 ```
 
-The gate CI runs, and the one to run before pushing, is `npm run verify`: `build:tokens`, `typecheck`, `prettier:check`, `lint`, `lint:styles`, `drift:verify` and `test`, in that order. `storybook / ci` is the only check that builds this checkout's Storybook (`npm run build:tokens && npm run build-storybook`)<!-- init -->; `init / ci` builds the renamed copy's<!-- /init -->, and `deploy-pages.yml` builds it again on a push to `main`.
+The gate CI runs as `build / ci`, and the pair to run before pushing, is `npm run verify` (`build:tokens`, `typecheck`, `prettier:check`, `lint`, `lint:styles`, `drift:verify` and `test`, in that order) and then `npx --yes knip@6.46.1`, which fails on an unused file, export or dependency (`knip.json` declares the entry points it cannot see). `storybook / ci` is the only check that builds this checkout's Storybook (`npm run build:tokens && npm run build-storybook`)<!-- init -->; `init / ci` builds the renamed copy's<!-- /init -->, and `deploy-pages.yml` builds it again on a push to `main`.
 
 ## Where to look next
 

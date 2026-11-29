@@ -221,6 +221,15 @@ if (figma) {
   changed.add("design-delta.json")
 }
 
+// knip.json declares this script as an entry point, and the script leaves the
+// copy below: its entry goes now, before the format step, or every build / ci
+// run in the copy prints Knip's "no matches" hint for it.
+const knipConfig = path.join(root, "knip.json")
+const knip = JSON.parse(readFileSync(knipConfig, "utf8"))
+knip.entry = knip.entry.filter(entry => entry !== self)
+writeFileSync(knipConfig, JSON.stringify(knip, null, 2) + "\n")
+changed.add("knip.json")
+
 // The README section that describes this script goes with it, and so does every
 // passage marked <!-- init --> ... <!-- /init -->: the docs that name this script
 // or its check would otherwise describe files a copy no longer has.

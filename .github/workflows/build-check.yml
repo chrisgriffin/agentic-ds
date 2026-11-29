@@ -33,5 +33,6 @@ jobs:
       docs_owed: ""
       docs_only_paths: docs/** .github/CODEOWNERS
       run: npm run verify
+      knip: true
     secrets:
       NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
