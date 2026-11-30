@@ -1,8 +1,21 @@
-# agentic-ds — context for Claude
+# Claude Instructions — agentic-ds
 
-A template for a design system a coding agent can work in without drifting from its tokens and contracts. How it works, for a person: [README.md](README.md).
+A template for a design system a coding agent can work in without drifting from its tokens and contracts.
+How it works, for a person: [`docs/architecture.md`](docs/architecture.md).
 
-## Commands
+<!-- init -->The fleet rules (spec, branch, commit, PR, and how a CI stub on [chrisgriffin/workflows](https://github.com/chrisgriffin/workflows) couples to check names and rulesets) are the fleet's shared `build.md` and `_conventions.md`, laid as `.agents/` where the build loop runs; this file never restates them.<!-- /init -->
+
+## Verify gate
+
+The gate, `build / ci`, runs `npm run verify` and then `npx --yes knip@6.46.1`, which fails on an unused file, export or dependency; run both before opening a PR. `storybook / ci` is the only check that builds this checkout's Storybook<!-- init --> (`init / ci` builds the renamed copy's)<!-- /init -->, and `deploy-pages.yml` builds it again on a push to `main` to deploy it.
+
+## Integration branch
+
+`develop`. `main` is the release branch: each push to `develop` refreshes the
+rolling `release/next` PR, and merging it cuts the release; never hand-bump
+`version`. How: [`docs/releasing.md`](docs/releasing.md).
+
+## Repo rules
 
 ```bash
 npm run build:tokens      # tokens/json → tokens/css/tokens.css (semantic --ads-* only)
@@ -11,8 +24,21 @@ npm run scaffold -- name  # a new component directory plus a draft contract
 npm run storybook         # the stories, the Tokens page, the Design Drift page
 npm run typecheck         # tsc --noEmit: components, tokens/scripts, .storybook, test-utils, types, vitest.setup.ts
 npm run verify            # the first half of build / ci, typecheck included; Storybook builds in storybook / ci
-npx --yes knip@6.46.1     # the second half of build / ci: unused files, exports and dependencies
 ```
+
+Accessibility: every component test calls `expectNoViolations` (`test-utils/axe.ts`, axe-core in jsdom), so a violation fails the gate; fix the component, never the rule.
+jsdom cannot measure contrast, so `tokens/scripts/contrast.test.mjs` holds every text pair a component stylesheet sets to 4.5:1 in both themes; fix the token, never the bar. The Storybook a11y addon only shows a panel and fails nothing.
+
+## Architecture — the couplings no check catches
+
+| If you touch                                              | Then                                                                                                                    |
+| --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `PREFIX` in `tokens/scripts/source.mjs`                   | `conventions.cssVarPrefix` in `design-delta.json`, and every `--ads-*` reference in `components/**` and `.storybook/**` |
+| a font family in `tokens/json/primitives/typography.json` | the font links in `.storybook/preview-head.html`                                                                        |
+| a semantic token's `$extensions.mode`                     | `modeSelectors` in `terrazzo.config.mjs`, and the theme test in `tokens/scripts/tokens.test.mjs`                        |
+| a prop or an element in `<name>.tsx`                      | `<name>.contract.json` (props, anatomy) and `<name>.figma.tsx`; `npm run drift:verify` reports the first two            |
+| a job name in `.github/workflows/*.yml`                   | the check list in `docs/releasing.md`                                                                                   |
+| `components/badge/*`                                      | the templates in `scripts/scaffold-component.mjs`, which copy its shape                                                 |
 
 ## Non-negotiable invariants
 
@@ -27,17 +53,6 @@ npx --yes knip@6.46.1     # the second half of build / ci: unused files, exports
 
 Code Connect: `<name>.figma.tsx` carries a placeholder file key until the Figma file is set with `init --figma-file <key>`; then every component maps its real node, and `design-delta` compares the contract against the design side too.
 
-## Architecture — the couplings no check catches
-
-| If you touch                                              | Then                                                                                                                    |
-| --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `PREFIX` in `tokens/scripts/source.mjs`                   | `conventions.cssVarPrefix` in `design-delta.json`, and every `--ads-*` reference in `components/**` and `.storybook/**` |
-| a font family in `tokens/json/primitives/typography.json` | the font links in `.storybook/preview-head.html`                                                                        |
-| a semantic token's `$extensions.mode`                     | `modeSelectors` in `terrazzo.config.mjs`, and the theme test in `tokens/scripts/tokens.test.mjs`                        |
-| a prop or an element in `<name>.tsx`                      | `<name>.contract.json` (props, anatomy) and `<name>.figma.tsx`; `npm run drift:verify` reports the first two            |
-| a job name in `.github/workflows/*.yml`                   | the branch ruleset on GitHub, which requires each check by name (admin-only), and the check list in `docs/releasing.md` |
-| `components/badge/*`                                      | the templates in `scripts/scaffold-component.mjs`, which copy its shape                                                 |
-
 ## Agent layer
 
 - `.claude/settings.json` wires three hooks: `bash-guard.sh` before every Bash call, `post-edit-check.sh` (Prettier, ESLint, and Stylelint on CSS) and `design-delta-verify.mjs` after every edit. A failing hook feeds its text back; fix the cause, never the hook.
@@ -45,10 +60,3 @@ Code Connect: `<name>.figma.tsx` carries a placeholder file key until the Figma 
 - `.claude/skills/agentic-ds-add-component/`, `agentic-ds-add-token/` and `agentic-ds-change-theme/` are the procedures for those three changes, named for the system so they never collide with another skill; read the one that fits before starting. `npm run update:skills` (`scripts/update-skills.mjs`) refreshes every skill that carries its managed line; delete that line to keep your own edits.
 - Where an `agentic-ds-*` skill and an engine stub (`design-delta-token`, `design-delta-author`, `design-delta-build`) both fit a change, the `agentic-ds-*` skill takes precedence: it carries this system's primitive-then-semantic and both-themes rules, which the engine's generic procedures do not.
 - `npm run mcp` (`scripts/mcp.mjs`, connected by `.mcp.json`) is the system's MCP server, read-only: `get_component_usage`, `get_theme_tokens` and `get_rules`, plus every `design-delta mcp` tool (contracts, tokens, drift), passed through.
-
-## CI
-
-Every workflow in `.github/workflows/` is a thin stub calling a reusable workflow in the public [chrisgriffin/workflows](https://github.com/chrisgriffin/workflows) repo at its `v1` tag, except the Pages deploy, which is GitHub's standard one<!-- init -->, and `publish.yml`, which publishes the create command to npm<!-- /init -->.
-The gate, `build / ci`, runs `npm run verify` and then `npx --yes knip@6.46.1`, which fails on an unused file, export or dependency; run both before pushing. `storybook / ci` is the only check that builds this checkout's Storybook<!-- init --> (`init / ci` builds the renamed copy's)<!-- /init -->, and `deploy-pages.yml` builds it again on a push to `main` to deploy it.
-Accessibility: every component test calls `expectNoViolations` (`test-utils/axe.ts`, axe-core in jsdom), so a violation fails the gate; fix the component, never the rule.
-jsdom cannot measure contrast, so `tokens/scripts/contrast.test.mjs` holds every text pair a component stylesheet sets to 4.5:1 in both themes; fix the token, never the bar. The Storybook a11y addon only shows a panel and fails nothing.
