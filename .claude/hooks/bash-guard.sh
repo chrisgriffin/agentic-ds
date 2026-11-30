@@ -18,7 +18,7 @@ let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{
 [ -z "$cmd" ] && exit 0
 
 block() {
-  echo "BLOCKED by .claude/hooks/bash-guard.sh: $1" >&2
+  echo "BLOCKED by bash-guard.sh: $1" >&2
   exit 2
 }
 

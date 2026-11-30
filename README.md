@@ -191,7 +191,7 @@ holds every `.css` file to the token tier (a color, size or font that is not a
 
 `.claude/settings.json` wires three hooks: `bash-guard.sh` before every Bash
 call (no force push, no push to `main`), `post-edit-check.sh` after every
-edit (Prettier, and Stylelint on CSS), and `design-delta-verify.mjs`, which
+edit (Prettier, ESLint, and Stylelint on CSS), and `design-delta-verify.mjs`, which
 `design-delta dock` generates and which runs the gate after every edit so an
 agent sees drift before it finishes. `.claude/skills/design-delta/` is the
 dock's router stub, and each `design-delta-*` folder beside it a stub for
