@@ -24,8 +24,11 @@ let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{
 # eslint resolves its config's modules from the cwd, so a session rooted in
 # the main clone would lint a worktree file with the main clone's
 # node_modules. Each tool runs from the nearest ancestor of the file
-# that installs it, else from $CLAUDE_PROJECT_DIR if that does; a tool neither
-# installs is skipped, never fetched or taken from a global install by npx.
+# that installs it; a tool no ancestor installs is skipped, never fetched or
+# taken from a global install by npx. There is no $CLAUDE_PROJECT_DIR
+# fallback (ops#2651): a file under the project dir already reaches its
+# node_modules as an ancestor, and one outside it (a scratchpad or memory
+# note) is not the project's to lint.
 dir=${file%/*}
 tool_root() {
   d=$dir
@@ -34,8 +37,6 @@ tool_root() {
     [ -z "$d" ] || [ "$d" = / ] && break
     d=${d%/*}
   done
-  [ -n "$CLAUDE_PROJECT_DIR" ] && [ -x "$CLAUDE_PROJECT_DIR/node_modules/.bin/$1" ] &&
-    { echo "$CLAUDE_PROJECT_DIR"; return 0; }
   return 1
 }
 
@@ -64,7 +65,7 @@ Run: npx prettier --write \"$file\""
     out=$(run prettier --check "$file" 2>&1) || fail "$out
 Run: npx prettier --write \"$file\""
     out=$(run stylelint "$file" 2>&1) || fail "$out
-Try: npm run lint:styles:fix"
+Run: npx stylelint --fix \"$file\""
     ;;
   *.md|*.mdx|*.json)
     out=$(run prettier --check "$file" 2>&1) || fail "$out
