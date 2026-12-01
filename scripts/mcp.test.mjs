@@ -308,6 +308,55 @@ test("a design-delta call that hangs is an error, and the own tools still answer
   assert.deepEqual(ping.result, {})
 })
 
+test("#107 a hung design-delta costs one timeout, and later calls fail at once", () => {
+  const timeout = 1500
+  const started = Date.now()
+  const [, , first, second, third, rules, ping] = runCopy(
+    [
+      { id: 1, method: "initialize", params: {} },
+      { id: 2, method: "tools/list" },
+      { id: 3, method: "tools/call", params: { name: "slow_tool" } },
+      { id: 4, method: "tools/call", params: { name: "slow_tool" } },
+      { id: 5, method: "tools/call", params: { name: "slow_tool" } },
+      { id: 6, method: "tools/call", params: { name: "get_rules" } },
+      { id: 7, method: "ping" },
+    ],
+    {
+      delta: fakeDelta({ tools: [tool("slow_tool")], onCall: "" }),
+      env: { MCP_DELTA_TIMEOUT_MS: String(timeout) },
+    },
+  )
+  const elapsed = Date.now() - started
+  assert.match(resultText(first).error, /did not answer tools\/call/)
+  for (const later of [second, third]) {
+    assert.equal(later.result.isError, true)
+    assert.match(resultText(later).error, /unavailable/)
+  }
+  assert.equal(rules.result.isError, false)
+  assert.deepEqual(ping.result, {})
+  // One timeout, not three: the later calls never wait on the hung child.
+  assert.ok(elapsed < timeout * 2, `took ${elapsed} ms`)
+})
+
+test("#107 a manifest build that hangs is an error, and the server still answers after it", () => {
+  const [tokens, ping] = runCopy(
+    [
+      { id: 1, method: "tools/call", params: { name: "get_theme_tokens" } },
+      { id: 2, method: "ping" },
+    ],
+    {
+      files: {
+        "tokens/scripts/build-manifest.mjs":
+          "setInterval(() => {}, 1000)\nexport default {}\n",
+      },
+      env: { MCP_MANIFEST_TIMEOUT_MS: "500" },
+    },
+  )
+  assert.equal(tokens.result.isError, true)
+  assert.match(resultText(tokens).error, /did not finish within 500 ms/)
+  assert.deepEqual(ping.result, {})
+})
+
 // The stand-in exits at once and leaves its stdout to a process that writes
 // the reply later: the child's `exit` comes before its stdout is drained.
 test("a design-delta that exits before its stdout drains still has its reply read", () => {

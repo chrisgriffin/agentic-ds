@@ -14,7 +14,11 @@ import { fileURLToPath } from "node:url"
 const PROTOCOL_VERSION = "2024-11-05"
 // How long design-delta's server gets to answer the handshake or one call
 // before the asker is told it did not, so a hung child never stops the queue.
+// After one timeout the child is stopped and its tools fail at once (#107).
 const DELTA_TIMEOUT_MS = Number(process.env.MCP_DELTA_TIMEOUT_MS) || 30_000
+// How long get_theme_tokens's manifest build gets before it is an error.
+const MANIFEST_TIMEOUT_MS =
+  Number(process.env.MCP_MANIFEST_TIMEOUT_MS) || 30_000
 const root = fileURLToPath(new URL("..", import.meta.url))
 const read = rel => readFileSync(path.join(root, rel), "utf8")
 const { name, version } = JSON.parse(read("package.json"))
@@ -116,17 +120,29 @@ const own = {
   // A fresh node each call: an import here would be cached, and an edited
   // token source would not be read.
   get_theme_tokens({ prefix } = {}) {
-    const manifest = JSON.parse(
-      execFileSync(
+    let built
+    try {
+      built = execFileSync(
         process.execPath,
         [
           "--input-type=module",
           "-e",
           'import m from "./tokens/scripts/build-manifest.mjs"; process.stdout.write(JSON.stringify(m))',
         ],
-        { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
-      ),
-    )
+        {
+          cwd: root,
+          encoding: "utf8",
+          stdio: ["ignore", "pipe", "pipe"],
+          timeout: MANIFEST_TIMEOUT_MS,
+        },
+      )
+    } catch (error) {
+      if (error.code !== "ETIMEDOUT") throw error
+      return {
+        error: `the token manifest build did not finish within ${MANIFEST_TIMEOUT_MS} ms`,
+      }
+    }
+    const manifest = JSON.parse(built)
     // The manifest keeps colors, the tokens that change with the theme, in
     // its themes, and every other semantic token, one value, in semantic.
     const colors = Object.keys(manifest.themes.light).map(name => ({
@@ -177,12 +193,14 @@ const startDelta = () =>
         const id = ++next
         const timer = setTimeout(() => {
           waiting.delete(id)
-          answer({
-            error: {
-              code: -32603,
-              message: `design-delta mcp did not answer ${method} within ${DELTA_TIMEOUT_MS} ms`,
-            },
-          })
+          const message = `design-delta mcp did not answer ${method} within ${DELTA_TIMEOUT_MS} ms`
+          answer({ error: { code: -32603, message } })
+          // A child that hung once is not asked again: each later call would
+          // wait out the full timeout too, holding the queue behind it.
+          fail(
+            `${message}, so its tools are unavailable until this server restarts`,
+          )
+          child.kill()
         }, DELTA_TIMEOUT_MS)
         timer.unref()
         waiting.set(id, message => {
