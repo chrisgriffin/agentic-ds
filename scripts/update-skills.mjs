@@ -61,17 +61,14 @@ function main(args) {
     // other: the source's name is its repository's, this system's is its
     // package's. The source itself, with no skillsFrom, maps nothing. The
     // source names its repository in its own package.json, so a clone in a
-    // folder of any name maps the same (#106); a source with none falls back
-    // to the last segment of --from.
-    const sourcePkg = path.join(clone, "package.json")
-    const url = existsSync(sourcePkg)
-      ? JSON.parse(readFileSync(sourcePkg, "utf8")).repository?.url
-      : undefined
-    const upstream = path
-      .basename(typeof url === "string" ? url : from)
-      .replace(/\.git$/, "")
+    // folder of any name maps the same (#106), whether as `repository.url` or
+    // npm's string shorthand (`github:someone/source`). A source whose
+    // package.json is missing, does not parse, or yields no name falls back to
+    // the last segment of --from; a name that is still empty maps nothing.
+    const upstream =
+      repositoryName(path.join(clone, "package.json")) || lastSegment(from)
     const own = (pkg.skillsFrom && pkg.name) || upstream
-    const mapped = text => text.replaceAll(upstream, own)
+    const mapped = text => (upstream ? text.replaceAll(upstream, own) : text)
     const skills = path.join(clone, ".claude/skills")
     const names = existsSync(skills) ? readdirSync(skills).sort() : []
     for (const name of names) {
@@ -94,6 +91,32 @@ function main(args) {
   } finally {
     rmSync(clone, { recursive: true, force: true })
   }
+}
+
+// The last path segment of a URL, path or `host:owner/name` shorthand,
+// without a trailing `.git`; "" when there is none.
+const lastSegment = value =>
+  (
+    String(value)
+      .trim()
+      .split(/[/\\:]/)
+      .filter(Boolean)
+      .at(-1) ?? ""
+  ).replace(/\.git$/, "")
+
+// The repository name a source's package.json names, from `repository.url` or
+// a string `repository`; "" when the file is missing, does not parse, or names
+// none.
+function repositoryName(file) {
+  if (!existsSync(file)) return ""
+  let repository
+  try {
+    repository = JSON.parse(readFileSync(file, "utf8"))?.repository
+  } catch {
+    return ""
+  }
+  const url = typeof repository === "string" ? repository : repository?.url
+  return typeof url === "string" ? lastSegment(url) : ""
 }
 
 // Run, not imported (the test imports MANAGED); realpath, since a temp

@@ -42,7 +42,8 @@ const GIT_ENV = {
 
 // `t` is the running test: the stand-in folder is removed when it ends.
 // `env` replaces GIT_ENV for setup's own git calls (the config test below).
-// `folder` names the source's folder; `sourcePkg`, when set, is its package.json.
+// `folder` names the source's folder; `sourcePkg`, when set, is its package.json
+// (a string is written as it is, so a test can hand it text that does not parse).
 function setup(
   t,
   { pkg = {}, env = GIT_ENV, folder = "source", sourcePkg } = {},
@@ -50,7 +51,11 @@ function setup(
   const base = mkdtempSync(path.join(tmpdir(), "update-skills-test-"))
   t.after(() => rmSync(base, { recursive: true, force: true }))
   const source = path.join(base, folder)
-  if (sourcePkg) write(source, { "package.json": JSON.stringify(sourcePkg) })
+  if (sourcePkg !== undefined)
+    write(source, {
+      "package.json":
+        typeof sourcePkg === "string" ? sourcePkg : JSON.stringify(sourcePkg),
+    })
   write(source, {
     ".claude/skills/fresh/SKILL.md": managed("fresh", "new upstream"),
     ".claude/skills/stale/SKILL.md": managed("stale", "improved"),
@@ -198,6 +203,70 @@ test("#106 a --from ending in the source's name and .git still maps the same way
   )
   assert.ok(!existsSync(path.join(system, ".claude/skills/source-named")))
 })
+
+// A repository named by npm's string shorthand, or by a full URL string,
+// names the source the same way (#106).
+for (const repository of [
+  "github:someone/source",
+  "someone/source",
+  "https://github.com/someone/source.git",
+])
+  test(`#106 a string repository ${JSON.stringify(repository)} maps the source's name, whatever the folder`, t => {
+    const { source, system, run, read } = setup(t, {
+      folder: "my-fork",
+      sourcePkg: { name: "create-source", repository },
+      pkg: {
+        name: "acme",
+        skillsFrom: "https://github.com/someone/source.git",
+      },
+    })
+    const result = run("--from", source)
+    assert.equal(result.status, 0, result.stderr)
+    assert.equal(
+      read("acme-named"),
+      managed("acme-named", "then the acme-fresh step"),
+    )
+    assert.ok(!existsSync(path.join(system, ".claude/skills/source-named")))
+  })
+
+// A source package.json that names no repository falls back to --from: it
+// never maps an empty name (which would write the system's name between
+// every character) and never ends in a stack trace (#106).
+for (const [label, text] of [
+  ["an empty repository.url", JSON.stringify({ repository: { url: "" } })],
+  ["a blank repository.url", JSON.stringify({ repository: { url: "  " } })],
+  [
+    "a repository.url of only .git",
+    JSON.stringify({ repository: { url: ".git" } }),
+  ],
+  ["an empty string repository", JSON.stringify({ repository: "" })],
+  ["a non-string repository.url", JSON.stringify({ repository: { url: 7 } })],
+  ["a package.json that parses to null", "null"],
+  ["a package.json that does not parse", "{ not json"],
+])
+  test(`#106 ${label} falls back to the last segment of --from`, t => {
+    const { source, system, run, read } = setup(t, {
+      sourcePkg: text,
+      pkg: {
+        name: "acme",
+        skillsFrom: "https://github.com/someone/source.git",
+      },
+    })
+    const result = run("--from", source)
+    assert.equal(result.status, 0, result.stderr)
+    assert.equal(
+      read("acme-named"),
+      managed("acme-named", "then the acme-fresh step"),
+    )
+    assert.equal(read("fresh"), managed("fresh", "new upstream"))
+    assert.deepEqual(readdirSync(path.join(system, ".claude/skills")).sort(), [
+      "acme-named",
+      "claimed",
+      "current",
+      "fresh",
+      "stale",
+    ])
+  })
 
 test("#96 with no skillsFrom (the source itself), names are left as they are", t => {
   const { source, system, run } = setup(t, { pkg: { name: "acme" } })
