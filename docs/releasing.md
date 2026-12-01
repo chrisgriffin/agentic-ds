@@ -49,7 +49,7 @@ through `release-pr.yml`. Merging it runs steps 4 and 5 above.
 
 - The `create-agentic-ds` npm package, which `npm create agentic-ds` runs: the create command, published to the public npm registry by `publish.yml` with the `NPM_TOKEN` secret. `publish.yml` is this repo's own workflow, not a stub, and a created system does not receive it: `scripts/init.mjs` removes it and sets the system's `package.json` to its own name and `private`.
 - `publish.yml` runs when a `release/*` or `hotfix/*` PR merges into `main`, beside step 4, at the version `package.json` holds on the merge commit, and by hand from the Actions tab on `main`, to retry a publish that failed. A version the registry already has is skipped, green.
-- The package holds `cli/create.mjs`, `cli/defaults.mjs` and `scripts/init.mjs` (`package.json`'s `files`) plus the README and LICENSE npm always adds, and installs nothing with it; `cli/pack.test.mjs` holds that list. The template itself is cloned when the command runs.
+- The package holds `cli/create.mjs`, `cli/defaults.mjs`, `cli/ui.mjs` and `scripts/init.mjs` (`package.json`'s `files`) plus the README and LICENSE npm always adds, and installs nothing with it; `cli/pack.test.mjs` holds that list. The template itself is cloned when the command runs.
 - It is published with provenance: npm records which commit and workflow run built it. That needs the job's `id-token: write`, which `publish.yml` grants, and a `repository.url` in `package.json` naming this repo.
 
 Before the first publish, once, by the repo's owner:
