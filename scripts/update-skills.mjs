@@ -59,8 +59,17 @@ function main(args) {
     // A created system's skills carry its own name where the source's carry
     // the source's (init renames them, #96), so an update maps one onto the
     // other: the source's name is its repository's, this system's is its
-    // package's. The source itself, with no skillsFrom, maps nothing.
-    const upstream = path.basename(from).replace(/\.git$/, "")
+    // package's. The source itself, with no skillsFrom, maps nothing. The
+    // source names its repository in its own package.json, so a clone in a
+    // folder of any name maps the same (#106); a source with none falls back
+    // to the last segment of --from.
+    const sourcePkg = path.join(clone, "package.json")
+    const url = existsSync(sourcePkg)
+      ? JSON.parse(readFileSync(sourcePkg, "utf8")).repository?.url
+      : undefined
+    const upstream = path
+      .basename(typeof url === "string" ? url : from)
+      .replace(/\.git$/, "")
     const own = (pkg.skillsFrom && pkg.name) || upstream
     const mapped = text => text.replaceAll(upstream, own)
     const skills = path.join(clone, ".claude/skills")

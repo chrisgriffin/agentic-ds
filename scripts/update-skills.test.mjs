@@ -42,10 +42,15 @@ const GIT_ENV = {
 
 // `t` is the running test: the stand-in folder is removed when it ends.
 // `env` replaces GIT_ENV for setup's own git calls (the config test below).
-function setup(t, { pkg = {}, env = GIT_ENV } = {}) {
+// `folder` names the source's folder; `sourcePkg`, when set, is its package.json.
+function setup(
+  t,
+  { pkg = {}, env = GIT_ENV, folder = "source", sourcePkg } = {},
+) {
   const base = mkdtempSync(path.join(tmpdir(), "update-skills-test-"))
   t.after(() => rmSync(base, { recursive: true, force: true }))
-  const source = path.join(base, "source")
+  const source = path.join(base, folder)
+  if (sourcePkg) write(source, { "package.json": JSON.stringify(sourcePkg) })
   write(source, {
     ".claude/skills/fresh/SKILL.md": managed("fresh", "new upstream"),
     ".claude/skills/stale/SKILL.md": managed("stale", "improved"),
@@ -146,6 +151,47 @@ test("#96 in a created system, a skill named for the source arrives named for th
     result.stdout,
     /✓ added {4}\.claude\/skills\/acme-named\/SKILL\.md/,
   )
+  assert.equal(
+    read("acme-named"),
+    managed("acme-named", "then the acme-fresh step"),
+  )
+  assert.ok(!existsSync(path.join(system, ".claude/skills/source-named")))
+})
+
+// The source names itself in its package.json's repository.url, as the
+// template does; its package name is a different one, not the name its
+// skills carry.
+const SOURCE_PKG = {
+  name: "create-source",
+  repository: { url: "git+https://github.com/someone/source.git" },
+}
+
+test("#106 a created system updating from a source in a folder of another name maps the source's name to its own", t => {
+  const { source, system, run, read } = setup(t, {
+    folder: "my-fork",
+    sourcePkg: SOURCE_PKG,
+    pkg: { name: "acme", skillsFrom: "https://github.com/someone/source.git" },
+  })
+  const result = run("--from", source)
+  assert.equal(result.status, 0, result.stderr)
+  assert.match(
+    result.stdout,
+    /✓ added {4}\.claude\/skills\/acme-named\/SKILL\.md/,
+  )
+  assert.equal(
+    read("acme-named"),
+    managed("acme-named", "then the acme-fresh step"),
+  )
+  assert.ok(!existsSync(path.join(system, ".claude/skills/source-named")))
+})
+
+test("#106 a --from ending in the source's name and .git still maps the same way", t => {
+  const { source, system, run, read } = setup(t, {
+    folder: "source.git",
+    sourcePkg: SOURCE_PKG,
+    pkg: { name: "acme", skillsFrom: "https://github.com/someone/source.git" },
+  })
+  assert.equal(run("--from", source).status, 0)
   assert.equal(
     read("acme-named"),
     managed("acme-named", "then the acme-fresh step"),
