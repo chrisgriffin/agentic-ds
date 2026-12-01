@@ -48,7 +48,10 @@ and ask only what is left.
 4. Which font families: body, and mono if any? Google Fonts or self-hosted?
 5. The brand's accent color, as a hex value, or a whole ramp if they have one.
 6. Keep the `button` example? Keep the `card` example? (`badge` always stays:
-   `npm run scaffold` copies it.)
+   `npm run scaffold` copies it.) If the owner drops either, also ask: keep
+   the semantic tokens only it used as `accepted` exemptions in
+   `design-delta.json`, there for the next component, or narrow the semantic
+   layer by deleting them? Step 6 does what they answer.
 7. For each record in `docs/adr/`: keep it, or drop it? Say in a line what
    each one decides, so the owner can choose.
 
@@ -139,10 +142,12 @@ example), keep the rule and give another example, or a generic one; but leave a 
 ADR's text as written (step 4).
 
 Then run `npm run drift:audit`. Each token-unreferenced finding is a
-semantic token only a removed example used; resolve it as `README.md` § Tokens
-says, as an `accepted` entry under that rule in `design-delta.json`'s
-`exemptions`, shaped like the entries already there. Delete the token instead
-only if the owner asks to narrow the semantic layer.
+semantic token only a removed example used; resolve it as the owner answered
+in step 2. To keep it, as `README.md` § Tokens says: an `accepted` entry under
+that rule in `design-delta.json`'s `exemptions`, shaped like the entries
+already there. To narrow the semantic layer: delete the token from
+`tokens/json/semantics/`, then run `npm run build:tokens`. Keep a list of each
+token's id and what you did with it; step 8 gives it to the owner.
 
 ## 7. Run the gate
 
@@ -164,7 +169,9 @@ only if the owner asks to narrow the semantic layer.
 1. Delete this skill's folder, `.claude/skills/setup-system/`, and the
    clause naming it in `docs/architecture.md`'s agent-layer passage.
 2. Show the owner `git status --short` (or, with no commit yet, your own
-   list from step 0) and one line for each change this skill made.
+   list from step 0) and one line for each change this skill made. Then name
+   each token step 6 exempted or deleted, one id per line, from its list, so
+   the owner can see which ones were kept and drop any of them later.
 3. Commit nothing: the owner reads the diff and commits it.
 4. Point the owner at "Setting up on GitHub" in `docs/releasing.md`: the
    repo, its branches, Pages, the release token and the ruleset are theirs

@@ -19,8 +19,8 @@ When `/setup-system` removes an example component, step 6 keeps every semantic t
 
 ## Success criteria
 
-- [ ] Step 8's summary names each token step 6 exempted. **Runnable:** `awk '/^## 8\. Finish/,0' .claude/skills/setup-system/SKILL.md | grep -ci exempt` prints 1 or more (prints 0 and exits 1 on `develop`).
-- [ ] When the owner removes an example, the skill asks whether to keep its tokens as exemptions or narrow the semantic layer before step 6 runs.
+- [x] Step 8's summary names each token step 6 exempted. **Runnable:** `awk '/^## 8\. Finish/,0' .claude/skills/setup-system/SKILL.md | grep -ci exempt` prints 1 or more (prints 0 and exits 1 on `develop`).
+- [x] When the owner removes an example, the skill asks whether to keep its tokens as exemptions or narrow the semantic layer before step 6 runs.
 
 ## Out of scope
 

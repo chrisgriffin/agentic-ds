@@ -64,7 +64,8 @@ behind them; without it they are removed. Nothing is committed: read the diff, t
 
 Then open Claude Code in the new folder and run `/setup-system`. It asks what
 the system is for, how other projects get it, its fonts and accent color, and
-which of the template's examples and decision records to keep; then it
+which of the template's examples and decision records to keep, and for a
+dropped example whether to keep the tokens only it used; then it
 rewrites the docs that still describe the template, sets the brand tokens,
 runs `npm run verify` and the Storybook build, and deletes itself. It commits
 nothing either.
