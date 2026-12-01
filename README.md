@@ -116,6 +116,8 @@ needs no new token. `design-delta.json` records that choice, so
   literal id, `accepted` with its reason. When a component starts using one,
   the audit reports that entry as `coverage/stale-exemption`: delete it. A
   semantic token you add is never covered, so an unused one is reported.
+  Removing a component leaves the tokens only it used unreferenced: they stay
+  in the layer, each added as an `accepted` entry the same way.
 
 ## Components
 

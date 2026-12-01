@@ -1,6 +1,18 @@
 import assert from "node:assert/strict"
-import { existsSync, readFileSync } from "node:fs"
+import { spawnSync } from "node:child_process"
+import {
+  cpSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs"
+import { tmpdir } from "node:os"
+import path from "node:path"
 import { test } from "node:test"
+import { fileURLToPath } from "node:url"
 
 // The setup skill a copy runs once after init (#59). It ships in the template
 // but only ever runs in a copy; cli/agent-skills.test.mjs checks its paths and
@@ -28,4 +40,49 @@ test("#73 create's closing line names the skill's file, for a session opened els
     closing.includes(file),
     `create's closing line does not name ${file}`,
   )
+})
+
+test("#85 a copy with both examples removed by step 6 audits at 0 review(s)", () => {
+  const step6 = skill.slice(skill.indexOf("## 6."), skill.indexOf("## 7."))
+  for (const needle of ["README.md` § Tokens", "npm run drift:audit"])
+    assert.ok(step6.includes(needle), `step 6 does not name ${needle}`)
+
+  const ROOT = fileURLToPath(root)
+  const dir = mkdtempSync(path.join(tmpdir(), "setup-85-"))
+  try {
+    cpSync(ROOT, dir, {
+      recursive: true,
+      filter: src => !/[/\\](node_modules|\.git|storybook-static)$/.test(src),
+    })
+    symlinkSync(path.join(ROOT, "node_modules"), path.join(dir, "node_modules"))
+    for (const name of ["button", "card"])
+      rmSync(path.join(dir, "components", name), { recursive: true })
+
+    // Step 6 as the skill words it: each token-unreferenced finding the audit
+    // now reports becomes an accepted exemption shaped like the shipped ones.
+    const audit = spawnSync(
+      "npx",
+      ["--no-install", "design-delta", "audit", "--json"],
+      {
+        cwd: dir,
+        encoding: "utf8",
+      },
+    )
+    const file = path.join(dir, "design-delta.json")
+    const config = JSON.parse(readFileSync(file, "utf8"))
+    const list = config.exemptions["tokens/token-unreferenced"]
+    for (const f of JSON.parse(audit.stdout).findings) {
+      assert.equal(f.ruleId, "tokens/token-unreferenced", f.message)
+      list.push({ ...list[0], entity: f.entity })
+    }
+    writeFileSync(file, JSON.stringify(config, null, 2) + "\n")
+
+    const run = spawnSync("npm", ["run", "drift:audit"], {
+      cwd: dir,
+      encoding: "utf8",
+    })
+    assert.match(run.stdout, /\b0 review\(s\)/, run.stdout + run.stderr)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })

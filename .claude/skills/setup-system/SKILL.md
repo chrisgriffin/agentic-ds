@@ -138,6 +138,12 @@ as the example of a rule that still holds (`card-header` is the composed-part
 example), keep the rule and give another example, or a generic one; but leave a kept
 ADR's text as written (step 4).
 
+Then run `npm run drift:audit`. Each token-unreferenced finding is a
+semantic token only a removed example used; resolve it as `README.md` § Tokens
+says, as an `accepted` entry under that rule in `design-delta.json`'s
+`exemptions`, shaped like the entries already there. Delete the token instead
+only if the owner asks to narrow the semantic layer.
+
 ## 7. Run the gate
 
 1. Run `npx prettier --write .`: a deleted table row leaves its table's
@@ -146,6 +152,8 @@ ADR's text as written (step 4).
    until both pass: deleting examples can leave an export or a file nothing
    uses, and `build / ci` runs both. Fix the cause:
    never loosen a lint rule, a test or a `design-delta.json` severity.
+   Then `npm run drift:audit` must print `0 review(s)`: the gate cannot see a
+   review finding, so a token step 6 left unresolved shows only here.
 3. Run `npm run build-storybook`. The gate checks the text pairs component
    stylesheets set; anything else on a page is only checked in a browser, so
    tell the owner to open `npm run storybook`, look at each story's
