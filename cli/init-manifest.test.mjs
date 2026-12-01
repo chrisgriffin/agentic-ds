@@ -256,12 +256,23 @@ test("#81 the copy starts at version 0.0.0, not the template's", () => {
 // init has renamed, whether or not its tokens/css has been built yet (#35).
 // Each audit runs on a copy of its own, never the checkout or the shared copy
 // (#84), with the checkout's node_modules linked in so the engine resolves.
+// The copy keeps .design-delta/snapshots, which a gather commits and the audit
+// reads, and drops only the engine's uncommitted output (.gitignore).
+const DESIGN_DELTA_OUTPUT = [
+  ".design-delta/reports",
+  ".design-delta/state.json",
+]
 const own = (from, name) => {
   const to = path.join(dir, name)
-  const css = path.join(from, "tokens/css")
+  const drop = new Set(
+    ["tokens/css", ...DESIGN_DELTA_OUTPUT].map(rel => path.join(from, rel)),
+  )
   cpSync(from, to, {
     recursive: true,
-    filter: src => !SKIP.has(path.basename(src)) && src !== css,
+    filter: src => {
+      const base = path.basename(src)
+      return !drop.has(src) && (base === ".design-delta" || !SKIP.has(base))
+    },
   })
   symlinkSync(path.join(ROOT, "node_modules"), path.join(to, "node_modules"))
   return to
@@ -288,6 +299,19 @@ const auditBeforeAndAfterBuild = (cwd, prefix) => {
   )
   assert.deepEqual(audit(cwd), [], "with tokens/css built")
 }
+
+test("#84 an audit's own copy keeps the committed design snapshots and drops the engine's output", () => {
+  const from = path.join(dir, "snapshot-source")
+  mkdirSync(path.join(from, ".design-delta/snapshots"), { recursive: true })
+  mkdirSync(path.join(from, ".design-delta/reports"), { recursive: true })
+  writeFileSync(path.join(from, ".design-delta/snapshots/figma.json"), "{}\n")
+  writeFileSync(path.join(from, ".design-delta/reports/audit.json"), "{}\n")
+  writeFileSync(path.join(from, ".design-delta/state.json"), "{}\n")
+  const to = own(from, "snapshot-owned")
+  assert.ok(existsSync(path.join(to, ".design-delta/snapshots/figma.json")))
+  assert.ok(!existsSync(path.join(to, ".design-delta/reports")))
+  assert.ok(!existsSync(path.join(to, ".design-delta/state.json")))
+})
 
 test("#35 the template's audit reports no finding, before and after its token build", () => {
   auditBeforeAndAfterBuild(own(ROOT, "template"), "ads")
