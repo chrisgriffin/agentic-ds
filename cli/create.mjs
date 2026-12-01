@@ -40,7 +40,7 @@ const USAGE = `usage: npm create agentic-ds -- [--prefix <prefix>] [--owner <git
   --author      the copyright holder in LICENSE (default: git's user.name, else --owner)
   --description one line for package.json and the README intro (default: "The <name> design system.")
   --figma-file  a Figma file key, written to design-delta.json and every Code Connect stub
-  --fleet       keep evaluator-gate.yml and claude-mention.yml, which need a private operator
+  --fleet       keep evaluator-gate.yml and claude-mention.yml, which need a private operator, and CLAUDE.md's pointer to the fleet's shared build rules
 
 Sets up the template's default branch in the folder under your name, prefix
 and owner, installs it and runs its gate. The folder must be empty, or in a

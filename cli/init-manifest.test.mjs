@@ -68,14 +68,16 @@ const fingerprint = root => {
   return walk("")
 }
 
-let dir, copy, pkg, lock, run, copyPrint
+let dir, copy, fleetCopy, pkg, lock, run, fleetRun, copyPrint
 before(() => {
   dir = mkdtempSync(path.join(tmpdir(), "init-manifest-"))
   copy = path.join(dir, "copy")
-  cpSync(ROOT, copy, {
-    recursive: true,
-    filter: src => !SKIP.has(path.basename(src)),
-  })
+  fleetCopy = path.join(dir, "fleet-copy")
+  for (const to of [copy, fleetCopy])
+    cpSync(ROOT, to, {
+      recursive: true,
+      filter: src => !SKIP.has(path.basename(src)),
+    })
   // A release branch's changelog names the template and its create command,
   // and its manifests carry the released version; the copy is given both, a
   // patch entry (`### [x.y.z](…)`) above a minor one (`## x.y.z`), so #79 and
@@ -96,28 +98,32 @@ before(() => {
     writeFileSync(path.join(bin, name), STUB)
     chmodSync(path.join(bin, name), 0o755)
   }
-  run = spawnSync(
-    process.execPath,
-    [
-      "scripts/init.mjs",
-      "--name",
-      "sample-system",
-      "--prefix",
-      "sds",
-      "--owner",
-      "sample-owner",
-      "--author",
-      "Sample Author",
-    ],
-    {
-      cwd: copy,
-      encoding: "utf8",
-      env: {
-        ...process.env,
-        PATH: `${bin}${path.delimiter}${process.env.PATH}`,
+  const init = (cwd, ...flags) =>
+    spawnSync(
+      process.execPath,
+      [
+        "scripts/init.mjs",
+        "--name",
+        "sample-system",
+        "--prefix",
+        "sds",
+        "--owner",
+        "sample-owner",
+        "--author",
+        "Sample Author",
+        ...flags,
+      ],
+      {
+        cwd,
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          PATH: `${bin}${path.delimiter}${process.env.PATH}`,
+        },
       },
-    },
-  )
+    )
+  run = init(copy)
+  fleetRun = init(fleetCopy, "--fleet")
   const read = file => JSON.parse(readFileSync(path.join(copy, file), "utf8"))
   pkg = read("package.json")
   lock = read("package-lock.json")
@@ -127,6 +133,25 @@ after(() => rmSync(dir, { recursive: true, force: true }))
 
 test("init finishes with the stubbed steps (#62)", () => {
   assert.equal(run.status, 0, run.stderr)
+})
+
+// A copy made with --fleet joins the build loop, so its CLAUDE.md keeps the
+// sentence that points an agent at the fleet's shared build rules; a
+// standalone copy has no such rules and drops it (#115).
+const POINTER =
+  /The fleet rules \(spec, branch, commit, PR,[^\n]*laid as `\.agents\/`/
+
+test("#115 a copy made with --fleet keeps CLAUDE.md's pointer to the shared build rules", () => {
+  assert.equal(fleetRun.status, 0, fleetRun.stderr)
+  const claude = readFileSync(path.join(fleetCopy, "CLAUDE.md"), "utf8")
+  assert.match(claude, POINTER)
+  assert.doesNotMatch(claude, /<!-- \/?init/, "the markers stay behind")
+})
+
+test("#115 a copy made without --fleet drops CLAUDE.md's pointer to the shared build rules", () => {
+  const claude = readFileSync(path.join(copy, "CLAUDE.md"), "utf8")
+  assert.doesNotMatch(claude, /The fleet rules/)
+  assert.doesNotMatch(claude, /<!-- \/?init/, "the markers stay behind")
 })
 
 test("#62 package.json keeps what the install, dock and format steps wrote, and loses bin", () => {

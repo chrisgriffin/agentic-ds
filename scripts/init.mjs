@@ -26,14 +26,15 @@ const USAGE = `usage: node scripts/init.mjs --name <kebab-name> --prefix <prefix
   --author      the copyright holder in LICENSE (default: git's user.name, else --owner)
   --description one line for package.json and the README intro (default: "The <name> design system.")
   --figma-file  a Figma file key, written to design-delta.json and every Code Connect stub
-  --fleet       keep evaluator-gate.yml and claude-mention.yml, which need a private operator
+  --fleet       keep evaluator-gate.yml and claude-mention.yml, which need a private operator, and CLAUDE.md's pointer to the fleet's shared build rules
 
 Rewrites the name, prefix and owner everywhere they appear, writes the author
 and description, installs, docks the engine, runs npm run verify and builds the
 Storybook, then removes itself, its CI check, the create command and its npm
 publish workflow, the template's specs/ and CHANGELOG.md release entries (the
 preamble stays, and version starts at 0.0.0), this README section and every
-docs passage marked <!-- init -->.
+docs passage marked <!-- init -->, and, without --fleet, every one marked
+<!-- init:fleet -->.
 Nothing is committed: read the diff, then commit.`
 
 // A value flag takes the next argument whatever it is, so free text that
@@ -232,7 +233,10 @@ changed.add("knip.json")
 
 // The README section that describes this script goes with it, and so does every
 // passage marked <!-- init --> ... <!-- /init -->: the docs that name this script
-// or its check would otherwise describe files a copy no longer has.
+// or its check would otherwise describe files a copy no longer has. A passage
+// marked <!-- init:fleet --> ... <!-- /init:fleet --> is one only a copy in the
+// build loop needs, CLAUDE.md's pointer to the fleet's shared build rules: a
+// --fleet copy keeps it and loses only the markers, any other loses it (#115).
 writeFileSync(
   readme,
   readFileSync(readme, "utf8").replace(
@@ -243,7 +247,12 @@ writeFileSync(
 for (const rel of walk("").filter(f => f.endsWith(".md"))) {
   const file = path.join(root, rel)
   const before = readFileSync(file, "utf8")
-  const after = before.replace(/<!-- init -->[\s\S]*?<!-- \/init -->/g, "")
+  const after = before
+    .replace(/<!-- init -->[\s\S]*?<!-- \/init -->/g, "")
+    .replace(
+      /<!-- init:fleet -->([\s\S]*?)<!-- \/init:fleet -->/g,
+      (_, kept) => (fleet ? kept : ""),
+    )
   if (after !== before) writeFileSync(file, after)
 }
 
