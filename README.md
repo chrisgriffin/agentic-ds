@@ -117,8 +117,11 @@ needs no new token. `design-delta.json` records that choice, so
   literal id, `accepted` with its reason. When a component starts using one,
   the audit reports that entry as `coverage/stale-exemption`: delete it. A
   semantic token you add is never covered, so an unused one is reported.
-  Removing a component leaves the tokens only it used unreferenced: they stay
-  in the layer, each added as an `accepted` entry the same way.
+  Removing a component leaves the tokens only it used unreferenced. Either
+  keep each in the layer as an `accepted` entry the same way, or narrow the
+  layer: delete it from `tokens/json/semantics/` and run
+  `npm run build:tokens`, but only once nothing outside the components (a
+  Storybook page, the scaffold's templates, a doc) still names it.
 
 ## Components
 

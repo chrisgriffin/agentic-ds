@@ -142,10 +142,19 @@ example), keep the rule and give another example, or a generic one; but leave a 
 ADR's text as written (step 4).
 
 Then run `npm run drift:audit`. Each token-unreferenced finding is a
-semantic token only a removed example used; resolve it as the owner answered
+semantic token no remaining component uses; resolve it as the owner answered
 in step 2. To keep it, as `README.md` § Tokens says: an `accepted` entry under
 that rule in `design-delta.json`'s `exemptions`, shaped like the entries
-already there. To narrow the semantic layer: delete the token from
+already there. To narrow the semantic layer, first check that nothing else
+uses it: the audit reads only `components/`, so search the working tree with
+`git grep --untracked` for the token's CSS variable (its id with dots as
+dashes, after the `PREFIX` in `tokens/scripts/source.mjs`), its dotted id,
+and its dotted id without the first segment (`fg.on-accent` for
+`color.fg.on-accent`). A match outside `tokens/json/`, `tokens/css/` and
+`design-delta.json` (a Storybook page under `.storybook/`, the templates in
+`scripts/scaffold-component.mjs`, a test, or a doc or skill that names it as
+an example) means it is still used: keep it as an exemption instead, and say
+why in your list. Delete only a token nothing else matches, from
 `tokens/json/semantics/`, then run `npm run build:tokens`. Keep a list of each
 token's id and what you did with it; step 8 gives it to the owner.
 

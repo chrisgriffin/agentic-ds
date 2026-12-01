@@ -20,3 +20,5 @@
 - [x] T007 `docs/testing.md`: the `cli/setup-skill.test.mjs` bullet names the `#116` check.
 - [x] T008 `docs/architecture.md`: the setup-system paragraph names the tokens question.
 - [x] T009 `README.md`: the `/setup-system` paragraph names the tokens question.
+- [x] T010 `README.md` § Tokens: a removed component's tokens are exempted, or deleted once nothing else names them.
+- [x] T011 `tokens/scripts/tokens.test.mjs`: counts derived from the semantic source; `cli/setup-skill.test.mjs` narrows a copy as step 6 says and checks the Storybook pages and scaffold still resolve.

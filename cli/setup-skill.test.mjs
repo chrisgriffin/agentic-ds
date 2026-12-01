@@ -4,6 +4,7 @@ import {
   cpSync,
   existsSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   symlinkSync,
@@ -112,4 +113,122 @@ test("#116 the owner chooses what happens to a removed example's tokens, and see
     /each\s+token\s+step\s+6\s+exempted/i,
     "step 8 does not name each token step 6 exempted",
   )
+})
+
+test("#116 a copy with both examples removed and the layer narrowed as step 6 says keeps every token still used", () => {
+  const step6 = skill.slice(skill.indexOf("## 6."), skill.indexOf("## 7."))
+  for (const needle of [
+    "git grep --untracked",
+    ".storybook/",
+    "scripts/scaffold-component.mjs",
+    "npm run build:tokens",
+  ])
+    assert.ok(step6.includes(needle), `step 6 does not name ${needle}`)
+
+  const ROOT = fileURLToPath(root)
+  const dir = mkdtempSync(path.join(tmpdir(), "setup-116-"))
+  try {
+    cpSync(ROOT, dir, {
+      recursive: true,
+      filter: src => !/[/\\](node_modules|\.git|storybook-static)$/.test(src),
+    })
+    symlinkSync(path.join(ROOT, "node_modules"), path.join(dir, "node_modules"))
+    for (const name of ["button", "card"])
+      rmSync(path.join(dir, "components", name), { recursive: true })
+
+    const { stdout } = spawnSync(
+      "npx",
+      ["--no-install", "design-delta", "audit", "--json"],
+      { cwd: dir, encoding: "utf8" },
+    )
+    const prefix = readFileSync(
+      path.join(dir, "tokens/scripts/source.mjs"),
+      "utf8",
+    ).match(/PREFIX = "([\w-]+)"/)[1]
+    const configFile = path.join(dir, "design-delta.json")
+    const config = JSON.parse(readFileSync(configFile, "utf8"))
+    const list = config.exemptions["tokens/token-unreferenced"]
+    const semDir = path.join(dir, "tokens/json/semantics")
+    const deleted = []
+    // Step 6 as the skill words it: search for each form of the id outside
+    // the token source, keep a match as an exemption, delete the rest.
+    for (const f of JSON.parse(stdout).findings) {
+      assert.equal(f.ruleId, "tokens/token-unreferenced", f.message)
+      const id = f.entity
+      const forms = [
+        `--${prefix}-${id.replaceAll(".", "-")}`,
+        id,
+        id.split(".").slice(1).join("."),
+      ].filter(s => s.includes(".") || s.startsWith("--"))
+      const grep = spawnSync(
+        "git",
+        [
+          "grep",
+          "--untracked",
+          "-lF",
+          ...forms.flatMap(s => ["-e", s]),
+          "--",
+          ".",
+          ":!components/button",
+          ":!components/card",
+          ":!tokens/json",
+          ":!tokens/css",
+          ":!design-delta.json",
+        ],
+        { cwd: ROOT, encoding: "utf8" },
+      )
+      if (grep.stdout.trim()) {
+        list.push({ ...list[0], entity: id })
+        continue
+      }
+      for (const file of readdirSync(semDir)) {
+        const p = path.join(semDir, file)
+        const tree = JSON.parse(readFileSync(p, "utf8"))
+        const keys = id.split(".")
+        const parent = keys.slice(0, -1).reduce((n, k) => n?.[k], tree)
+        if (!parent?.[keys.at(-1)]) continue
+        delete parent[keys.at(-1)]
+        writeFileSync(p, JSON.stringify(tree, null, 2) + "\n")
+        deleted.push(id)
+      }
+    }
+    writeFileSync(configFile, JSON.stringify(config, null, 2) + "\n")
+    assert.ok(deleted.length > 0, "step 6 narrowed nothing")
+
+    const build = spawnSync("npm", ["run", "build:tokens"], {
+      cwd: dir,
+      encoding: "utf8",
+    })
+    assert.equal(build.status, 0, build.stdout + build.stderr)
+    const css = readFileSync(path.join(dir, "tokens/css/tokens.css"), "utf8")
+    const used = [
+      ...readdirSync(path.join(dir, ".storybook/pages"))
+        .filter(f => f.endsWith(".css"))
+        .map(f => path.join(".storybook/pages", f)),
+      "scripts/scaffold-component.mjs",
+    ].flatMap(f =>
+      [
+        ...readFileSync(path.join(dir, f), "utf8").matchAll(
+          new RegExp(`var\\((--${prefix}-[\\w-]+)`, "g"),
+        ),
+      ].map(m => [f, m[1]]),
+    )
+    assert.ok(used.length > 0)
+    for (const [f, v] of used)
+      assert.ok(css.includes(`${v}:`), `${f} uses ${v}, which step 6 deleted`)
+
+    const tokens = spawnSync(
+      process.execPath,
+      ["--test", "tokens/scripts/tokens.test.mjs"],
+      { cwd: dir, encoding: "utf8" },
+    )
+    assert.equal(tokens.status, 0, tokens.stdout + tokens.stderr)
+    const run = spawnSync("npm", ["run", "drift:audit"], {
+      cwd: dir,
+      encoding: "utf8",
+    })
+    assert.match(run.stdout, /\b0 review\(s\)/, run.stdout + run.stderr)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })
