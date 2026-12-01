@@ -14,8 +14,9 @@ import { test } from "node:test"
 import { fileURLToPath } from "node:url"
 
 // The package npm publishes as create-agentic-ds (#79): what `npm create
-// agentic-ds` installs is the create command and the two scripts it runs,
-// nothing else of the template, which it clones at run time.
+// agentic-ds` installs is the create command and the three files beside it
+// (cli/defaults.mjs, cli/ui.mjs, scripts/init.mjs), nothing else of the
+// template, which it clones at run time.
 const ROOT = fileURLToPath(new URL("..", import.meta.url))
 const read = file => readFileSync(path.join(ROOT, file), "utf8")
 const pkg = JSON.parse(read("package.json"))
