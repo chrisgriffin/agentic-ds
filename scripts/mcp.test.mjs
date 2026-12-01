@@ -103,6 +103,7 @@ test("get_rules gives the invariants and the component folder's shape from CLAUD
   assert.match(rules, /^## Non-negotiable invariants/)
   assert.match(rules, /Token-first styling/)
   assert.match(rules, /## Component directory shape/)
+  assert.doesNotMatch(rules, /## Agent layer/)
   assert.doesNotMatch(rules, /## Architecture/)
 })
 
