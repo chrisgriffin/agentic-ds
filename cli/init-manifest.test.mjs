@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
+import { createHash } from "node:crypto"
 import {
   chmodSync,
   cpSync,
@@ -8,6 +9,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  readlinkSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -48,7 +50,25 @@ if (step) {
 }
 `
 
-let dir, copy, pkg, lock, run
+// Every path under root, by type, with each file's content hash and each
+// link's target: what the #84 check compares to tell that no test changed the
+// copy the others read.
+const fingerprint = root => {
+  const walk = rel =>
+    readdirSync(path.join(root, rel), { withFileTypes: true })
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .flatMap(e => {
+        const sub = path.join(rel, e.name)
+        const abs = path.join(root, sub)
+        if (e.isDirectory()) return [`d ${sub}`, ...walk(sub)]
+        if (e.isSymbolicLink()) return [`l ${sub} ${readlinkSync(abs)}`]
+        const hash = createHash("sha256").update(readFileSync(abs))
+        return [`f ${sub} ${hash.digest("hex")}`]
+      })
+  return walk("")
+}
+
+let dir, copy, pkg, lock, run, copyPrint
 before(() => {
   dir = mkdtempSync(path.join(tmpdir(), "init-manifest-"))
   copy = path.join(dir, "copy")
@@ -101,6 +121,7 @@ before(() => {
   const read = file => JSON.parse(readFileSync(path.join(copy, file), "utf8"))
   pkg = read("package.json")
   lock = read("package-lock.json")
+  copyPrint = fingerprint(copy)
 })
 after(() => rmSync(dir, { recursive: true, force: true }))
 
@@ -231,8 +252,31 @@ test("#81 the copy starts at version 0.0.0, not the template's", () => {
 })
 
 // The template's unused tokens are a decision, recorded in design-delta.json
-// (README § Tokens), so the audit lists nothing: here, and in a copy init has
-// renamed, whether or not its tokens/css has been built yet (#35).
+// (README § Tokens), so the audit lists nothing: in the template, and in a copy
+// init has renamed, whether or not its tokens/css has been built yet (#35).
+// Each audit runs on a copy of its own, never the checkout or the shared copy
+// (#84), with the checkout's node_modules linked in so the engine resolves.
+// The copy keeps .design-delta/snapshots, which a gather commits and the audit
+// reads, and drops only the engine's uncommitted output (.gitignore).
+const DESIGN_DELTA_OUTPUT = [
+  ".design-delta/reports",
+  ".design-delta/state.json",
+]
+const own = (from, name) => {
+  const to = path.join(dir, name)
+  const drop = new Set(
+    ["tokens/css", ...DESIGN_DELTA_OUTPUT].map(rel => path.join(from, rel)),
+  )
+  cpSync(from, to, {
+    recursive: true,
+    filter: src => {
+      const base = path.basename(src)
+      return !drop.has(src) && (base === ".design-delta" || !SKIP.has(base))
+    },
+  })
+  symlinkSync(path.join(ROOT, "node_modules"), path.join(to, "node_modules"))
+  return to
+}
 const audit = cwd => {
   const out = spawnSync(
     path.join(ROOT, "node_modules/.bin/design-delta"),
@@ -242,23 +286,42 @@ const audit = cwd => {
   assert.equal(out.status, 0, out.stderr)
   return JSON.parse(out.stdout).findings.map(f => `${f.ruleId} ${f.entity}`)
 }
-
-test("#35 the template's audit reports no finding", () => {
-  assert.deepEqual(audit(ROOT), [])
-})
-
-test("#35 an init'd copy's audit reports no finding, before and after its token build", () => {
-  symlinkSync(path.join(ROOT, "node_modules"), path.join(copy, "node_modules"))
-  rmSync(path.join(copy, "tokens/css"), { recursive: true, force: true })
-  assert.deepEqual(audit(copy), [], "with no tokens/css")
+const auditBeforeAndAfterBuild = (cwd, prefix) => {
+  assert.deepEqual(audit(cwd), [], "with no tokens/css")
   const build = spawnSync(process.execPath, ["tokens/scripts/build-css.mjs"], {
-    cwd: copy,
+    cwd,
     encoding: "utf8",
   })
   assert.equal(build.status, 0, build.stderr)
   assert.match(
-    readFileSync(path.join(copy, "tokens/css/tokens.css"), "utf8"),
-    /--sds-/,
+    readFileSync(path.join(cwd, "tokens/css/tokens.css"), "utf8"),
+    new RegExp(`--${prefix}-`),
   )
-  assert.deepEqual(audit(copy), [], "with tokens/css built")
+  assert.deepEqual(audit(cwd), [], "with tokens/css built")
+}
+
+test("#84 an audit's own copy keeps the committed design snapshots and drops the engine's output", () => {
+  const from = path.join(dir, "snapshot-source")
+  mkdirSync(path.join(from, ".design-delta/snapshots"), { recursive: true })
+  mkdirSync(path.join(from, ".design-delta/reports"), { recursive: true })
+  writeFileSync(path.join(from, ".design-delta/snapshots/figma.json"), "{}\n")
+  writeFileSync(path.join(from, ".design-delta/reports/audit.json"), "{}\n")
+  writeFileSync(path.join(from, ".design-delta/state.json"), "{}\n")
+  const to = own(from, "snapshot-owned")
+  assert.ok(existsSync(path.join(to, ".design-delta/snapshots/figma.json")))
+  assert.ok(!existsSync(path.join(to, ".design-delta/reports")))
+  assert.ok(!existsSync(path.join(to, ".design-delta/state.json")))
+})
+
+test("#35 the template's audit reports no finding, before and after its token build", () => {
+  auditBeforeAndAfterBuild(own(ROOT, "template"), "ads")
+})
+
+test("#35 an init'd copy's audit reports no finding, before and after its token build", () => {
+  auditBeforeAndAfterBuild(own(copy, "audited-copy"), "sds")
+})
+
+// Last, so it sees what every test before it left behind (#84).
+test("#84 the shared copy is not mutated by any test, so the tests pass in any order", () => {
+  assert.deepEqual(fingerprint(copy), copyPrint)
 })
