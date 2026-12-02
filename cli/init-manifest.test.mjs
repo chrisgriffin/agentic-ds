@@ -277,8 +277,9 @@ test("#81 the copy starts at version 0.0.0, not the template's", () => {
 })
 
 // The template's unused tokens are a decision, recorded in design-delta.json
-// (README § Tokens), so the audit lists nothing: in the template, and in a copy
-// init has renamed, whether or not its tokens/css has been built yet (#35).
+// (README § Tokens): the audit lists each unused semantic token as a warning
+// and nothing else, never a primitive, in the template and in a copy init has
+// renamed, whether or not its tokens/css has been built yet (#35, #119).
 // Each audit runs on a copy of its own, never the checkout or the shared copy
 // (#84), with the checkout's node_modules linked in so the engine resolves.
 // The copy keeps .design-delta/snapshots, which a gather commits and the audit
@@ -309,10 +310,37 @@ const audit = cwd => {
     { cwd, encoding: "utf8" },
   )
   assert.equal(out.status, 0, out.stderr)
-  return JSON.parse(out.stdout).findings.map(f => `${f.ruleId} ${f.entity}`)
+  return JSON.parse(out.stdout).findings
+}
+const primitiveIds = cwd => {
+  const ids = new Set()
+  const walk = (node, at) => {
+    if (node && typeof node === "object" && "$value" in node) ids.add(at)
+    else if (node && typeof node === "object")
+      for (const [k, v] of Object.entries(node))
+        if (!k.startsWith("$")) walk(v, at ? `${at}.${k}` : k)
+  }
+  const dir = path.join(cwd, "tokens/json/primitives")
+  for (const f of readdirSync(dir))
+    walk(JSON.parse(readFileSync(path.join(dir, f), "utf8")), "")
+  return ids
+}
+// Every finding is an unused semantic token, at warn: never an error, never a
+// primitive, and the same list whether or not tokens/css is built.
+const onlyUnusedSemanticWarnings = (cwd, label) => {
+  const findings = audit(cwd)
+  const primitives = primitiveIds(cwd)
+  assert.ok(findings.length > 0, `${label}: no unused semantic token listed`)
+  for (const f of findings) {
+    const at = `${label}: ${f.ruleId} ${f.entity}`
+    assert.equal(f.ruleId, "tokens/token-unreferenced", at)
+    assert.equal(f.severity, "warn", at)
+    assert.ok(!primitives.has(f.entity), `${at} is a primitive`)
+  }
+  return findings.map(f => f.entity).sort()
 }
 const auditBeforeAndAfterBuild = (cwd, prefix) => {
-  assert.deepEqual(audit(cwd), [], "with no tokens/css")
+  const unbuilt = onlyUnusedSemanticWarnings(cwd, "with no tokens/css")
   const build = spawnSync(process.execPath, ["tokens/scripts/build-css.mjs"], {
     cwd,
     encoding: "utf8",
@@ -322,7 +350,10 @@ const auditBeforeAndAfterBuild = (cwd, prefix) => {
     readFileSync(path.join(cwd, "tokens/css/tokens.css"), "utf8"),
     new RegExp(`--${prefix}-`),
   )
-  assert.deepEqual(audit(cwd), [], "with tokens/css built")
+  assert.deepEqual(
+    onlyUnusedSemanticWarnings(cwd, "with tokens/css built"),
+    unbuilt,
+  )
 }
 
 test("#84 an audit's own copy keeps the committed design snapshots and drops the engine's output", () => {
@@ -338,11 +369,11 @@ test("#84 an audit's own copy keeps the committed design snapshots and drops the
   assert.ok(!existsSync(path.join(to, ".design-delta/state.json")))
 })
 
-test("#35 the template's audit reports no finding, before and after its token build", () => {
+test("#35 #119 the template's audit lists only unused semantic tokens, as warnings, before and after its token build", () => {
   auditBeforeAndAfterBuild(own(ROOT, "template"), "ads")
 })
 
-test("#35 an init'd copy's audit reports no finding, before and after its token build", () => {
+test("#35 #119 an init'd copy's audit lists only unused semantic tokens, as warnings, before and after its token build", () => {
   auditBeforeAndAfterBuild(own(copy, "audited-copy"), "sds")
 })
 
