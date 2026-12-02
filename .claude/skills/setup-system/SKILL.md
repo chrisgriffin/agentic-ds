@@ -142,7 +142,8 @@ Then run `npm run drift:audit`. Each token-unreferenced finding is a
 semantic token only a removed example used; resolve it as `README.md` § Tokens
 says, as an `accepted` entry under that rule in `design-delta.json`'s
 `exemptions`, shaped like the entries already there. Delete the token instead
-only if the owner asks to narrow the semantic layer.
+only if the owner asks to narrow the semantic layer. Keep a list of each
+token's id and which of the two you did; step 8 gives it to the owner.
 
 ## 7. Run the gate
 
@@ -164,7 +165,9 @@ only if the owner asks to narrow the semantic layer.
 1. Delete this skill's folder, `.claude/skills/setup-system/`, and the
    clause naming it in `docs/architecture.md`'s agent-layer passage.
 2. Show the owner `git status --short` (or, with no commit yet, your own
-   list from step 0) and one line for each change this skill made.
+   list from step 0) and one line for each change this skill made. Then name
+   each token step 6 exempted (or deleted, if the owner asked), one id per
+   line, from its list.
 3. Commit nothing: the owner reads the diff and commits it.
 4. Point the owner at "Setting up on GitHub" in `docs/releasing.md`: the
    repo, its branches, Pages, the release token and the ruleset are theirs

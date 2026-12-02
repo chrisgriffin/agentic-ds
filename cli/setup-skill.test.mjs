@@ -86,3 +86,23 @@ test("#85 a copy with both examples removed by step 6 audits at 0 review(s)", ()
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test("#116 step 6 keeps a removed example's tokens and step 8 names each one", () => {
+  const step6 = skill.slice(skill.indexOf("## 6."), skill.indexOf("## 7."))
+  const step8 = skill.slice(skill.indexOf("## 8."))
+  assert.match(
+    step6,
+    /as\s+an\s+`accepted`\s+entry/,
+    "step 6 no longer keeps each token as an exemption",
+  )
+  assert.match(
+    step6,
+    /\blist\b/,
+    "step 6 keeps no list of the tokens it exempted",
+  )
+  assert.match(
+    step8,
+    /each\s+token\s+step\s+6\s+exempted/i,
+    "step 8 does not name each token step 6 exempted",
+  )
+})
