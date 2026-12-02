@@ -22,3 +22,7 @@
 - [x] T009 `README.md`: the `/setup-system` paragraph names the tokens question.
 - [x] T010 `README.md` § Tokens: a removed component's tokens are exempted, or deleted once nothing else names them.
 - [x] T011 `tokens/scripts/tokens.test.mjs`: counts derived from the semantic source; `cli/setup-skill.test.mjs` narrows a copy as step 6 says and checks the Storybook pages and scaffold still resolve.
+
+## Phase 5: Owner feedback
+
+- [x] T012 Drop step 2's keep-or-narrow question: step 6 always narrows, exempting only a token something outside the components still names; `README.md`, `docs/architecture.md`, `docs/testing.md`, the `#116` text test and this spec say the same.

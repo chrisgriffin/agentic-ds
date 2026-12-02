@@ -88,30 +88,34 @@ test("#85 a copy with both examples removed by step 6 audits at 0 review(s)", ()
   }
 })
 
-test("#116 the owner chooses what happens to a removed example's tokens, and sees each one", () => {
+test("#116 a removed example's tokens are deleted, and the owner sees each one", () => {
   const step2 = skill.slice(skill.indexOf("## 2."), skill.indexOf("## 3."))
   const step6 = skill.slice(skill.indexOf("## 6."), skill.indexOf("## 7."))
   const step8 = skill.slice(skill.indexOf("## 8."))
   assert.match(
     step2,
-    /narrow\s+the\s+semantic\s+layer/,
-    "step 2 does not ask whether to narrow the semantic layer",
+    /step\s+6\s+deletes/,
+    "step 2 does not tell the owner a dropped example's tokens are deleted",
   )
   assert.match(
-    step2,
-    /exemption/,
-    "step 2 does not offer keeping the tokens as exemptions",
+    step6,
+    /narrow\s+the\s+semantic\s+layer/,
+    "step 6 does not narrow the semantic layer",
   )
-  assert.match(step6, /step\s+2/, "step 6 does not follow step 2's answer")
+  assert.doesNotMatch(
+    step6,
+    /as\s+the\s+owner\s+answered/,
+    "step 6 still follows an answer step 2 no longer asks for",
+  )
   assert.match(
     step6,
     /\blist\b/,
-    "step 6 keeps no list of the tokens it exempted",
+    "step 6 keeps no list of the tokens it deleted or exempted",
   )
   assert.match(
     step8,
-    /each\s+token\s+step\s+6\s+exempted/i,
-    "step 8 does not name each token step 6 exempted",
+    /each\s+token\s+step\s+6\s+deleted\s+or\s+exempted/i,
+    "step 8 does not name each token step 6 deleted or exempted",
   )
 })
 
