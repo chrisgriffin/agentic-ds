@@ -154,8 +154,10 @@ delete; step 8 gives it to the owner.
    uses, and `build / ci` runs both. Fix the cause:
    never loosen a lint rule, a test or a `design-delta.json` severity.
    Then `npm run drift:audit` must print `0 review(s)`: the gate cannot see a
-   review finding, so one shows only here. Its warnings are the unused
-   tokens step 6 left in the layer, and stay.
+   review finding, so one shows only here. Its token-unreferenced
+   and token-unemitted warnings are the unused tokens step 6 left in
+   the layer, and stay. Fix a warning from any other rule: it is drift, not
+   an unused token.
 3. Run `npm run build-storybook`. The gate checks the text pairs component
    stylesheets set; anything else on a page is only checked in a browser, so
    tell the owner to open `npm run storybook`, look at each story's
@@ -168,8 +170,9 @@ delete; step 8 gives it to the owner.
 2. Show the owner `git status --short` (or, with no commit yet, your own
    list from step 0) and one line for each change this skill made. Then name
    each token step 6 deleted, if the owner asked for any, one id per line,
-   from its list, and say that the audit's warnings are the unused tokens
-   still in the layer.
+   from its list, and say that the audit's token-unreferenced and
+   token-unemitted warnings are the unused tokens still in the
+   layer.
 3. Commit nothing: the owner reads the diff and commits it.
 4. Point the owner at "Setting up on GitHub" in `docs/releasing.md`: the
    repo, its branches, Pages, the release token and the ruleset are theirs

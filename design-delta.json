@@ -22,13 +22,14 @@
     "nonComponentFileSuffixes": [".stories.tsx", ".test.tsx", ".figma.tsx"]
   },
   "rules": {
-    "_doc": "Severities that differ from the engine defaults. coverage/uncontracted-component is error here because CLAUDE.md invariant 2 makes the contract the source of truth: a component with no contract is never audited again, which is the drift this template exists to prevent. Pinned by test-utils/contract-coverage.test.ts. tokens/token-unreferenced is warn, so an unused semantic token is listed and never fails the gate, and it ignores the primitive tier, which scopes tokens/token-unemitted too; why is README § Tokens.",
+    "_doc": "Severities that differ from the engine defaults. coverage/uncontracted-component is error here because CLAUDE.md invariant 2 makes the contract the source of truth: a component with no contract is never audited again, which is the drift this template exists to prevent. Pinned by test-utils/contract-coverage.test.ts. tokens/token-unreferenced and tokens/token-unemitted are warn, so an unused semantic token is listed and never fails the gate whether or not tokens/css declares its var (a token added after the last token build is reported as unemitted), and token-unreferenced ignores the primitive tier, which scopes tokens/token-unemitted too; why is README § Tokens.",
     "coverage/uncontracted-component": "error",
     "tokens/token-unreferenced": [
       "warn",
       {
         "ignoreSources": ["tokens/json/primitives/*"]
       }
-    ]
+    ],
+    "tokens/token-unemitted": "warn"
   }
 }

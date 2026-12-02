@@ -377,6 +377,29 @@ test("#35 #119 an init'd copy's audit lists only unused semantic tokens, as warn
   auditBeforeAndAfterBuild(own(copy, "audited-copy"), "sds")
 })
 
+// A semantic token added after tokens/css was built is declared nowhere, so
+// the engine reports it under tokens/token-unemitted, not -unreferenced: it is
+// still only an unused token, and a warning like the rest (#119).
+test("#119 a semantic token added after the token build is listed as a warning, not a review", () => {
+  const cwd = own(ROOT, "unemitted")
+  const build = spawnSync(process.execPath, ["tokens/scripts/build-css.mjs"], {
+    cwd,
+    encoding: "utf8",
+  })
+  assert.equal(build.status, 0, build.stderr)
+  const file = path.join(cwd, "tokens/json/semantics/shape.json")
+  const shape = JSON.parse(readFileSync(file, "utf8"))
+  shape.radius.xl = { $type: "dimension", $value: "{radius.full}" }
+  writeFileSync(file, `${JSON.stringify(shape, null, 2)}\n`)
+
+  const findings = audit(cwd)
+  const added = findings.find(f => f.entity === "radius.xl")
+  assert.ok(added, "the added token is not listed")
+  assert.equal(added.ruleId, "tokens/token-unemitted")
+  for (const f of findings)
+    assert.equal(f.severity, "warn", `${f.ruleId} ${f.entity}`)
+})
+
 // Last, so it sees what every test before it left behind (#84).
 test("#84 the shared copy is not mutated by any test, so the tests pass in any order", () => {
   assert.deepEqual(fingerprint(copy), copyPrint)

@@ -107,11 +107,15 @@ them as-is.
 Both tiers are wider than the three example components on purpose: a copy
 starts with whole ramps and a whole semantic layer, so the next component
 needs no new token. An unused token is never drift that fails the gate, and
-`design-delta.json` says so in its `tokens/token-unreferenced` rule:
+`design-delta.json` says so in its `tokens/token-unreferenced` and
+`tokens/token-unemitted` rules:
 
-- The rule runs at `warn`, so `npm run drift:audit` lists each semantic token
-  no component uses as a warning, and `npm run drift:verify`, which fails on
-  errors only, stays green. There is no exemption list to keep: a token a
+- Both run at `warn`, so `npm run drift:audit` lists each semantic token no
+  component uses as a warning, and `npm run drift:verify`, which fails on
+  errors only, stays green. The engine reports an unused token under
+  `tokens/token-unemitted` when `tokens/css` is built but does not declare
+  its var, as for a token added since the last `npm run build:tokens`, and
+  under `tokens/token-unreferenced` otherwise. There is no exemption list to keep: a token a
   component starts using drops off the list, a semantic token you add and use
   nowhere joins it, and removing a component leaves the tokens only it used
   as warnings, in the layer.

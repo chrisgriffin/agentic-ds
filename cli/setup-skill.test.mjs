@@ -98,10 +98,36 @@ test("#119 the template ships unused tokens as warnings, with no exemption list"
     "warn",
     { ignoreSources: ["tokens/json/primitives/*"] },
   ])
+  assert.equal(config.rules["tokens/token-unemitted"], "warn")
   assert.equal(
     config.exemptions?.["tokens/token-unreferenced"],
     undefined,
     "design-delta.json still exempts unused tokens",
+  )
+})
+
+test("#119 steps 7 and 8 keep only the unused-token rules' warnings, and step 7 fixes any other", () => {
+  const step7 = skill.slice(skill.indexOf("## 7."), skill.indexOf("## 8."))
+  const step8 = skill.slice(skill.indexOf("## 8."))
+  for (const [label, text] of [
+    ["step 7", step7],
+    ["step 8", step8],
+  ])
+    for (const rule of ["token-unreferenced", "token-unemitted"])
+      assert.match(
+        text,
+        new RegExp(`\\b${rule}\\b`),
+        `${label} does not name ${rule}`,
+      )
+  assert.match(
+    step7,
+    /warning from any other rule/,
+    "step 7 does not say to fix another rule's warning",
+  )
+  assert.doesNotMatch(
+    step8,
+    /the audit's warnings are the unused tokens/,
+    "step 8 still calls every warning an unused token",
   )
 })
 
