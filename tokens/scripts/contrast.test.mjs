@@ -8,6 +8,7 @@ import { readdirSync, readFileSync } from "node:fs"
 import { test } from "node:test"
 
 import manifest from "./build-manifest.mjs"
+import { COMPONENT_IDS, document, PREFIX } from "./source.mjs"
 
 const MIN = 4.5
 const CANVAS = "--ads-color-bg-canvas"
@@ -57,6 +58,21 @@ function parseRules(css) {
   return rules
 }
 
+// A component token (#120) as the semantic token it aliases, so the accent
+// check below sees `--ads-link-fg` as the accent it is.
+const varName = id => `--${PREFIX}-${id.replaceAll(".", "-")}`
+const SEMANTIC_OF = new Map(
+  [...COMPONENT_IDS].map(id => [
+    varName(id),
+    varName(
+      id
+        .split(".")
+        .reduce((node, key) => node[key], document)
+        .$value.slice(1, -1),
+    ),
+  ]),
+)
+
 const token = value => {
   if (value === "transparent") return CANVAS
   const m = /^var\((--[\w-]+)\)$/.exec(value)
@@ -69,8 +85,9 @@ const token = value => {
 // followed as the browser does for these selectors: root, then modifier,
 // then the root's `:state` (one class plus a pseudo-class outranks a lone
 // modifier), then the modifier's `:state`. Text with no background of its own
-// sits on the canvas, and an accent token used as text is also checked there.
-function textPairs(css) {
+// sits on the canvas, and an accent token used as text, or a component token
+// aliasing one, is also checked there.
+function textPairs(css, semanticOf = SEMANTIC_OF) {
   const rules = parseRules(css)
   if (!rules.length) return []
   const root = rules[0].cls
@@ -108,7 +125,8 @@ function textPairs(css) {
       if (!fg) continue
       const where = `.${root}${mod ? `.${mod}` : ""}${state ? `:${state}` : ""}`
       add(fg, bg ?? CANVAS, where)
-      if (fg.startsWith("--ads-color-accent-")) add(fg, CANVAS, where)
+      if ((semanticOf.get(fg) ?? fg).startsWith("--ads-color-accent-"))
+        add(fg, CANVAS, where)
     }
   return [...pairs.values()]
 }
@@ -195,6 +213,21 @@ test("#60 the pair reader follows the cascade a browser does", () => {
       ".root --ads-color-fg-default on --ads-color-accent-default",
       ".root:active --ads-color-fg-subtle on --ads-color-accent-active",
       ".root.ghost --ads-color-fg-muted on --ads-color-bg-canvas",
+    ],
+  )
+  // A component token aliasing an accent is checked on the canvas too.
+  const component = `.root {
+    background: var(--ads-color-accent-subtle);
+    color: var(--ads-link-fg);
+  }`
+  assert.deepEqual(
+    textPairs(
+      component,
+      new Map([["--ads-link-fg", "--ads-color-accent-default"]]),
+    ).map(p => `${p.fg} on ${p.bg}`),
+    [
+      "--ads-link-fg on --ads-color-accent-subtle",
+      "--ads-link-fg on --ads-color-bg-canvas",
     ],
   )
   assert.throws(() => textPairs(".a .b { color: red; }"), /cannot model/)

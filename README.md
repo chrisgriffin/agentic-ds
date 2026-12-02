@@ -98,13 +98,15 @@ the folder.
   belongs to one component: one file per component (`badge.json`), ids that
   start with its name (`badge.bg`), each `$value` exactly one alias of a
   semantic token (`"{color.accent.default}"`). The build stops on a literal,
-  an alias of a primitive or of another component token, or an id another
-  tier holds.
+  an alias of a primitive or of another component token, a `$extensions.mode`
+  of its own, an id that does not start with its file's name, or a file named
+  for a primitive or semantic group (`color.json`).
 - `npm run build:tokens` writes `tokens/css/tokens.css`: every semantic token
   as `--ads-<id>`, light values on `:root` and dark ones under
   `[data-theme="dark"]`, with every primitive inlined and dropped. A component
-  token ships as `--ads-<id>: var(--ads-<semantic>)`, so it follows the
-  theme. The prefix is one constant in `tokens/scripts/source.mjs`.
+  token ships as `--ads-<id>: var(--ads-<semantic>)`, declared again under
+  `[data-theme="dark"]` when its semantic token has a dark value, so it
+  follows the theme wherever `data-theme` is set, the root or below. The prefix is one constant in `tokens/scripts/source.mjs`.
 - `tokens/scripts/build-manifest.mjs` exports the same tokens with resolved
   values, for the token pages.
 

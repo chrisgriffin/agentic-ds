@@ -21,12 +21,18 @@ export function componentStylesheets(dir = COMPONENTS_DIR) {
     .join("\n")
 }
 
-/** The ids in `ids` whose `var(--<prefix>-<id>)` appears nowhere in `css`, sorted. */
+const escape = text => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+
+/**
+ * The ids in `ids` whose `var(--<prefix>-<id>)` appears nowhere in `css`
+ * outside a comment, sorted.
+ */
 export function unusedComponentTokens(ids, css) {
+  const code = css.replace(/\/\*[\s\S]*?\*\//g, "")
   return [...ids]
     .filter(id => {
-      const name = `--${PREFIX}-${id.replaceAll(".", "-")}`
-      return !new RegExp(`var\\(\\s*${name}\\s*[,)]`).test(css)
+      const name = escape(`--${PREFIX}-${id.replaceAll(".", "-")}`)
+      return !new RegExp(`var\\(\\s*${name}\\s*[,)]`).test(code)
     })
     .sort()
 }

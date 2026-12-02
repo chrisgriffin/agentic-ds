@@ -47,12 +47,14 @@ An id cannot be in two tiers: `tokens/scripts/source.mjs` throws, naming it.
 
 ## 3b. Add a component token (optional)
 
-In `tokens/json/components/<component>.json`, one file per component, the id
-starting with the component's name (`badge.bg`). Its `$value` is exactly one
-alias of a semantic token, `"{color.accent.default}"`, and nothing else: no
-literal, no primitive, no other component token, no `$extensions.mode` (it
-follows the semantic token's theme). `tokens/scripts/source.mjs` throws on
-anything else, naming the token.
+In `tokens/json/components/<component>.json`, one file per component, every
+id in it starting with the component's name (`badge.bg` in the badge's file), and
+that name never a primitive or semantic group (`color`, `space`). Its `$value`
+is exactly one alias of a semantic token, `"{color.accent.default}"`, and
+nothing else: no literal, no primitive, no other component token, no
+`$extensions.mode` (the build gives it the semantic token's modes, so it
+follows the theme wherever `data-theme` is set). `tokens/scripts/source.mjs`
+throws on anything else, naming the file or the token.
 
 Use it in the same change (step 5): its stylesheet uses `var(--<prefix>-badge-bg)`
 and its contract's `styles` binds `badge.bg`. A component token no component
