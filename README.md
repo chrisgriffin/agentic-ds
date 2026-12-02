@@ -64,8 +64,7 @@ behind them; without it they are removed. Nothing is committed: read the diff, t
 
 Then open Claude Code in the new folder and run `/setup-system`. It asks what
 the system is for, how other projects get it, its fonts and accent color, and
-which of the template's examples and decision records to keep, deleting the
-tokens only a dropped example used and naming each one; then it
+which of the template's examples and decision records to keep; then it
 rewrites the docs that still describe the template, sets the brand tokens,
 runs `npm run verify` and the Storybook build, and deletes itself. It commits
 nothing either.
@@ -117,11 +116,8 @@ needs no new token. `design-delta.json` records that choice, so
   literal id, `accepted` with its reason. When a component starts using one,
   the audit reports that entry as `coverage/stale-exemption`: delete it. A
   semantic token you add is never covered, so an unused one is reported.
-  Removing a component leaves the tokens only it used unreferenced: delete
-  each from `tokens/json/semantics/` and run `npm run build:tokens`. Keep one
-  as an `accepted` entry the same way only while something outside the
-  components (a Storybook page, the scaffold's templates, a doc) still
-  names it.
+  Removing a component leaves the tokens only it used unreferenced: they stay
+  in the layer, each added as an `accepted` entry the same way.
 
 ## Components
 

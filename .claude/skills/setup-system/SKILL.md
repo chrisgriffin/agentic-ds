@@ -48,9 +48,7 @@ and ask only what is left.
 4. Which font families: body, and mono if any? Google Fonts or self-hosted?
 5. The brand's accent color, as a hex value, or a whole ramp if they have one.
 6. Keep the `button` example? Keep the `card` example? (`badge` always stays:
-   `npm run scaffold` copies it.) Tell the owner that step 6 deletes the
-   semantic tokens only a dropped example used, keeping just those something
-   outside the components still names, and lists each one.
+   `npm run scaffold` copies it.)
 7. For each record in `docs/adr/`: keep it, or drop it? Say in a line what
    each one decides, so the owner can choose.
 
@@ -141,20 +139,11 @@ example), keep the rule and give another example, or a generic one; but leave a 
 ADR's text as written (step 4).
 
 Then run `npm run drift:audit`. Each token-unreferenced finding is a
-semantic token no remaining component uses: narrow the semantic layer by
-deleting it, as `README.md` § Tokens says. First check that nothing else
-uses it: the audit reads only `components/`, so search the working tree with
-`git grep --untracked` for the token's CSS variable (its id with dots as
-dashes, after the `PREFIX` in `tokens/scripts/source.mjs`), its dotted id,
-and its dotted id without the first segment (`fg.on-accent` for
-`color.fg.on-accent`). A match outside `tokens/json/`, `tokens/css/` and
-`design-delta.json` (a Storybook page under `.storybook/`, the templates in
-`scripts/scaffold-component.mjs`, a test, or a doc or skill that names it as
-an example) means it is still used: keep it instead, as an `accepted` entry
-under that rule in `design-delta.json`'s `exemptions`, shaped like the entries
-already there, and say in your list what still names it. Delete only a token nothing else matches, from
-`tokens/json/semantics/`, then run `npm run build:tokens`. Keep a list of each
-token's id and what you did with it; step 8 gives it to the owner.
+semantic token only a removed example used; resolve it as `README.md` § Tokens
+says, as an `accepted` entry under that rule in `design-delta.json`'s
+`exemptions`, shaped like the entries already there. Delete the token instead
+only if the owner asks to narrow the semantic layer. Keep a list of each
+token's id and which of the two you did; step 8 gives it to the owner.
 
 ## 7. Run the gate
 
@@ -177,9 +166,8 @@ token's id and what you did with it; step 8 gives it to the owner.
    clause naming it in `docs/architecture.md`'s agent-layer passage.
 2. Show the owner `git status --short` (or, with no commit yet, your own
    list from step 0) and one line for each change this skill made. Then name
-   each token step 6 deleted or exempted, one id per line, from its list, with
-   what still names each exempted one, so the owner can drop it once that
-   goes.
+   each token step 6 exempted (or deleted, if the owner asked), one id per
+   line, from its list.
 3. Commit nothing: the owner reads the diff and commits it.
 4. Point the owner at "Setting up on GitHub" in `docs/releasing.md`: the
    repo, its branches, Pages, the release token and the ruleset are theirs
