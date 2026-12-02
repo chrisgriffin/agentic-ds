@@ -13,3 +13,10 @@ export interface TokenManifest {
 
 declare const manifest: TokenManifest
 export default manifest
+
+/** The manifest of a source `loadSource()` in source.mjs returned. */
+export function buildManifest(source: {
+  document: object
+  PRIMITIVE_IDS: Set<string>
+  COMPONENT_IDS: Set<string>
+}): Promise<TokenManifest>

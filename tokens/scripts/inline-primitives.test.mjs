@@ -1,5 +1,5 @@
 // inlinePrimitives on its own, without running the build: the regexes that
-// make only the semantic tier ship.
+// keep every primitive out of the shipped CSS.
 import assert from "node:assert/strict"
 import { test } from "node:test"
 

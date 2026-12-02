@@ -39,7 +39,8 @@ Finish `<name>.contract.json` before the code:
   uses.
 - `styles`: every visual property bound to a semantic token by its dot id
   (`color.fg.default`, `inset.sm`), the base and one entry per variant. Every
-  id must exist in `tokens/json/semantics/`. A value the system does not have
+  id must exist in `tokens/json/semantics/`, or in `tokens/json/components/`
+  for this component's own component token. A value the system does not have
   yet is a new token: use the `agentic-ds-add-token` skill first, never a literal.
 
 ## 4. Build to the contract

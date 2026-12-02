@@ -93,20 +93,37 @@ the folder.
   component never uses a primitive.
 - `tokens/json/semantics/` aliases primitives by role (`color.bg.canvas`,
   `inset.md`, `font-size.lg`). Colors carry a `light` and a `dark` mode. This
-  is the only tier a component may use.
+  is the tier a component uses.
+- `tokens/json/components/` is optional, and ships empty. A component token
+  belongs to one component: one file per component (`badge.json`), ids that
+  start with its name (`badge.bg`), each `$value` exactly one alias of a
+  semantic token (`"{color.accent.default}"`). The build stops on a literal,
+  an alias of a primitive or of another component token, or an id another
+  tier holds.
 - `npm run build:tokens` writes `tokens/css/tokens.css`: every semantic token
   as `--ads-<id>`, light values on `:root` and dark ones under
-  `[data-theme="dark"]`, with every primitive inlined and dropped. The prefix
-  is one constant in `tokens/scripts/source.mjs`.
+  `[data-theme="dark"]`, with every primitive inlined and dropped. A component
+  token ships as `--ads-<id>: var(--ads-<semantic>)`, so it follows the
+  theme. The prefix is one constant in `tokens/scripts/source.mjs`.
 - `tokens/scripts/build-manifest.mjs` exports the same tokens with resolved
   values, for the token pages.
 
 Token files are plain JSON with one-line diffs, so any DTCG editor works on
 them as-is.
 
-Both tiers are wider than the three example components on purpose: a copy
-starts with whole ramps and a whole semantic layer, so the next component
-needs no new token. `design-delta.json` records that choice, so
+When to add a component token: when one component needs a name of its own
+that a theme or a brand will change apart from the semantic layer (a badge
+whose background will move off the accent). Otherwise the component binds the
+semantic token directly, as the three examples do. Its stylesheet uses
+`var(--ads-badge-bg)` and its contract binds `badge.bg`. A component token
+exists only for its component, so one that no component stylesheet uses fails
+`npm run verify` (`tokens/scripts/component-tokens.test.mjs`): use it, or
+delete it. That check is this repo's own, not the engine's, so no
+`exemptions` entry covers it.
+
+The primitive and semantic tiers are wider than the three example components
+on purpose: a copy starts with whole ramps and a whole semantic layer, so the
+next component needs no new token. `design-delta.json` records that choice, so
 `npm run drift:audit` reports `0 review(s)` on a fresh copy:
 
 - `tokens/token-unreferenced` ignores `tokens/json/primitives/*`, for itself

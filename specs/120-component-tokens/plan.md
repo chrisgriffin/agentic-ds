@@ -20,6 +20,9 @@
 - `CLAUDE.md` — invariant 3 names the component tier; the `build:tokens` line.
 - `README.md` § Tokens — the tier, when to add one, and that an unused one fails the gate.
 - `.claude/skills/agentic-ds-add-token/SKILL.md` — when a component token is the answer, and how to add one.
+- `.claude/skills/agentic-ds-add-component/SKILL.md` — a contract may bind the component's own component token. Both skills name `badge`, the example `setup-system` never deletes (`cli/agent-skills.test.mjs`).
+- `.storybook/pages/tokens.stories.tsx` — the page's note no longer says only the semantic tier ships.
+- `tokens/scripts/inline-primitives.mjs` and its test — header comments: the pass keeps primitives out, not everything but semantics.
 - `docs/architecture.md` § Tokens — three tiers, the new scripts (a directory added).
 - `docs/testing.md` — the `tokens.test.mjs` bullet, a new `component-tokens.test.mjs` bullet.
 - `docs/adr/ADR-004-component-tokens.md` and the ADR index — the decision: an opt-in tier that ships as a `var()` of a semantic token, and an unused one is an error.

@@ -104,8 +104,9 @@ export const Tokens: StoryObj = {
       <h1 className={styles.title}>Tokens</h1>
       <p className={styles.note}>
         {Object.keys(themes.light).length} colors, {semantic.length} other
-        semantic tokens and {primitivePalette.length} primitives, from
-        tokens/json. Only the semantic tier ships, as --ads-* custom properties.
+        semantic and component tokens and {primitivePalette.length} primitives,
+        from tokens/json. Primitives never ship; the rest ship as --ads-* custom
+        properties.
       </p>
       <Colors />
       <Scalars />

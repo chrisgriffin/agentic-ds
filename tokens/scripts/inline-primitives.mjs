@@ -1,4 +1,4 @@
-// The post-pass that makes only the semantic tier ship: every
+// The post-pass that keeps every primitive out of the shipped CSS: every
 // `var(--ads-primitive-*)` is replaced with that primitive's final value and
 // the primitive declarations are dropped. A primitive whose value references
 // another primitive is resolved through the chain first, and a cycle throws
