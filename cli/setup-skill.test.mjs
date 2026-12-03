@@ -7,7 +7,6 @@ import {
   readFileSync,
   rmSync,
   symlinkSync,
-  writeFileSync,
 } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
@@ -42,7 +41,7 @@ test("#73 create's closing line names the skill's file, for a session opened els
   )
 })
 
-test("#85 a copy with both examples removed by step 6 audits at 0 review(s)", () => {
+test("#85 #119 a copy with both examples removed by step 6 verifies green, its unused tokens only warnings", () => {
   const step6 = skill.slice(skill.indexOf("## 6."), skill.indexOf("## 7."))
   for (const needle of ["README.md` § Tokens", "npm run drift:audit"])
     assert.ok(step6.includes(needle), `step 6 does not name ${needle}`)
@@ -58,51 +57,84 @@ test("#85 a copy with both examples removed by step 6 audits at 0 review(s)", ()
     for (const name of ["button", "card"])
       rmSync(path.join(dir, "components", name), { recursive: true })
 
-    // Step 6 as the skill words it: each token-unreferenced finding the audit
-    // now reports becomes an accepted exemption shaped like the shipped ones.
+    // Step 6 as the skill words it: design-delta.json is left as it is, and
+    // the tokens only the removed examples used are listed as warnings.
     const audit = spawnSync(
       "npx",
       ["--no-install", "design-delta", "audit", "--json"],
-      {
-        cwd: dir,
-        encoding: "utf8",
-      },
+      { cwd: dir, encoding: "utf8" },
     )
-    const file = path.join(dir, "design-delta.json")
-    const config = JSON.parse(readFileSync(file, "utf8"))
-    const list = config.exemptions["tokens/token-unreferenced"]
-    for (const f of JSON.parse(audit.stdout).findings) {
+    const findings = JSON.parse(audit.stdout).findings
+    assert.ok(
+      findings.length > 0,
+      "the removed examples' tokens are not listed",
+    )
+    for (const f of findings) {
       assert.equal(f.ruleId, "tokens/token-unreferenced", f.message)
-      list.push({ ...list[0], entity: f.entity })
+      assert.equal(f.severity, "warn", f.message)
     }
-    writeFileSync(file, JSON.stringify(config, null, 2) + "\n")
 
+    const verify = spawnSync("npm", ["run", "drift:verify"], {
+      cwd: dir,
+      encoding: "utf8",
+    })
+    assert.equal(verify.status, 0, verify.stdout + verify.stderr)
     const run = spawnSync("npm", ["run", "drift:audit"], {
       cwd: dir,
       encoding: "utf8",
     })
+    assert.match(run.stdout, /\b0 error\(s\)/, run.stdout + run.stderr)
     assert.match(run.stdout, /\b0 review\(s\)/, run.stdout + run.stderr)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
 })
 
-test("#116 step 6 keeps a removed example's tokens and step 8 names each one", () => {
+test("#119 the template ships unused tokens as warnings, with no exemption list", () => {
+  const config = JSON.parse(
+    readFileSync(new URL("design-delta.json", root), "utf8"),
+  )
+  assert.deepEqual(config.rules["tokens/token-unreferenced"], [
+    "warn",
+    { ignoreSources: ["tokens/json/primitives/*"] },
+  ])
+  assert.equal(config.rules["tokens/token-unemitted"], "warn")
+  assert.equal(
+    config.exemptions?.["tokens/token-unreferenced"],
+    undefined,
+    "design-delta.json still exempts unused tokens",
+  )
+})
+
+test("#119 steps 7 and 8 keep only the unused-token rules' warnings, and step 7 fixes any other", () => {
+  const step7 = skill.slice(skill.indexOf("## 7."), skill.indexOf("## 8."))
+  const step8 = skill.slice(skill.indexOf("## 8."))
+  for (const [label, text] of [
+    ["step 7", step7],
+    ["step 8", step8],
+  ])
+    for (const rule of ["token-unreferenced", "token-unemitted"])
+      assert.match(
+        text,
+        new RegExp(`\\b${rule}\\b`),
+        `${label} does not name ${rule}`,
+      )
+  assert.match(
+    step7,
+    /warning from any other rule/,
+    "step 7 does not say to fix another rule's warning",
+  )
+  assert.doesNotMatch(
+    step8,
+    /the audit's warnings are the unused tokens/,
+    "step 8 still calls every warning an unused token",
+  )
+})
+
+test("#116 #119 step 6 adds no exemption for a removed example's tokens, and step 8 lists none", () => {
   const step6 = skill.slice(skill.indexOf("## 6."), skill.indexOf("## 7."))
   const step8 = skill.slice(skill.indexOf("## 8."))
-  assert.match(
-    step6,
-    /as\s+an\s+`accepted`\s+entry/,
-    "step 6 no longer keeps each token as an exemption",
-  )
-  assert.match(
-    step6,
-    /\blist\b/,
-    "step 6 keeps no list of the tokens it exempted",
-  )
-  assert.match(
-    step8,
-    /each\s+token\s+step\s+6\s+exempted/i,
-    "step 8 does not name each token step 6 exempted",
-  )
+  assert.doesNotMatch(step6, /`accepted`/, "step 6 still adds an exemption")
+  assert.match(step6, /\bwarnings?\b/, "step 6 does not say they are warnings")
+  assert.doesNotMatch(step8, /exempted/, "step 8 still lists exempted tokens")
 })
