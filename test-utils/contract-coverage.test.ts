@@ -29,6 +29,11 @@ import { afterEach, beforeEach, expect, test } from "vitest"
  * against that copy. The fixture never lands in `components/`, where the
  * a11y coverage test would see a folder with no test file.
  *
+ * It holds the token side the same way: a component-tier token nothing uses
+ * fails `drift:verify` (`tokens/component-token-unreferenced`). That fixture's
+ * value is a literal color, so it leans on no project token a copy may rename
+ * or delete; an alias that does not resolve is dropped and would pass.
+ *
  * It also holds the typecheck to the gate tests: it fails when either
  * `test-utils/*.test.ts` file leaves the program `npm run typecheck` checks.
  */
@@ -73,6 +78,31 @@ test("a component with no contract fails the gate", () => {
   const verify = run("verify")
   expect(verify.status, verify.stdout + verify.stderr).not.toBe(0)
   expect(verify.stdout).toContain(`${RULE}  ${FIXTURE}`)
+}, 60_000)
+
+// The engine reads `tokens/json`'s folders as tiers by default, and fails on a
+// token in the component one that nothing uses (design-delta 0.31.0).
+test("an unused component token fails the gate", () => {
+  rmSync(join(project, "components", "no-contract"), { recursive: true })
+  const tier = join(project, "tokens", "json", "components")
+  mkdirSync(tier, { recursive: true })
+  writeFileSync(
+    join(tier, "no-contract.json"),
+    JSON.stringify({
+      "no-contract": {
+        bg: {
+          $type: "color",
+          $value: { colorSpace: "srgb", components: [1, 1, 1], alpha: 1 },
+        },
+      },
+    }),
+  )
+
+  const verify = run("verify")
+  expect(verify.status, verify.stdout + verify.stderr).not.toBe(0)
+  expect(verify.stdout).toContain(
+    "tokens/component-token-unreferenced  no-contract.bg",
+  )
 }, 60_000)
 
 // The two gate tests in this folder enforce the template's invariants, so
