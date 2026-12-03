@@ -137,11 +137,13 @@ needs no new token. An unused one is never drift that fails the gate, and
   its var, as for a token added since the last `npm run build:tokens`, and
   under `tokens/token-unreferenced` otherwise. There is no exemption list to keep: a token a
   component starts using drops off the list, a semantic token you add and use
-  nowhere joins it, and removing a component leaves the primitive and
-  semantic tokens only it used as warnings, in the layer. Its own component
-  tokens are different: once their component is gone nothing uses them, so
-  they fail the gate under both checks until you delete them from
-  `tokens/json/components/`.
+  nowhere joins it, and removing a component leaves the semantic tokens only
+  it used as warnings, in the layer. Its own component tokens are different:
+  once their component is gone nothing uses them, so they fail the gate, in
+  `tokens/scripts/component-tokens.test.mjs` and under
+  `tokens/component-token-unreferenced`, until you delete them from
+  `tokens/json/components/`; a semantic token one of them aliases becomes a
+  warning only once that component token is deleted.
 - `tokens/token-unreferenced` ignores `tokens/json/primitives/*`, for itself and for
   `tokens/token-unemitted`. A primitive only ships through a semantic alias,
   so one nothing aliases is a spare palette step: reporting them would add a
