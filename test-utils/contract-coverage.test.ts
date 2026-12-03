@@ -29,6 +29,11 @@ import { afterEach, beforeEach, expect, test } from "vitest"
  * against that copy. The fixture never lands in `components/`, where the
  * a11y coverage test would see a folder with no test file.
  *
+ * It holds the token side the same way: a component-tier token nothing uses
+ * fails `drift:verify` (`tokens/component-token-unreferenced`). That fixture's
+ * value is a literal color, so it leans on no project token a copy may rename
+ * or delete; an alias that does not resolve is dropped and would pass.
+ *
  * It also holds the typecheck to the gate tests: it fails when either
  * `test-utils/*.test.ts` file leaves the program `npm run typecheck` checks.
  */
@@ -84,7 +89,12 @@ test("an unused component token fails the gate", () => {
   writeFileSync(
     join(tier, "no-contract.json"),
     JSON.stringify({
-      "no-contract": { bg: { $type: "color", $value: "{color.bg.canvas}" } },
+      "no-contract": {
+        bg: {
+          $type: "color",
+          $value: { colorSpace: "srgb", components: [1, 1, 1], alpha: 1 },
+        },
+      },
     }),
   )
 
