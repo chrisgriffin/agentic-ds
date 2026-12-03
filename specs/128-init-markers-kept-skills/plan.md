@@ -12,5 +12,5 @@
 ## Surfaces touched
 
 - `cli/agent-skills.test.mjs` — the new tests, and the superseded entry removed.
-- Docs: no doc names the test's marker list (grepped `docs/`, `README.md`, `CLAUDE.md` for "init leaves it whole" and "agent-skills.test").
+- `docs/testing.md` — its `cli/agent-skills.test.mjs` entry named only the `init` marker; it now says any init marker, `init:fleet` included.
 - `cost` — none: no workflow, trigger, job name or ruleset change.

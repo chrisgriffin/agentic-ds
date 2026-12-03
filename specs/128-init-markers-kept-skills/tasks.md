@@ -17,5 +17,5 @@
 
 ## Phase 4: Surfaces
 
-- [x] T007 `cli/agent-skills.test.mjs` — the only file changed besides this folder; no doc names the marker list.
+- [x] T007 `cli/agent-skills.test.mjs` and `docs/testing.md`'s entry for it — the only files changed besides this folder.
 - [x] T008 `cost` — none.
