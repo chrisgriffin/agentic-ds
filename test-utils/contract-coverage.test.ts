@@ -75,6 +75,26 @@ test("a component with no contract fails the gate", () => {
   expect(verify.stdout).toContain(`${RULE}  ${FIXTURE}`)
 }, 60_000)
 
+// The engine reads `tokens/json`'s folders as tiers by default, and fails on a
+// token in the component one that nothing uses (design-delta 0.31.0).
+test("an unused component token fails the gate", () => {
+  rmSync(join(project, "components", "no-contract"), { recursive: true })
+  const tier = join(project, "tokens", "json", "components")
+  mkdirSync(tier, { recursive: true })
+  writeFileSync(
+    join(tier, "no-contract.json"),
+    JSON.stringify({
+      "no-contract": { bg: { $type: "color", $value: "{color.bg.canvas}" } },
+    }),
+  )
+
+  const verify = run("verify")
+  expect(verify.status, verify.stdout + verify.stderr).not.toBe(0)
+  expect(verify.stdout).toContain(
+    "tokens/component-token-unreferenced  no-contract.bg",
+  )
+}, 60_000)
+
 // The two gate tests in this folder enforce the template's invariants, so
 // they are type-checked like the code they guard: leaving `test-utils` out of
 // the program would let a type error in either one pass `npm run verify`.
