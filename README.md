@@ -120,8 +120,9 @@ semantic token directly, as the three examples do. Its stylesheet uses
 `var(--ads-badge-bg)` and its contract binds `badge.bg`. A component token
 exists only for its component, so one that no component stylesheet uses fails
 `npm run verify` (`tokens/scripts/component-tokens.test.mjs`): use it, or
-delete it. That check is this repo's own, not the engine's: the engine
-only warns on an unused token, as below.
+delete it. `npm run drift:verify` fails on it too, under the engine's
+`tokens/component-token-unreferenced`; ADR-004 says why the repo keeps its
+own check beside it.
 
 The primitive and semantic tiers are wider than the three example components on purpose: a copy
 starts with whole ramps and a whole semantic layer, so the next component
@@ -138,7 +139,7 @@ needs no new token. An unused one is never drift that fails the gate, and
   component starts using drops off the list, a semantic token you add and use
   nowhere joins it, and removing a component leaves the tokens only it used
   as warnings, in the layer.
-- It ignores `tokens/json/primitives/*`, for itself and for
+- `tokens/token-unreferenced` ignores `tokens/json/primitives/*`, for itself and for
   `tokens/token-unemitted`. A primitive only ships through a semantic alias,
   so one nothing aliases is a spare palette step: reporting them would add a
   warning for every step of every ramp.
