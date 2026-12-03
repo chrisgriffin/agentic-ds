@@ -138,12 +138,12 @@ as the example of a rule that still holds (`card-header` is the composed-part
 example), keep the rule and give another example, or a generic one; but leave a kept
 ADR's text as written (step 4).
 
-Then run `npm run drift:audit`. Each token-unreferenced finding is a
-semantic token only a removed example used; resolve it as `README.md` § Tokens
-says, as an `accepted` entry under that rule in `design-delta.json`'s
-`exemptions`, shaped like the entries already there. Delete the token instead
-only if the owner asks to narrow the semantic layer. Keep a list of each
-token's id and which of the two you did; step 8 gives it to the owner.
+Then run `npm run drift:audit`. Each token-unreferenced warning is a
+semantic token no component uses, those only a removed example used among
+them. Leave them in the layer, as `README.md` § Tokens says: a warning never
+fails the gate and needs nothing in `design-delta.json`. Delete a token only
+if the owner asks to narrow the semantic layer, and keep a list of each id you
+delete; step 8 gives it to the owner.
 
 ## 7. Run the gate
 
@@ -154,7 +154,10 @@ token's id and which of the two you did; step 8 gives it to the owner.
    uses, and `build / ci` runs both. Fix the cause:
    never loosen a lint rule, a test or a `design-delta.json` severity.
    Then `npm run drift:audit` must print `0 review(s)`: the gate cannot see a
-   review finding, so a token step 6 left unresolved shows only here.
+   review finding, so one shows only here. Its token-unreferenced
+   and token-unemitted warnings are the unused tokens step 6 left in
+   the layer, and stay. Fix a warning from any other rule: it is drift, not
+   an unused token.
 3. Run `npm run build-storybook`. The gate checks the text pairs component
    stylesheets set; anything else on a page is only checked in a browser, so
    tell the owner to open `npm run storybook`, look at each story's
@@ -166,8 +169,10 @@ token's id and which of the two you did; step 8 gives it to the owner.
    clause naming it in `docs/architecture.md`'s agent-layer passage.
 2. Show the owner `git status --short` (or, with no commit yet, your own
    list from step 0) and one line for each change this skill made. Then name
-   each token step 6 exempted (or deleted, if the owner asked), one id per
-   line, from its list.
+   each token step 6 deleted, if the owner asked for any, one id per line,
+   from its list, and say that the audit's token-unreferenced and
+   token-unemitted warnings are the unused tokens still in the
+   layer.
 3. Commit nothing: the owner reads the diff and commits it.
 4. Point the owner at "Setting up on GitHub" in `docs/releasing.md`: the
    repo, its branches, Pages, the release token and the ruleset are theirs

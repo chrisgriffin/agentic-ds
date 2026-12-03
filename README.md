@@ -106,18 +106,23 @@ them as-is.
 
 Both tiers are wider than the three example components on purpose: a copy
 starts with whole ramps and a whole semantic layer, so the next component
-needs no new token. `design-delta.json` records that choice, so
-`npm run drift:audit` reports `0 review(s)` on a fresh copy:
+needs no new token. An unused token is never drift that fails the gate, and
+`design-delta.json` says so in its `tokens/token-unreferenced` and
+`tokens/token-unemitted` rules:
 
-- `tokens/token-unreferenced` ignores `tokens/json/primitives/*`, for itself
-  and for `tokens/token-unemitted`. A primitive only ships through a semantic
-  alias, so one nothing aliases is a spare palette step, not drift.
-- Each semantic token no component uses yet is an `exemptions` entry, by its
-  literal id, `accepted` with its reason. When a component starts using one,
-  the audit reports that entry as `coverage/stale-exemption`: delete it. A
-  semantic token you add is never covered, so an unused one is reported.
-  Removing a component leaves the tokens only it used unreferenced: they stay
-  in the layer, each added as an `accepted` entry the same way.
+- Both run at `warn`, so `npm run drift:audit` lists each semantic token no
+  component uses as a warning, and `npm run drift:verify`, which fails on
+  errors only, stays green. The engine reports an unused token under
+  `tokens/token-unemitted` when `tokens/css` is built but does not declare
+  its var, as for a token added since the last `npm run build:tokens`, and
+  under `tokens/token-unreferenced` otherwise. There is no exemption list to keep: a token a
+  component starts using drops off the list, a semantic token you add and use
+  nowhere joins it, and removing a component leaves the tokens only it used
+  as warnings, in the layer.
+- It ignores `tokens/json/primitives/*`, for itself and for
+  `tokens/token-unemitted`. A primitive only ships through a semantic alias,
+  so one nothing aliases is a spare palette step: reporting them would add a
+  warning for every step of every ramp.
 
 ## Components
 
