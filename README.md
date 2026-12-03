@@ -93,20 +93,39 @@ the folder.
   component never uses a primitive.
 - `tokens/json/semantics/` aliases primitives by role (`color.bg.canvas`,
   `inset.md`, `font-size.lg`). Colors carry a `light` and a `dark` mode. This
-  is the only tier a component may use.
+  is the tier a component uses.
+- `tokens/json/components/` is optional, and ships empty. A component token
+  belongs to one component: one file per component (`badge.json`), ids that
+  start with its name (`badge.bg`), each `$value` exactly one alias of a
+  semantic token (`"{color.accent.default}"`). The build stops on a literal,
+  an alias of a primitive or of another component token, a `$extensions.mode`
+  of its own, an id that does not start with its file's name, or a file named
+  for a primitive or semantic group (`color.json`).
 - `npm run build:tokens` writes `tokens/css/tokens.css`: every semantic token
   as `--ads-<id>`, light values on `:root` and dark ones under
-  `[data-theme="dark"]`, with every primitive inlined and dropped. The prefix
-  is one constant in `tokens/scripts/source.mjs`.
+  `[data-theme="dark"]`, with every primitive inlined and dropped. A component
+  token ships as `--ads-<id>: var(--ads-<semantic>)`, declared again under
+  `[data-theme="dark"]` when its semantic token has a dark value, so it
+  follows the theme wherever `data-theme` is set, the root or below. The prefix is one constant in `tokens/scripts/source.mjs`.
 - `tokens/scripts/build-manifest.mjs` exports the same tokens with resolved
   values, for the token pages.
 
 Token files are plain JSON with one-line diffs, so any DTCG editor works on
 them as-is.
 
-Both tiers are wider than the three example components on purpose: a copy
+When to add a component token: when one component needs a name of its own
+that a theme or a brand will change apart from the semantic layer (a badge
+whose background will move off the accent). Otherwise the component binds the
+semantic token directly, as the three examples do. Its stylesheet uses
+`var(--ads-badge-bg)` and its contract binds `badge.bg`. A component token
+exists only for its component, so one that no component stylesheet uses fails
+`npm run verify` (`tokens/scripts/component-tokens.test.mjs`): use it, or
+delete it. That check is this repo's own, not the engine's: the engine
+only warns on an unused token, as below.
+
+The primitive and semantic tiers are wider than the three example components on purpose: a copy
 starts with whole ramps and a whole semantic layer, so the next component
-needs no new token. An unused token is never drift that fails the gate, and
+needs no new token. An unused one is never drift that fails the gate, and
 `design-delta.json` says so in its `tokens/token-unreferenced` and
 `tokens/token-unemitted` rules:
 

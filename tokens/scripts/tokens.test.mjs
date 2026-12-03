@@ -1,5 +1,6 @@
-// The one check that fails if the pipeline breaks: the built CSS ships the
-// semantic tier only, in both themes, and the manifest resolves every value.
+// The one check that fails if the pipeline breaks: the built CSS ships no
+// primitive, in both themes, and the manifest resolves every value. The
+// component tier's own checks are component-tokens.test.mjs.
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
 import { readFileSync } from "node:fs"
@@ -12,9 +13,20 @@ execFileSync(process.execPath, ["tokens/scripts/build-css.mjs"], {
 })
 const css = readFileSync(new URL("tokens/css/tokens.css", ROOT), "utf8")
 
-test("only semantic --ads-* custom properties ship, with no var() chains left", () => {
+test("only semantic and component --ads-* custom properties ship, with no var() chains left", async () => {
+  const { COMPONENT_IDS } = await import("./source.mjs")
+  const components = new Set(
+    [...COMPONENT_IDS].map(id => `--ads-${id.replaceAll(".", "-")}`),
+  )
   assert.doesNotMatch(css, /--ads-primitive-/)
-  assert.doesNotMatch(css, /var\(/)
+  // The one var() left is a component token's alias of the semantic token it
+  // names (#120), which source.mjs has already checked is semantic.
+  for (const [, prop, value] of css.matchAll(/^\s*(--ads-[\w-]+):\s*(.+);$/gm))
+    if (value.includes("var("))
+      assert.ok(
+        components.has(prop) && /^var\(--ads-[\w-]+\)$/.test(value),
+        `${prop}: ${value} is a var() chain outside a component token`,
+      )
   assert.ok((css.match(/^\s*--ads-[\w-]+:/gm) || []).length > 40)
 })
 
