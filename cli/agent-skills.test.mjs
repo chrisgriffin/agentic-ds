@@ -31,6 +31,21 @@ const REMOVED = [
   "cli",
   "specs",
 ]
+// Every marker init strips from a copy's Markdown, opening or closing:
+// <!-- init --> always, and <!-- init:fleet --> without --fleet (#115), plus
+// any later <!-- init:<kind> --> (#128).
+const INIT_MARKER = /<!--\s*\/?init(?::[\w-]+)?\s*-->/
+
+test("the init marker pattern covers every marker init strips", () => {
+  // The markers as scripts/init.mjs names them, escaped slashes and all.
+  const named = [
+    ...read("scripts/init.mjs").matchAll(/<!-- (?:\\\/|\/)?init[\w:-]* -->/g),
+  ].map(m => m[0].replace("\\/", "/"))
+  for (const marker of ["<!-- init -->", "<!-- init:fleet -->"])
+    assert.ok(named.includes(marker), `init.mjs no longer names ${marker}`)
+  for (const marker of named)
+    assert.match(marker, INIT_MARKER, `the pattern misses ${marker}`)
+})
 
 for (const name of [...KEPT, ONCE]) {
   const skill = read(file(name))
@@ -58,14 +73,21 @@ for (const name of [...KEPT, ONCE]) {
     }
   })
 
+  test(`${name}: no init marker of any kind`, () => {
+    // init deletes a marked passage from every copy, or every copy made
+    // without --fleet, and an update would write the template's text back
+    // over the copy's skill, losing it again each time (#128).
+    const marker = skill.match(INIT_MARKER)
+    assert.equal(marker, null, `${name} carries ${marker?.[0]}`)
+  })
+
   test(`${name}: init leaves it whole`, () => {
-    // init rewrites the name and prefix everywhere and strips init markers, and
+    // init rewrites the name and prefix everywhere, and
     // init-check.yml fails a copy whose Markdown names the init script.
     for (const s of [
       "agentic-ds",
       "--ads-",
       "FIGMA_FILE_KEY",
-      "<!-- init -->",
       "init.mjs",
       "create.mjs",
       "init-check.yml",
