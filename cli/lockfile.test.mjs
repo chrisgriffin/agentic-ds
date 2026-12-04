@@ -4,7 +4,10 @@ import { test } from "node:test"
 
 // The lock file every copy of the template starts from: no minimatch inside
 // GHSA-g3hv-75wg-m249's range (>= 7.0.0, < 11.0.1), the advisory #43 fixed
-// with the minimatch override in package.json.
+// with the minimatch override in package.json; and no cross-spawn, ws, zod or
+// zod-validation-error inside the high and critical advisory ranges #133
+// moved the lock file past. Both checks share entriesOf and inRange, so the
+// bounds test below covers each.
 
 const lock = JSON.parse(
   readFileSync(new URL("../package-lock.json", import.meta.url), "utf8"),
@@ -23,21 +26,22 @@ function compare(a, b) {
   return (b.pre ? 1 : 0) - (a.pre ? 1 : 0)
 }
 
-const FIRST_AFFECTED = parse("7.0.0")
-const FIRST_FIXED = parse("11.0.1")
-
-function isAffected(version) {
+function inRange(version, from, fixed) {
   const parsed = parse(version)
   if (!parsed) return true
-  return (
-    compare(parsed, FIRST_AFFECTED) >= 0 && compare(parsed, FIRST_FIXED) < 0
+  return compare(parsed, parse(from)) >= 0 && compare(parsed, parse(fixed)) < 0
+}
+
+function entriesOf(name) {
+  return Object.entries(lock.packages).filter(
+    ([key]) =>
+      key === `node_modules/${name}` || key.endsWith(`/node_modules/${name}`),
   )
 }
 
-const minimatchEntries = Object.entries(lock.packages).filter(
-  ([key]) =>
-    key === "node_modules/minimatch" || key.endsWith("/node_modules/minimatch"),
-)
+const isAffected = version => inRange(version, "7.0.0", "11.0.1")
+
+const minimatchEntries = entriesOf("minimatch")
 
 test("the advisory range check counts its bounds the way GHSA-g3hv-75wg-m249 does (#43)", () => {
   for (const version of ["7.0.0", "9.0.9", "10.2.6", "11.0.0", "11.0.1-rc.1"]) {
@@ -65,8 +69,11 @@ test("no minimatch in package-lock.json resolves inside GHSA-g3hv-75wg-m249 (#43
 })
 
 // The high and critical advisories a fresh install reported until #133 moved
-// the lock file past them. Each range is the advisory's own, as npm audit
-// printed it; every one lives in a dev dependency.
+// the lock file past them. Each range but the last is the advisory's own, as
+// npm audit printed it; every one lives in a dev dependency. The
+// zod-validation-error row has no advisory of its own: npm audit lists it
+// "via zod" with range <=4.0.0-beta.2, and this row reads that as everything
+// before 4.0.0, which also takes in any later 4.0.0 pre-release.
 const ADVISORIES_133 = [
   {
     name: "cross-spawn",
@@ -89,19 +96,6 @@ const ADVISORIES_133 = [
     fixed: "4.0.0",
   },
 ]
-
-function entriesOf(name) {
-  return Object.entries(lock.packages).filter(
-    ([key]) =>
-      key === `node_modules/${name}` || key.endsWith(`/node_modules/${name}`),
-  )
-}
-
-function inRange(version, from, fixed) {
-  const parsed = parse(version)
-  if (!parsed) return true
-  return compare(parsed, parse(from)) >= 0 && compare(parsed, parse(fixed)) < 0
-}
 
 test("no package in package-lock.json resolves inside an advisory #133 cleared", () => {
   const affected = []
