@@ -19,6 +19,8 @@ import path from "node:path"
 import { after, before, test } from "node:test"
 import { fileURLToPath } from "node:url"
 
+import { loadSource } from "../tokens/scripts/source.mjs"
+
 // scripts/init.mjs on a copy of the template, with npm and npx replaced by
 // stubs on PATH: the install, dock and format steps each leave a mark in
 // package.json and package-lock.json, and verify and the Storybook build pass.
@@ -312,19 +314,9 @@ const audit = cwd => {
   assert.equal(out.status, 0, out.stderr)
   return JSON.parse(out.stdout).findings
 }
-const primitiveIds = cwd => {
-  const ids = new Set()
-  const walk = (node, at) => {
-    if (node && typeof node === "object" && "$value" in node) ids.add(at)
-    else if (node && typeof node === "object")
-      for (const [k, v] of Object.entries(node))
-        if (!k.startsWith("$")) walk(v, at ? `${at}.${k}` : k)
-  }
-  const dir = path.join(cwd, "tokens/json/primitives")
-  for (const f of readdirSync(dir))
-    walk(JSON.parse(readFileSync(path.join(dir, f), "utf8")), "")
-  return ids
-}
+// The token build's own reader, which takes only the .json files (#135).
+const primitiveIds = cwd =>
+  loadSource(path.join(cwd, "tokens/json")).PRIMITIVE_IDS
 // Every finding is an unused semantic token, at warn: never an error, never a
 // primitive, and the same list whether or not tokens/css is built.
 const onlyUnusedSemanticWarnings = (cwd, label) => {
@@ -398,6 +390,20 @@ test("#119 a semantic token added after the token build is listed as a warning, 
   assert.equal(added.ruleId, "tokens/token-unemitted")
   for (const f of findings)
     assert.equal(f.severity, "warn", `${f.ruleId} ${f.entity}`)
+})
+
+// Finder drops a .DS_Store into any folder it opens, and own() copies the
+// checkout as it is: the primitive ids are read from the token files alone,
+// past a non-JSON file and a subfolder beside them (#135).
+test("#135 primitive ids are read past a .DS_Store and a subfolder in the primitives folder", () => {
+  const cwd = own(ROOT, "ds-store")
+  const dir = path.join(cwd, "tokens/json/primitives")
+  writeFileSync(path.join(dir, ".DS_Store"), "\0\u0001Bud1")
+  mkdirSync(path.join(dir, "empty-folder"))
+
+  const ids = primitiveIds(cwd)
+  assert.ok(ids.size > 0, "no primitive id read")
+  assert.deepEqual(ids, primitiveIds(ROOT))
 })
 
 // Last, so it sees what every test before it left behind (#84).
