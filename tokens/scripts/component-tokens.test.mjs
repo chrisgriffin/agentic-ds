@@ -1,0 +1,218 @@
+// The component tier (#120): optional, each token one alias of a semantic
+// token, built into the CSS as a var() of it, and an error when no component
+// stylesheet uses it. The first test is the gate's check on this repo's own
+// tokens; the rest prove the tier on fixture sources.
+import assert from "node:assert/strict"
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import path from "node:path"
+import { after, test } from "node:test"
+import { fileURLToPath } from "node:url"
+
+import { buildManifest } from "./build-manifest.mjs"
+import { buildTokensCSS } from "./build-tokens.mjs"
+import {
+  componentStylesheets,
+  unusedComponentTokens,
+} from "./component-tokens.mjs"
+import { COMPONENT_IDS, loadSource } from "./source.mjs"
+
+const JSON_DIR = fileURLToPath(new URL("../json/", import.meta.url))
+const fixtures = []
+after(() => {
+  for (const dir of fixtures) rmSync(dir, { recursive: true, force: true })
+})
+
+// A copy of this repo's primitives and semantics, plus the given component
+// files ({ "button.json": {...} }), or no components folder at all.
+function fixture(components) {
+  const dir = mkdtempSync(path.join(tmpdir(), "ads-tokens-"))
+  fixtures.push(dir)
+  for (const tier of ["primitives", "semantics"])
+    cpSync(path.join(JSON_DIR, tier), path.join(dir, tier), { recursive: true })
+  if (components) {
+    mkdirSync(path.join(dir, "components"))
+    for (const [file, tokens] of Object.entries(components))
+      writeFileSync(path.join(dir, "components", file), JSON.stringify(tokens))
+  }
+  return dir
+}
+
+const button = extra => ({
+  "button.json": {
+    button: {
+      bg: { $type: "color", $value: "{color.accent.default}" },
+      ...extra,
+    },
+  },
+})
+
+test("every component token is used by a component stylesheet", () => {
+  const unused = unusedComponentTokens(COMPONENT_IDS, componentStylesheets())
+  assert.deepEqual(
+    unused,
+    [],
+    `component tokens no component stylesheet uses: ${unused.join(", ")}. A component token exists only for its component: use it in that component's stylesheet, or delete it from tokens/json/components/ (README § Tokens).`,
+  )
+})
+
+test("a component token no stylesheet uses is reported, and a used one is not", () => {
+  const ids = new Set(["button.bg", "button.fg", "card.gap"])
+  const css = [
+    ".root { background: var(--ads-button-bg); }",
+    ".root { gap: var( --ads-card-gap , 0 ); }",
+    "/* --ads-button-fg */ .root { color: var(--ads-button-fg-muted); }",
+  ].join("\n")
+  assert.deepEqual(unusedComponentTokens(ids, css), ["button.fg"])
+})
+
+test("a var() inside a CSS comment is not a use", () => {
+  const ids = new Set(["badge.bg"])
+  for (const css of [
+    "/* was: var(--ads-badge-bg) */ .root { background: none; }",
+    "/*\n  .root { background: var(--ads-badge-bg); }\n*/",
+  ])
+    assert.deepEqual(unusedComponentTokens(ids, css), ["badge.bg"], css)
+  assert.deepEqual(
+    unusedComponentTokens(
+      ids,
+      "/* note */ .root { background: var(--ads-badge-bg); }",
+    ),
+    [],
+  )
+})
+
+test("an id is matched literally, never as a pattern", () => {
+  const css = ".root { background: var(--ads-button-bbg); }"
+  assert.deepEqual(unusedComponentTokens(new Set(["button.b+g"]), css), [
+    "button.b+g",
+  ])
+  assert.deepEqual(
+    unusedComponentTokens(new Set(["button.(x"]), "var(--ads-button-(x)"),
+    [],
+  )
+})
+
+test("a source with no components folder loads as one with an empty tier", () => {
+  const none = loadSource(fixture())
+  const empty = loadSource(fixture({}))
+  assert.equal(none.COMPONENT_IDS.size, 0)
+  assert.deepEqual(none.document, empty.document)
+})
+
+for (const [what, value, message] of [
+  ["a literal", "#ff0000", /button\.fg.*one alias of a semantic token/],
+  [
+    "a primitive",
+    "{color.blue.600}",
+    /button\.fg.*color\.blue\.600.*not a semantic token/,
+  ],
+  [
+    "another component token",
+    "{button.bg}",
+    /button\.fg.*button\.bg.*not a semantic token/,
+  ],
+  [
+    "two aliases",
+    "{color.fg.default} {color.bg.canvas}",
+    /button\.fg.*one alias/,
+  ],
+])
+  test(`a component token aliasing ${what} stops the build`, () => {
+    const dir = fixture(button({ fg: { $type: "color", $value: value } }))
+    assert.throws(() => loadSource(dir), message)
+  })
+
+for (const [what, id] of [
+  ["another tier holds", "default"],
+  ["inside a semantic group", "badge"],
+])
+  test(`a component token with an id ${what} stops the build, and semantics is left as it was`, () => {
+    const dir = fixture({
+      "color.json": {
+        color: { fg: { [id]: { $type: "color", $value: "{color.fg.muted}" } } },
+      },
+    })
+    const before = structuredClone(loadSource(fixture()).semantics)
+    assert.throws(
+      () => loadSource(dir),
+      /components\/color\.json uses "color", a primitive or semantic group/,
+    )
+    assert.deepEqual(loadSource(fixture()).semantics, before)
+  })
+
+test("a component file holds only ids that start with its component's name", () => {
+  const dir = fixture({
+    "badge.json": {
+      button: { bg: { $type: "color", $value: "{color.accent.default}" } },
+    },
+  })
+  assert.throws(
+    () => loadSource(dir),
+    /components\/badge\.json holds "button".*start with its component's name \("badge\./,
+  )
+})
+
+test("a component token with modes of its own stops the build", () => {
+  const dir = fixture(
+    button({
+      fg: {
+        $type: "color",
+        $value: "{color.fg.default}",
+        $extensions: { mode: { dark: "{color.fg.muted}" } },
+      },
+    }),
+  )
+  assert.throws(
+    () => loadSource(dir),
+    /button\.fg has \$extensions\.mode.*follows \{color\.fg\.default\}'s/,
+  )
+})
+
+test("loading the components never changes the exported semantics", () => {
+  const source = loadSource(fixture(button()))
+  assert.deepEqual(source.semantics, loadSource(fixture()).semantics)
+  assert.equal(source.semantics.button, undefined)
+})
+
+test("a component token ships as a var() of its semantic token and follows the theme", async () => {
+  const source = loadSource(fixture(button()))
+  const [{ contents }] = await buildTokensCSS(source.document)
+  assert.match(
+    contents,
+    /^\s*--ads-button-bg: var\(--ads-color-accent-default\);$/m,
+  )
+  assert.doesNotMatch(contents, /--ads-primitive-/)
+  // Redeclared under the dark selector too, so a theme set below the root
+  // (`<section data-theme="dark">`) reaches the component token: a var() on
+  // :root alone resolves there, and descendants inherit the light value.
+  const dark = contents.split('[data-theme="dark"]')[1]
+  assert.match(
+    dark,
+    /^\s*--ads-button-bg: var\(--ads-color-accent-default\);$/m,
+  )
+})
+
+test("the manifest gives a component token its semantic token's value in each theme", async () => {
+  const manifest = await buildManifest(
+    loadSource(
+      fixture(button({ gap: { $type: "dimension", $value: "{inline.sm}" } })),
+    ),
+  )
+  for (const theme of ["light", "dark"])
+    assert.equal(
+      manifest.themes[theme]["--ads-button-bg"],
+      manifest.themes[theme]["--ads-color-accent-default"],
+      theme,
+    )
+  assert.notEqual(
+    manifest.themes.light["--ads-button-bg"],
+    manifest.themes.dark["--ads-button-bg"],
+  )
+  const gap = manifest.semantic.find(t => t.name === "--ads-button-gap")
+  const inline = manifest.semantic.find(t => t.name === "--ads-inline-sm")
+  assert.deepEqual(
+    { category: gap.category, type: gap.type, value: gap.value },
+    { category: "button", type: inline.type, value: inline.value },
+  )
+})
