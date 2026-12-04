@@ -63,3 +63,54 @@ test("no minimatch in package-lock.json resolves inside GHSA-g3hv-75wg-m249 (#43
     .map(([key, entry]) => `${key} at ${entry.version ?? "(no version)"}`)
   assert.deepEqual(affected, [])
 })
+
+// The high and critical advisories a fresh install reported until #133 moved
+// the lock file past them. Each range is the advisory's own, as npm audit
+// printed it; every one lives in a dev dependency.
+const ADVISORIES_133 = [
+  {
+    name: "cross-spawn",
+    id: "GHSA-ghv9-86vm-4v8m",
+    from: "7.0.0",
+    fixed: "7.1.0",
+  },
+  {
+    name: "cross-spawn",
+    id: "GHSA-m6qr-m48x-3xhh",
+    from: "7.0.4",
+    fixed: "7.1.0",
+  },
+  { name: "ws", id: "GHSA-37g9-w4hg-h9qr", from: "8.0.0", fixed: "8.23.0" },
+  { name: "zod", id: "GHSA-mrhx-c7xc-m3w5", from: "0.0.0", fixed: "4.6.6" },
+  {
+    name: "zod-validation-error",
+    id: "via zod",
+    from: "0.0.0",
+    fixed: "4.0.0",
+  },
+]
+
+function entriesOf(name) {
+  return Object.entries(lock.packages).filter(
+    ([key]) =>
+      key === `node_modules/${name}` || key.endsWith(`/node_modules/${name}`),
+  )
+}
+
+function inRange(version, from, fixed) {
+  const parsed = parse(version)
+  if (!parsed) return true
+  return compare(parsed, parse(from)) >= 0 && compare(parsed, parse(fixed)) < 0
+}
+
+test("no package in package-lock.json resolves inside an advisory #133 cleared", () => {
+  const affected = []
+  for (const { name, id, from, fixed } of ADVISORIES_133) {
+    const entries = entriesOf(name)
+    assert.ok(entries.length > 0, `package-lock.json holds no ${name} at all`)
+    for (const [key, entry] of entries)
+      if (inRange(entry.version, from, fixed))
+        affected.push(`${key} at ${entry.version ?? "(no version)"} (${id})`)
+  }
+  assert.deepEqual(affected, [])
+})
