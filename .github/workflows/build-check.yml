@@ -6,10 +6,9 @@ name: Build Check
 # rulesets require by that name; rename it here and the ruleset edit lands
 # first, or every PR blocks on a check that can no longer report.
 
+# Pull requests only: a push to main lands a tree the release PR's own run
+# already passed, so a push run was the same build twice (#157).
 on:
-  push:
-    branches:
-      - main
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
 
