@@ -325,7 +325,7 @@ try {
 rmSync(staging, { recursive: true, force: true })
 copied()
 
-// A system's build check and Pages deploy run on main, whatever git's own
+// A system's Pages deploy runs on a push to main, whatever git's own
 // default branch is (#68), so a new repository, or one with no commit yet,
 // starts there. HEAD is pointed at main rather than passing --initial-branch,
 // which git before 2.28 does not know. A repository with history keeps its

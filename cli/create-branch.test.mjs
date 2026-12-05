@@ -72,13 +72,15 @@ for (const machineDefault of ["master", "trunk"])
     assert.equal(head.stdout.trim(), "main")
   })
 
-test("#68 the branch a copy starts on is one its build check runs on", () => {
+// The build check runs on pull requests only (#157), so the Pages deploy is
+// the workflow that runs on a push to the branch a copy starts on.
+test("#68 the branch a copy starts on is one its Pages deploy runs on", () => {
   const run = create("", ...VALUES, "--from", ROOT, "--no-init")
   assert.equal(run.status, 0, run.stderr)
   const branch = git("symbolic-ref", "--short", "HEAD").stdout.trim()
   assert.ok(
-    pushBranches(".github/workflows/build-check.yml").includes(branch),
-    `build-check.yml does not run on a push to ${branch}`,
+    pushBranches(".github/workflows/deploy-pages.yml").includes(branch),
+    `deploy-pages.yml does not run on a push to ${branch}`,
   )
 })
 

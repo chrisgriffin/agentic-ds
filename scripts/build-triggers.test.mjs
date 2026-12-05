@@ -17,6 +17,6 @@ const FILES = ["build-check.yml"]
 for (const f of FILES)
   test(`${f} runs on pull requests, not on a push`, () => {
     const on = onBlock(readFileSync(`.github/workflows/${f}`, "utf8"))
-    assert.match(on, /\n  pull_request:/)
-    assert.doesNotMatch(on, /\n  push:/)
+    assert.match(on, /\n {2}pull_request:/)
+    assert.doesNotMatch(on, /\n {2}push:/)
   })
