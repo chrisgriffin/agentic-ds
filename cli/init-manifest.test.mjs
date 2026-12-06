@@ -156,6 +156,68 @@ test("#115 a copy made without --fleet drops CLAUDE.md's pointer to the shared b
   assert.doesNotMatch(claude, /<!-- \/?init/, "the markers stay behind")
 })
 
+// .github/CODEOWNERS is the list of what waits for the owner (#161): a copy
+// hands every rule to its --owner, and keeps no rule for a path init removed,
+// or the copy's test-utils/codeowners.test.ts fails on that path.
+const codeownerRules = root =>
+  readFileSync(path.join(root, ".github/CODEOWNERS"), "utf8")
+    .split("\n")
+    .map(line => line.replace(/#.*/, "").trim())
+    .filter(Boolean)
+    .map(line => line.split(/\s+/))
+
+for (const [label, at] of [
+  ["without --fleet", () => copy],
+  ["with --fleet", () => fleetCopy],
+])
+  test(`#161 a copy made ${label} gives every CODEOWNERS rule to its owner, for paths it still has`, () => {
+    const rules = codeownerRules(at())
+    assert.ok(rules.length > 0, "CODEOWNERS keeps its rules")
+    for (const [pattern, ...owners] of rules) {
+      assert.deepEqual(owners, ["@sample-owner"], `owners of ${pattern}`)
+      assert.ok(existsSync(path.join(at(), pattern)), `${pattern} exists`)
+    }
+    assert.ok(rules.some(([pattern]) => pattern === "/.github/CODEOWNERS"))
+  })
+
+test("#161 only a copy made with --fleet keeps the CODEOWNERS rule for evaluator-gate.yml", () => {
+  const gate = "/.github/workflows/evaluator-gate.yml"
+  const has = root => codeownerRules(root).some(([pattern]) => pattern === gate)
+  assert.equal(has(fleetCopy), true)
+  assert.equal(has(copy), false)
+  assert.doesNotMatch(
+    readFileSync(path.join(copy, ".github/CODEOWNERS"), "utf8"),
+    /review gate/,
+    "the dropped rule's comment goes with it",
+  )
+})
+
+// The same Markdown search init-check.yml runs on the init'd checkout: a
+// sentence about init left outside an <!-- init --> block survives into the
+// copy, naming a file the copy no longer has.
+const MARKDOWN_SKIP = new Set(["node_modules", "storybook-static", "specs"])
+const markdownNamingInit = root => {
+  const files = rel =>
+    readdirSync(path.join(root, rel), { withFileTypes: true }).flatMap(e => {
+      const sub = path.join(rel, e.name)
+      if (e.isDirectory()) return MARKDOWN_SKIP.has(e.name) ? [] : files(sub)
+      return e.isFile() && e.name.endsWith(".md") ? [sub] : []
+    })
+  return files("").filter(file =>
+    /<!-- init -->|scripts\/init\.mjs|cli\/create\.mjs|init-check\.yml/.test(
+      readFileSync(path.join(root, file), "utf8"),
+    ),
+  )
+}
+
+for (const [label, at] of [
+  ["without --fleet", () => copy],
+  ["with --fleet", () => fleetCopy],
+])
+  test(`a copy made ${label} has no Markdown naming init, the create command or its check`, () => {
+    assert.deepEqual(markdownNamingInit(at()), [])
+  })
+
 test("#62 package.json keeps what the install, dock and format steps wrote, and loses bin", () => {
   for (const step of ["ci", "dock", "format"])
     assert.equal(pkg.scripts[`mark:${step}`], step, `the ${step} step's change`)
