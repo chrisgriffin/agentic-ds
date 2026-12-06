@@ -15,6 +15,8 @@ name: Init Check
 # closing line does not name it (#59).
 # Both fail when the copy keeps the create command's package name, bin, files
 # list or publish workflow, or is not private (#79).
+# The init run fails when the copy's CODEOWNERS fails its own test once the
+# fleet-only stubs are gone (#161).
 # scripts/init.mjs removes this file from a copy, so a copy never runs it.
 
 on:
@@ -52,6 +54,7 @@ jobs:
         test -f .claude/skills/setup-system/SKILL.md || { echo "#59: init left no setup skill"; exit 1; }
         node -e 'const fs = require("fs"), { execSync } = require("child_process"), bare = t => { const l = JSON.parse(t); delete l.name; delete l.packages[""].name; delete l.packages[""].bin; return JSON.stringify(l) }; if (bare(fs.readFileSync("package-lock.json", "utf8")) !== bare(execSync("git show HEAD:./package-lock.json", { encoding: "utf8" }))) { console.error("#44: init kept a re-resolved lock file instead of the committed one"); process.exit(1) }'
         test ! -f scripts/init.mjs
+        npx vitest run test-utils/codeowners.test.ts || { echo "#161: the copy's CODEOWNERS fails its own test"; exit 1; }
         test ! -e cli
         node -e 'const fs = require("fs"), [dir, name] = process.argv.slice(1), p = JSON.parse(fs.readFileSync(dir + "/package.json")); if (p.name !== name || p.private !== true || p.bin || p.files || p.publishConfig || fs.existsSync(dir + "/.github/workflows/publish.yml")) { console.error("#79: " + name + " inherited the create command'"'"'s package name, bin or publish settings"); process.exit(1) }' . sample-system
         test ! -e specs || { echo "#49: the template's specs/ survived init"; exit 1; }

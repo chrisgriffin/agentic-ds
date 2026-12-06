@@ -7,10 +7,14 @@
 #
 # GitHub reads this file from the pull request's base branch, and the last
 # matching pattern wins. `test-utils/codeowners.test.ts` fails on a `*` rule, a rule
-# without him, a path that does not exist, or this file not listing itself.
+# without the owner `package.json`'s repository names, a path that does not
+# exist, or this file not listing itself. `scripts/init.mjs` hands every rule to
+# a copy's owner, and drops a block whose paths it removes from the copy.
 
-# This file, and the workflow that runs the review gate.
+# This file.
 /.github/CODEOWNERS @chrisgriffin
+
+# The workflow that runs the review gate.
 /.github/workflows/evaluator-gate.yml @chrisgriffin
 
 # The token values every copy of the template starts from.

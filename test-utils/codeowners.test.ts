@@ -14,7 +14,12 @@ import { expect, test } from "vitest"
  */
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..")
 
-const OWNER = "@chrisgriffin"
+// The owner is the one `package.json`'s repository names, so a copy that
+// `scripts/init.mjs` handed to its `--owner` holds its own handle, not ours.
+const { repository } = JSON.parse(
+  readFileSync(join(ROOT, "package.json"), "utf8"),
+) as { repository: { url: string } }
+const OWNER = `@${/github\.com\/([^/]+)\//.exec(repository.url)?.[1]}`
 
 const rules = readFileSync(join(ROOT, ".github/CODEOWNERS"), "utf8")
   .split("\n")
@@ -22,6 +27,10 @@ const rules = readFileSync(join(ROOT, ".github/CODEOWNERS"), "utf8")
   .filter(Boolean)
   .map(line => line.split(/\s+/))
 const patterns = rules.map(([pattern]) => pattern)
+
+test("package.json's repository names the owner", () => {
+  expect(OWNER).toMatch(/^@[A-Za-z0-9-]+$/)
+})
 
 test("CODEOWNERS has no `*` rule", () => {
   expect(patterns).not.toContain("*")
