@@ -156,9 +156,10 @@ test("#115 a copy made without --fleet drops CLAUDE.md's pointer to the shared b
   assert.doesNotMatch(claude, /<!-- \/?init/, "the markers stay behind")
 })
 
-// .github/CODEOWNERS is the list of what waits for the owner (#161): a copy
-// hands every rule to its --owner, and keeps no rule for a path init removed,
-// or the copy's test-utils/codeowners.test.ts fails on that path.
+// .github/CODEOWNERS gives the owner every path and lists what the merge lane
+// may merge without him (#161, #164): a copy hands every owned rule to its
+// --owner and keeps the exceptions unowned, and every path it hands back exists
+// in the copy, or the copy's test-utils/codeowners.test.ts fails on it.
 const codeownerRules = root =>
   readFileSync(path.join(root, ".github/CODEOWNERS"), "utf8")
     .split("\n")
@@ -170,27 +171,20 @@ for (const [label, at] of [
   ["without --fleet", () => copy],
   ["with --fleet", () => fleetCopy],
 ])
-  test(`#161 a copy made ${label} gives every CODEOWNERS rule to its owner, for paths it still has`, () => {
+  test(`#164 a copy made ${label} gives every owned CODEOWNERS rule to its owner and keeps the exceptions`, () => {
     const rules = codeownerRules(at())
-    assert.ok(rules.length > 0, "CODEOWNERS keeps its rules")
-    for (const [pattern, ...owners] of rules) {
+    assert.deepEqual(rules[0], ["*", "@sample-owner"])
+    assert.deepEqual(
+      rules.filter(([, ...owners]) => !owners.length).map(([p]) => p),
+      ["*.md", "/docs/", "/specs/", "package.json", "package-lock.json"],
+    )
+    for (const [pattern, ...owners] of rules
+      .slice(1)
+      .filter(r => r.length > 1)) {
       assert.deepEqual(owners, ["@sample-owner"], `owners of ${pattern}`)
       assert.ok(existsSync(path.join(at(), pattern)), `${pattern} exists`)
     }
-    assert.ok(rules.some(([pattern]) => pattern === "/.github/CODEOWNERS"))
   })
-
-test("#161 only a copy made with --fleet keeps the CODEOWNERS rule for evaluator-gate.yml", () => {
-  const gate = "/.github/workflows/evaluator-gate.yml"
-  const has = root => codeownerRules(root).some(([pattern]) => pattern === gate)
-  assert.equal(has(fleetCopy), true)
-  assert.equal(has(copy), false)
-  assert.doesNotMatch(
-    readFileSync(path.join(copy, ".github/CODEOWNERS"), "utf8"),
-    /review gate/,
-    "the dropped rule's comment goes with it",
-  )
-})
 
 // The same Markdown search init-check.yml runs on the init'd checkout: a
 // sentence about init left outside an <!-- init --> block survives into the
