@@ -192,6 +192,32 @@ test("#161 only a copy made with --fleet keeps the CODEOWNERS rule for evaluator
   )
 })
 
+// The same Markdown search init-check.yml runs on the init'd checkout: a
+// sentence about init left outside an <!-- init --> block survives into the
+// copy, naming a file the copy no longer has.
+const MARKDOWN_SKIP = new Set(["node_modules", "storybook-static", "specs"])
+const markdownNamingInit = root => {
+  const files = rel =>
+    readdirSync(path.join(root, rel), { withFileTypes: true }).flatMap(e => {
+      const sub = path.join(rel, e.name)
+      if (e.isDirectory()) return MARKDOWN_SKIP.has(e.name) ? [] : files(sub)
+      return e.isFile() && e.name.endsWith(".md") ? [sub] : []
+    })
+  return files("").filter(file =>
+    /<!-- init -->|scripts\/init\.mjs|cli\/create\.mjs|init-check\.yml/.test(
+      readFileSync(path.join(root, file), "utf8"),
+    ),
+  )
+}
+
+for (const [label, at] of [
+  ["without --fleet", () => copy],
+  ["with --fleet", () => fleetCopy],
+])
+  test(`a copy made ${label} has no Markdown naming init, the create command or its check`, () => {
+    assert.deepEqual(markdownNamingInit(at()), [])
+  })
+
 test("#62 package.json keeps what the install, dock and format steps wrote, and loses bin", () => {
   for (const step of ["ci", "dock", "format"])
     assert.equal(pkg.scripts[`mark:${step}`], step, `the ${step} step's change`)
