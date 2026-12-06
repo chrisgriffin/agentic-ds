@@ -1,21 +1,20 @@
-# What waits for the owner (#161). This file is the one list: GitHub requests
-# his review on a pull request that changes a path below, and the operator's
-# merge lane leaves that pull request for him. Every other pull request merges
-# itself once it passes review and its checks, docs and tests included. A path
-# not listed here is not his to merge, so a path whose change becomes his call
-# is added here in the same pull request.
-#
-# GitHub reads this file from the pull request's base branch, and the last
-# matching pattern wins. `test-utils/codeowners.test.ts` fails on a `*` rule, a rule
-# without the owner `package.json`'s repository names, a path that does not
-# exist, or this file not listing itself. `scripts/init.mjs` hands every rule to
-# a copy's owner, and drops a block whose paths it removes from the copy.
+# The owner owns every path here by default: the `*` rule (#164). The
+# unowned lines after it are the exceptions the operator's merge lane may
+# merge without him.
+# A rule after those hands back a path whose Markdown ships to users.
+# The last matching pattern wins, and GitHub reads this file from a pull
+# request's base branch.
+# `test-utils/codeowners.test.ts` holds the file to this shape.
+# `scripts/init.mjs` hands every owned rule to a copy's owner.
 
-# This file.
-/.github/CODEOWNERS @chrisgriffin
+* @chrisgriffin
 
-# The workflow that runs the review gate.
-/.github/workflows/evaluator-gate.yml @chrisgriffin
+# What the merge lane may merge without him.
+*.md
+/docs/
+/specs/
+package.json
+package-lock.json
 
-# The token values every copy of the template starts from.
-/tokens/json/ @chrisgriffin
+# The agent skills every copy of the template carries: that Markdown ships.
+/.claude/skills/ @chrisgriffin

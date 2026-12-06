@@ -230,10 +230,11 @@ knip.entry = knip.entry.filter(entry => entry !== self)
 writeFileSync(knipConfig, JSON.stringify(knip, null, 2) + "\n")
 changed.add("knip.json")
 
-// .github/CODEOWNERS names the paths that wait for the owner (#161), and its
-// test holds every rule to the owner package.json's repository names, which the
-// walk above already rewrote: each rule goes to the copy's owner before verify.
-// Only a rule's owner is swapped, never a comment.
+// .github/CODEOWNERS gives the owner every path and lists what the merge lane
+// may merge without him (#161, #164), and its test holds every owned rule to the
+// owner package.json's repository names, which the walk above already rewrote:
+// each owned rule goes to the copy's owner before verify. Only a rule's owner is
+// swapped, never a comment.
 const codeowners = path.join(root, ".github/CODEOWNERS")
 if (existsSync(codeowners)) {
   writeFileSync(
@@ -385,28 +386,6 @@ for (const rel of removed) {
 }
 if (workflows.length) gone.push(`.github/workflows/ ${workflows.join(" ")}`)
 
-// A CODEOWNERS block (the rules under one comment, up to a blank line) whose
-// paths all left the copy above goes with them, or the copy's
-// test-utils/codeowners.test.ts fails on a path that does not exist (#161).
-if (existsSync(codeowners)) {
-  const blocks = readFileSync(codeowners, "utf8")
-    .trimEnd()
-    .split(/\n{2,}/)
-  const isRule = line => line.trim() && !line.trimStart().startsWith("#")
-  const kept = blocks
-    .map(block => {
-      const lines = block.split("\n")
-      const rules = lines.filter(isRule)
-      const left = lines.filter(
-        line =>
-          !isRule(line) ||
-          existsSync(path.join(root, line.trim().split(/\s+/)[0])),
-      )
-      return rules.length && !left.some(isRule) ? null : left.join("\n")
-    })
-    .filter(block => block !== null)
-  writeFileSync(codeowners, `${kept.join("\n\n")}\n`)
-}
 // npm ci writes neither file and Prettier ignores both, but the dock step, or
 // a step added later, may change them, so they are read again and only bin
 // leaves (#62).
