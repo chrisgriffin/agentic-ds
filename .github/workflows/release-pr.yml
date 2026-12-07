@@ -2,7 +2,7 @@ name: Release PR
 
 # Thin stub: every push to develop keeps one rolling release/next PR into
 # main up to date, from the Conventional Commits since the last tag. The body
-# is the public chrisgriffin/workflows repo's _reusable-release-pr.yml at v1.
+# is the public chrisgriffin/workflows repo's _reusable-release-pr.yml at develop.
 
 on:
   push:

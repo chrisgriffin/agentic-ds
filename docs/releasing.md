@@ -73,4 +73,4 @@ Once, for a new repo, by its owner: nothing in this repo creates or configures o
 
 After that, a release takes two human merges: the `release/next` PR, and then the `sync/main-to-develop-*` PR that step 5 of "How a release happens" opens, because the ruleset on `develop` names no bypass actor and so refuses the sync's push.
 
-A copy made with `--fleet` also needs an `OPS_GH_TOKEN` repository secret: the Evaluator gate reads its script with it, and the mention stub dispatches with it. A copy made without `--fleet` keeps neither stub, and nothing it keeps reads that secret.
+A copy made with `--fleet` also needs three repository secrets for the Evaluator gate: `OPS_GH_TOKEN`, which the gate reads its script with and the mention stub dispatches with, and `EVALUATOR_FIRE_TOKEN` and `AUTOFIX_FIRE_TOKEN`, which start the Evaluator and Autofix Routines; without a fire token the gate posts `⛔ Gate` and goes red on every PR. The gate's `TARGET_TOKEN` is the `RELEASE_PR_TOKEN` from step 4, so it needs no secret of its own. A copy made without `--fleet` keeps neither stub, and nothing it keeps reads any of these.

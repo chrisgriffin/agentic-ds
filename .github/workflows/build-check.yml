@@ -2,7 +2,7 @@ name: Build Check
 
 # Thin trigger stub: the job body (checkout, Node, install, run the chain) is
 # the public chrisgriffin/workflows repo's _reusable-node-ci.yml, pinned to
-# its `v1` tag. The job reports as `build / ci`, the check both branch
+# its `develop` branch. The job reports as `build / ci`, the check both branch
 # rulesets require by that name; rename it here and the ruleset edit lands
 # first, or every PR blocks on a check that can no longer report.
 
