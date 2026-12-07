@@ -57,3 +57,13 @@ test("every path CODEOWNERS hands back exists", () => {
   for (const [pattern] of handedBack)
     expect(existsSync(join(ROOT, pattern)), pattern).toBe(true)
 })
+
+test(`#166 an unanchored CLAUDE.md rule gives ${OWNER} every CLAUDE.md, after the exceptions`, () => {
+  const at = rules.findIndex(
+    rule => rule.length === 2 && rule[0] === "CLAUDE.md" && rule[1] === OWNER,
+  )
+  expect(at, "no `CLAUDE.md " + OWNER + "` rule").toBeGreaterThan(-1)
+  expect(at, "the CLAUDE.md rule comes before the exceptions").toBeGreaterThan(
+    lastUnowned,
+  )
+})
