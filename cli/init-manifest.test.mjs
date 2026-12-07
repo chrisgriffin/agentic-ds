@@ -156,6 +156,36 @@ test("#115 a copy made without --fleet drops CLAUDE.md's pointer to the shared b
   assert.doesNotMatch(claude, /<!-- \/?init/, "the markers stay behind")
 })
 
+// The gate stub a --fleet copy keeps fires on a finished run of each CI
+// workflow it lists by `name:`; init removes init-check.yml, so the list names
+// only workflows the copy still has.
+test("a copy made with --fleet lists only its own CI workflows in the gate stub", () => {
+  const workflowsDir = path.join(fleetCopy, ".github/workflows")
+  const names = new Set(
+    readdirSync(workflowsDir).map(
+      f =>
+        readFileSync(path.join(workflowsDir, f), "utf8").match(
+          /^name:\s*(.+?)\s*$/m,
+        )?.[1],
+    ),
+  )
+  const gate = readFileSync(
+    path.join(workflowsDir, "evaluator-gate.yml"),
+    "utf8",
+  )
+  const listed = gate
+    .match(/^\s*workflows:\s*\[([^\]]*)\]/m)[1]
+    .split(",")
+    .map(w => w.trim())
+  assert.ok(listed.length, "the gate stub lists a CI workflow")
+  assert.ok(
+    !listed.includes("Init Check"),
+    "Init Check leaves with init-check.yml",
+  )
+  for (const name of listed)
+    assert.ok(names.has(name), `${name} is in the copy`)
+})
+
 // .github/CODEOWNERS gives the owner every path and lists what the merge lane
 // may merge without him (#161, #164): a copy hands every owned rule to its
 // --owner and keeps the exceptions unowned, and every path it hands back exists

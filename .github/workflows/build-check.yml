@@ -2,7 +2,7 @@ name: Build Check
 
 # Thin trigger stub: the job body (checkout, Node, install, run the chain) is
 # the public chrisgriffin/workflows repo's _reusable-node-ci.yml, pinned to
-# its `v1` tag. The job reports as `build / ci`, the check both branch
+# its `develop` branch. The job reports as `build / ci`, the check both branch
 # rulesets require by that name; rename it here and the ruleset edit lands
 # first, or every PR blocks on a check that can no longer report.
 
@@ -26,7 +26,7 @@ jobs:
       # caller's ceiling fails the run outright. Inert: nothing private is
       # installed.
       packages: read
-    uses: chrisgriffin/workflows/.github/workflows/_reusable-node-ci.yml@v1
+    uses: chrisgriffin/workflows/.github/workflows/_reusable-node-ci.yml@develop
     with:
       node_version: "22"
       claude_md_budget: "7500"

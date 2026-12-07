@@ -377,14 +377,34 @@ run("npm run build-storybook")
 // Folders are shown with a trailing /, the workflows under one entry.
 const gone = []
 const workflows = []
+// Each removed workflow's `name:`, so the gate stub a --fleet copy keeps stops
+// listing it under `workflow_run`: the stub names only CI the copy has.
+const removedNames = new Set()
 for (const rel of removed) {
   const at = path.join(root, rel)
   if (!existsSync(at)) continue
-  if (rel.startsWith(".github/workflows/")) workflows.push(path.basename(rel))
-  else gone.push(statSync(at).isDirectory() ? `${rel}/` : rel)
+  if (rel.startsWith(".github/workflows/")) {
+    workflows.push(path.basename(rel))
+    const named = readFileSync(at, "utf8").match(/^name:\s*(.+?)\s*$/m)
+    if (named) removedNames.add(named[1])
+  } else gone.push(statSync(at).isDirectory() ? `${rel}/` : rel)
   rmSync(at, { recursive: true })
 }
 if (workflows.length) gone.push(`.github/workflows/ ${workflows.join(" ")}`)
+const gate = path.join(root, ".github/workflows/evaluator-gate.yml")
+if (existsSync(gate))
+  writeFileSync(
+    gate,
+    readFileSync(gate, "utf8").replace(
+      /^(\s*workflows:\s*\[)([^\]]*)\]/m,
+      (_, head, list) =>
+        `${head}${list
+          .split(",")
+          .map(w => w.trim())
+          .filter(w => w && !removedNames.has(w))
+          .join(", ")}]`,
+    ),
+  )
 
 // npm ci writes neither file and Prettier ignores both, but the dock step, or
 // a step added later, may change them, so they are read again and only bin
