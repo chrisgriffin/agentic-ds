@@ -10,6 +10,8 @@ import { expect, test } from "vitest"
  * through a first `*` rule, the unowned lines after it are exactly what the
  * merge lane may merge without him, and every other rule is his, comes after
  * those (the last matching pattern wins on GitHub) and names a path that exists.
+ * Among those rules (#166), an unanchored `CLAUDE.md` rule gives the owner every
+ * `CLAUDE.md`, at any depth, so `*.md` no longer frees it.
  */
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..")
 // The owner is the one `package.json`'s repository names, so a copy that
@@ -56,4 +58,14 @@ test(`every other CODEOWNERS rule is ${OWNER}'s and comes after the exceptions`,
 test("every path CODEOWNERS hands back exists", () => {
   for (const [pattern] of handedBack)
     expect(existsSync(join(ROOT, pattern)), pattern).toBe(true)
+})
+
+test(`#166 an unanchored CLAUDE.md rule gives ${OWNER} every CLAUDE.md, after the exceptions`, () => {
+  const at = rules.findIndex(
+    rule => rule.length === 2 && rule[0] === "CLAUDE.md" && rule[1] === OWNER,
+  )
+  expect(at, "no `CLAUDE.md " + OWNER + "` rule").toBeGreaterThan(-1)
+  expect(at, "the CLAUDE.md rule comes before the exceptions").toBeGreaterThan(
+    lastUnowned,
+  )
 })
