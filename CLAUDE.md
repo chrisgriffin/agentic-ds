@@ -3,7 +3,7 @@
 A template for a design system a coding agent can work in without drifting from its tokens and contracts.
 How it works, for a person: [`docs/architecture.md`](docs/architecture.md).
 
-<!-- init:fleet -->The fleet rules (spec, branch, commit, PR, and how a CI stub on [chrisgriffin/workflows](https://github.com/chrisgriffin/workflows) couples to check names and rulesets) are the fleet's shared `build.md` and `_conventions.md`, laid as `.agents/` where the build loop runs; this file never restates them.<!-- /init:fleet -->
+<!-- init:fleet -->The fleet rules (spec, branch, commit, PR, and how a CI stub on [chrisgriffin/workflows](https://github.com/chrisgriffin/workflows) couples to check names and rulesets) are the fleet's shared `build.md`, `README.md` and `issue-filing.md`, laid as `.agents/` where the build loop runs; this file never restates them.<!-- /init:fleet -->
 
 ## Verify gate
 
