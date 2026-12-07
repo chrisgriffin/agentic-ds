@@ -1,7 +1,8 @@
 # The owner owns every path here by default: the `*` rule (#164). The
 # unowned lines after it are the exceptions the operator's merge lane may
 # merge without him.
-# A rule after those hands back a path whose Markdown ships to users.
+# A rule after those hands back a path the owner keeps: Markdown that ships
+# to users, or the instructions agents follow.
 # The last matching pattern wins, and GitHub reads this file from a pull
 # request's base branch.
 # `test-utils/codeowners.test.ts` holds the file to this shape.
