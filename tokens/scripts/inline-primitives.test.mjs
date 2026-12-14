@@ -101,6 +101,16 @@ test("#23 a reference with whitespace or a fallback is inlined", () => {
   assert.doesNotMatch(out, /primitive|red|rgb/)
 })
 
+test("#23 a reference whose fallback is never closed throws, naming it", () => {
+  assert.throws(
+    () =>
+      inlinePrimitives(
+        ":root {\n  --ads-primitive-a: #fff;\n  --ads-x: var(--ads-primitive-a, rgb(0 0 0);\n}\n",
+      ),
+    /unclosed var\(\) for --ads-primitive-a/,
+  )
+})
+
 test("#23 a semantic name containing -primitive- is not a primitive", () => {
   const out = inlinePrimitives(`:root {
   --ads-button-primitive-look: #fff;
