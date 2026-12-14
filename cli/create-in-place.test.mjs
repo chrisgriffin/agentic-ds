@@ -306,3 +306,14 @@ test("#75 a failed copy removes the folders it made on the way to --dir", () => 
   )
   assert.ok(!existsSync(path.join(dir, "a")), "it left a/b/ behind")
 })
+
+test("the folder line shows a target under or at the home folder from ~", () => {
+  const under = createWith({ HOME: dir }, repo)
+  assert.equal(under.status, 0, under.stderr)
+  assert.match(under.stdout, /^ {2}✓ Folder +~\/sample-system$/m)
+  rmSync(repo, { recursive: true, force: true })
+  mkdirSync(repo)
+  const at = createWith({ HOME: repo }, repo)
+  assert.equal(at.status, 0, at.stderr)
+  assert.match(at.stdout, /^ {2}✓ Folder +~$/m)
+})
