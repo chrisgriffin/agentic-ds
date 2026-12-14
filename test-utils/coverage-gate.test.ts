@@ -34,12 +34,21 @@ test("npm test runs node --test under c8, then Vitest", () => {
 test("c8 fails node --test below 100%, counting every module imported or not", () => {
   const c8 = JSON.parse(read(".c8rc.json")) as Record<string, unknown>
   expect(c8).toMatchObject({ all: true, "check-coverage": true, ...ALL })
+  // A system made by init runs no cli/ tests, so it leaves cli/ and the init
+  // script out of the count; the template counts them.
+  const { scripts } = JSON.parse(read("package.json")) as {
+    scripts: { test: string }
+  }
+  const template = scripts.test.includes("cli/*.test.mjs")
   expect(c8.include).toEqual([
-    "cli/**/*.mjs",
+    ...(template ? ["cli/**/*.mjs"] : []),
     "scripts/**/*.mjs",
     "tokens/scripts/**/*.mjs",
   ])
-  expect(c8.exclude).toEqual(["**/*.test.mjs"])
+  expect(c8.exclude).toEqual([
+    "**/*.test.mjs",
+    ...(template ? [] : ["scripts/init.mjs"]),
+  ])
 })
 
 test("Vitest fails below 100%, counting every component and helper imported or not", () => {
