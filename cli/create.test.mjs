@@ -598,6 +598,104 @@ test("an author or description with a line break is refused (#49)", () => {
   }
 })
 
+// A run on a stand-in terminal: stdin and stdout report a TTY, so the command
+// asks for a missing value and readline reads keys as a terminal's. `keys` is
+// what is typed (\r is Enter, \x04 is Ctrl-D), under a global git config
+// holding only `gitconfig`, run outside any repository.
+const TERMINAL =
+  "data:text/javascript,process.stdin.isTTY=process.stdout.isTTY=true"
+const createInTerminal = (keys, gitconfig, ...args) => {
+  writeFileSync(path.join(dir, "gitconfig"), gitconfig)
+  return spawnSync(
+    process.execPath,
+    [
+      "--import",
+      TERMINAL,
+      CREATE,
+      ...args,
+      "--from",
+      ROOT,
+      "--no-init",
+      "--dir",
+      path.join(dir, "sample-system"),
+    ],
+    {
+      cwd: dir,
+      input: keys,
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        NO_COLOR: "1",
+        GIT_CONFIG_GLOBAL: path.join(dir, "gitconfig"),
+        GIT_CONFIG_NOSYSTEM: "1",
+      },
+    },
+  )
+}
+
+test("in a terminal, a missing prefix is asked for, offering the name's initials", () => {
+  const typed = createInTerminal("zz\r", "", "--owner", "sample-owner")
+  assert.equal(typed.status, 0, typed.stderr)
+  assert.match(typed.stdout, / {2}◆ Custom property prefix \(ss\) › /)
+  assert.match(typed.stdout, /✓ Values {4}prefix --zz-, owner sample-owner$/m)
+  rmSync(path.join(dir, "sample-system"), { recursive: true, force: true })
+  const offered = createInTerminal("\r", "", "--owner", "sample-owner")
+  assert.equal(offered.status, 0, offered.stderr)
+  assert.match(offered.stdout, /✓ Values {4}prefix --ss-, owner sample-owner$/m)
+})
+
+test("in a terminal, a missing owner is asked for, offering git's user.name", () => {
+  const run = createInTerminal(
+    "\r",
+    "[user]\n\tname = sample-owner\n",
+    "--prefix",
+    "sds",
+  )
+  assert.equal(run.status, 0, run.stderr)
+  assert.match(run.stdout, / {2}◆ Your GitHub username \(sample-owner\) › /)
+  assert.match(run.stdout, /✓ Values {4}prefix --sds-, owner sample-owner$/m)
+})
+
+test("in a terminal, an owner left blank with nothing to offer is refused, naming it", () => {
+  const run = createInTerminal("\r", "", "--prefix", "sds")
+  refusesCleanly(run)
+  assert.match(run.stdout, / {2}◆ Your GitHub username › /)
+  assert.match(run.stderr, /^ {2}✗ --owner "" is not valid: /m)
+  assert.ok(!existsSync(path.join(dir, "sample-system")))
+})
+
+test("in a terminal, Ctrl-D at a question cancels, writing nothing", () => {
+  const run = createInTerminal("\x04", "", "--owner", "sample-owner")
+  refusesCleanly(run)
+  assert.match(run.stderr, /^\n {2}✗ canceled; nothing was written\.$/m)
+  assert.ok(!existsSync(path.join(dir, "sample-system")))
+})
+
+test("--figma-file and --fleet reach the init script as given", () => {
+  withTemplate(
+    `import { writeFileSync } from "node:fs"
+if (!process.argv.includes("--check"))
+  writeFileSync("argv.json", JSON.stringify(process.argv.slice(2)))
+`,
+    template => {
+      const run = create(
+        ...VALUES,
+        "--figma-file",
+        "abc123",
+        "--fleet",
+        "--from",
+        template,
+      )
+      assert.equal(run.status, 0, run.stderr)
+      const argv = JSON.parse(
+        readFileSync(path.join(dir, "sample-system/argv.json"), "utf8"),
+      )
+      assert.equal(argv[argv.indexOf("--figma-file") + 1], "abc123")
+      assert.ok(argv.includes("--fleet"), argv.join(" "))
+    },
+  )
+})
+
 test("the prefix defaults to the name's initials", () => {
   assert.equal(prefixFrom("my-system"), "ms")
   assert.equal(prefixFrom("tokens"), "t")

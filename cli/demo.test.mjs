@@ -1,10 +1,11 @@
 import assert from "node:assert/strict"
-import { execFileSync, spawnSync } from "node:child_process"
+import { spawnSync } from "node:child_process"
 import {
-  copyFileSync,
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from "node:fs"
@@ -26,12 +27,13 @@ afterEach(() => {
   rmSync(dir, { recursive: true, force: true })
 })
 
-const demoIn = (root, ...args) =>
-  spawnSync(process.execPath, [path.join(root, "cli/demo.mjs"), ...args], {
+// `env` adds to the demo's environment.
+const demoWith = (env, ...args) =>
+  spawnSync(process.execPath, [path.join(ROOT, "cli/demo.mjs"), ...args], {
     encoding: "utf8",
-    env: { ...process.env, TMPDIR: dir },
+    env: { ...process.env, TMPDIR: dir, ...env },
   })
-const demo = (...args) => demoIn(ROOT, ...args)
+const demo = (...args) => demoWith({}, ...args)
 const folder = () => path.join(dir, "demo-ds")
 
 // The closing row naming the folder the demo ends on (#88).
@@ -65,34 +67,43 @@ test("arguments reach the create command, and its exit code is the demo's", () =
   assert.match(run.stderr, /--prefix "9" is not valid/)
 })
 
+// A git on PATH that runs `script` (sh, with "$@" the arguments and $real the
+// real git) before handing everything to the real one.
+const wrappedGit = script => {
+  const real = spawnSync("sh", ["-c", "command -v git"], {
+    encoding: "utf8",
+  }).stdout.trim()
+  const bin = path.join(dir, "bin")
+  mkdirSync(bin)
+  writeFileSync(
+    path.join(bin, "git"),
+    `#!/bin/sh\nreal="${real}"\n${script}\nexec "$real" "$@"\n`,
+  )
+  chmodSync(path.join(bin, "git"), 0o755)
+  return { PATH: `${bin}${path.delimiter}${process.env.PATH}` }
+}
+
 // The create command clones, so an uncommitted change is not in the template
-// it copies (the create command itself runs from disk). A clone of this checkout is clean whatever this checkout holds, so the
-// clean run and the dirty one are both its.
-const cleanCheckout = () => {
-  const checkout = path.join(dir, "checkout")
-  execFileSync("git", ["clone", "--quiet", ROOT, checkout])
-  // The clone holds the demo as committed here; this run tests the files on
-  // disk: the demo and the create command it runs, with the flags they share.
-  const files = ["cli/demo.mjs", "cli/create.mjs", "cli/defaults.mjs"]
-  for (const file of files)
-    copyFileSync(path.join(ROOT, file), path.join(checkout, file))
-  execFileSync("git", [
-    "-C",
-    checkout,
-    "update-index",
-    "--assume-unchanged",
-    ...files,
-  ])
-  return checkout
+// it copies (the create command itself runs from disk). This checkout's state
+// is the test's to set: its `git status` is answered from a stand-in
+// repository, clean until the test writes a file into it.
+const standInCheckout = () => {
+  const standIn = path.join(dir, "checkout")
+  mkdirSync(standIn)
+  spawnSync("git", ["-C", standIn, "init", "--quiet"])
+  const env = wrappedGit(
+    `if [ "$1" = -C ] && [ "$2" = "${realpathSync(ROOT)}" ] && [ "$3" = status ]; then shift 2; exec "$real" -C "${standIn}" "$@"; fi`,
+  )
+  return { standIn, env }
 }
 
 test("a checkout with uncommitted changes is warned before the run, and a clean one is not", () => {
-  const checkout = cleanCheckout()
-  const clean = demoIn(checkout, ...VALUES)
+  const { standIn, env } = standInCheckout()
+  const clean = demoWith(env, ...VALUES)
   assert.equal(clean.status, 0, clean.stderr)
   assert.doesNotMatch(clean.stderr, /uncommitted changes/)
-  writeFileSync(path.join(checkout, "uncommitted.txt"), "not committed")
-  const dirty = demoIn(checkout, ...VALUES)
+  writeFileSync(path.join(standIn, "uncommitted.txt"), "not committed")
+  const dirty = demoWith(env, ...VALUES)
   assert.equal(dirty.status, 0, dirty.stderr)
   assert.match(
     dirty.stderr,
@@ -135,6 +146,44 @@ test("--dir as another flag's value names no folder", () => {
   assert.ok(endsOn(run.stdout, folder()), run.stdout)
 })
 
+test("a value flag left without its value reaches the create command, which refuses it", () => {
+  const run = demo(...VALUES, "--author")
+  assert.equal(run.status, 1)
+  assert.match(run.stderr, /^ {2}✗ --author needs a value/m)
+  assert.ok(endsOn(run.stdout, folder()), run.stdout)
+  assert.doesNotMatch(run.stdout, /git status/)
+})
+
+test("a named folder in a clean repository the create command refuses is reported clean", () => {
+  const named = path.join(dir, "named")
+  mkdirSync(named)
+  const git = (...args) =>
+    spawnSync(
+      "git",
+      ["-C", named, "-c", "user.name=t", "-c", "user.email=t@t", ...args],
+      { encoding: "utf8" },
+    )
+  git("init", "--quiet")
+  writeFileSync(path.join(named, "README.md"), "mine\n")
+  git("add", "-A")
+  assert.equal(git("commit", "--quiet", "-m", "mine").status, 0)
+  const run = demo("--prefix", "9", "--owner", "o", "--no-init", "--dir", named)
+  assert.equal(run.status, 1)
+  assert.ok(endsOn(run.stdout, named), run.stdout)
+  assert.match(run.stdout, /^ {4}git status {2}clean$/m)
+})
+
+// The create command has no exit code when a signal ends it; the git it runs
+// to clone kills it and stops there, so nothing writes after the test ends.
+test("a create command killed by a signal fails the demo", () => {
+  const run = demoWith(
+    wrappedGit('if [ "$1" = clone ]; then kill -KILL "$PPID"; exit 1; fi'),
+    ...VALUES,
+  )
+  assert.equal(run.status, 1)
+  assert.ok(endsOn(run.stdout, folder()), run.stdout)
+})
+
 // --clean removes the demo's own folder and nothing else (#90).
 test("--clean removes demo-ds and runs nothing else, and says so when nothing is there", () => {
   assert.equal(demo(...VALUES).status, 0)
@@ -151,10 +200,10 @@ test("--clean removes demo-ds and runs nothing else, and says so when nothing is
 
 // FR-001: --clean runs nothing else, the uncommitted-changes warning included.
 test("--clean in a checkout with uncommitted changes removes demo-ds without the warning", () => {
-  const checkout = cleanCheckout()
-  writeFileSync(path.join(checkout, "uncommitted.txt"), "not committed")
+  const { standIn, env } = standInCheckout()
+  writeFileSync(path.join(standIn, "uncommitted.txt"), "not committed")
   mkdirSync(folder())
-  const run = demoIn(checkout, "--clean")
+  const run = demoWith(env, "--clean")
   assert.equal(run.status, 0, run.stderr)
   assert.equal(run.stderr, "")
   assert.equal(run.stdout, `  ✓ Removed   ${folder()}\n`)

@@ -93,6 +93,14 @@ test("next numbers its steps, a step's second line under its text, the last step
   )
 })
 
+test("a prompt shows its default in parentheses, and nothing when it has none", () => {
+  assert.equal(
+    prompt("Your GitHub username", "octocat"),
+    "  ◆ Your GitHub username (octocat) › ",
+  )
+  assert.equal(prompt("Your GitHub username"), "  ◆ Your GitHub username › ")
+})
+
 test("a failure marks its first line, after any blank lines", () => {
   assert.equal(failure("\ncanceled"), "\n  ✗ canceled")
 })
