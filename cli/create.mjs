@@ -309,7 +309,10 @@ const replaced = hadFiles ? files("").filter(there) : []
 
 const copied = pending("Folder", tilde(target))
 try {
-  cpSync(staging, target, { recursive: true })
+  // A filter keeps Node on its JavaScript copy: the native one Node 22 takes
+  // without it aborts the process, uncatchably, when a file stands where the
+  // copy makes a folder.
+  cpSync(staging, target, { recursive: true, filter: () => true })
 } catch (error) {
   // An empty or new target is put back as it was, with any folder made on the
   // way to it; in a repository, git holds everything that was there.
