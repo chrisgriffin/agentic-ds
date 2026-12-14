@@ -126,61 +126,27 @@ test("an unknown tool is an error naming every tool, its own and design-delta's"
     assert.match(answer.error, new RegExp(`\\b${name}\\b`), answer.error)
 })
 
-// A copy with no node_modules: design-delta cannot start there.
-test("without design-delta its own tools still answer, and design-delta's say why not", () => {
+// This checkout's server run against a fixture folder (MCP_ROOT), and what it
+// answers to `messages` sent down stdin and then closed. The fixture holds a
+// copy of package.json, CLAUDE.md and components/badge, then `files`;
+// `delta` is a stand-in design-delta bin's source, if any, reached through
+// `bin` (an object, or a string as a package may give it). A resolve hook
+// makes the server find design-delta from the fixture, as it would from a
+// checkout of its own, so with no `delta` it finds none.
+const runCopy = (
+  messages,
+  {
+    delta,
+    bin = { "design-delta": "src/cli/main.mjs" },
+    files = {},
+    env = {},
+  } = {},
+) => {
   const dir = mkdtempSync(path.join(tmpdir(), "mcp-"))
   try {
-    for (const rel of [
-      "scripts/mcp.mjs",
-      "package.json",
-      "CLAUDE.md",
-      "components/badge",
-    ])
+    for (const rel of ["package.json", "CLAUDE.md", "components/badge"])
       cpSync(path.join(ROOT, rel), path.join(dir, rel), { recursive: true })
-    const lines = [
-      { id: 1, method: "initialize", params: {} },
-      { id: 2, method: "tools/list" },
-      { id: 3, method: "tools/call", params: { name: "get_rules" } },
-      {
-        id: 4,
-        method: "tools/call",
-        params: { name: "get_contract", arguments: { id: "badge" } },
-      },
-    ].map(message => JSON.stringify({ jsonrpc: "2.0", ...message }))
-    const run = spawnSync(process.execPath, ["scripts/mcp.mjs"], {
-      cwd: dir,
-      input: `${lines.join("\n")}\n`,
-      encoding: "utf8",
-    })
-    assert.equal(run.status, 0, run.stderr)
-    const [, list, rules, contract] = run.stdout
-      .trim()
-      .split("\n")
-      .map(line => JSON.parse(line))
-    assert.deepEqual(
-      list.result.tools.map(tool => tool.name),
-      ["get_component_usage", "get_theme_tokens", "get_rules"],
-    )
-    assert.equal(rules.result.isError, false)
-    assert.equal(contract.result.isError, true)
-    assert.match(contract.result.content[0].text, /design-delta/)
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
-  }
-})
-
-// A copy of the server, and what it answers to `messages` sent down stdin and
-// then closed. `delta` is a stand-in design-delta bin's source, if any.
-const runCopy = (messages, { delta, files = {}, env = {} } = {}) => {
-  const dir = mkdtempSync(path.join(tmpdir(), "mcp-"))
-  try {
-    for (const rel of [
-      "scripts/mcp.mjs",
-      "package.json",
-      "CLAUDE.md",
-      "components/badge",
-    ])
-      cpSync(path.join(ROOT, rel), path.join(dir, rel), { recursive: true })
+    writeFileSync(path.join(dir, "resolve-hook.mjs"), RESOLVE_HOOK)
     if (delta) {
       const pkg = path.join(dir, "node_modules/design-delta")
       mkdirSync(path.join(pkg, "src/cli"), { recursive: true })
@@ -190,7 +156,7 @@ const runCopy = (messages, { delta, files = {}, env = {} } = {}) => {
           name: "design-delta",
           type: "module",
           exports: { ".": "./src/index.mjs" },
-          bin: { "design-delta": "src/cli/main.mjs" },
+          bin,
         }),
       )
       writeFileSync(path.join(pkg, "src/index.mjs"), "")
@@ -200,14 +166,23 @@ const runCopy = (messages, { delta, files = {}, env = {} } = {}) => {
       mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true })
       writeFileSync(path.join(dir, rel), source)
     }
-    const run = spawnSync(process.execPath, ["scripts/mcp.mjs"], {
-      cwd: dir,
-      input: `${messages.map(m => (typeof m === "string" ? m : JSON.stringify({ jsonrpc: "2.0", ...m }))).join("\n")}\n`,
-      encoding: "utf8",
-      timeout: 20_000,
-      maxBuffer: 64 * 1024 * 1024,
-      env: { ...process.env, MCP_DELTA_TIMEOUT_MS: "500", ...env },
-    })
+    const run = spawnSync(
+      process.execPath,
+      ["--import", "./resolve-hook.mjs", path.join(ROOT, "scripts/mcp.mjs")],
+      {
+        cwd: dir,
+        input: `${messages.map(m => (typeof m === "string" ? m : JSON.stringify({ jsonrpc: "2.0", ...m }))).join("\n")}\n`,
+        encoding: "utf8",
+        timeout: 20_000,
+        maxBuffer: 64 * 1024 * 1024,
+        env: {
+          ...process.env,
+          MCP_ROOT: dir,
+          MCP_DELTA_TIMEOUT_MS: "500",
+          ...env,
+        },
+      },
+    )
     assert.equal(run.status, 0, `${run.error ?? ""} ${run.stderr}`)
     return run.stdout
       .trim()
@@ -218,6 +193,39 @@ const runCopy = (messages, { delta, files = {}, env = {} } = {}) => {
   }
 }
 const resultText = answer => JSON.parse(answer.result.content[0].text)
+
+// Resolves design-delta as if from the fixture's own scripts/mcp.mjs.
+const RESOLVE_HOOK = `
+import { registerHooks } from "node:module"
+import path from "node:path"
+import { pathToFileURL } from "node:url"
+const parentURL = pathToFileURL(path.join(process.env.MCP_ROOT, "scripts/mcp.mjs")).href
+registerHooks({
+  resolve: (specifier, context, next) =>
+    next(specifier, specifier === "design-delta" ? { ...context, parentURL } : context),
+})
+`
+
+// A fixture with no node_modules: design-delta cannot start there.
+test("without design-delta its own tools still answer, and design-delta's say why not", () => {
+  const [, list, rules, contract] = runCopy([
+    { id: 1, method: "initialize", params: {} },
+    { id: 2, method: "tools/list" },
+    { id: 3, method: "tools/call", params: { name: "get_rules" } },
+    {
+      id: 4,
+      method: "tools/call",
+      params: { name: "get_contract", arguments: { id: "badge" } },
+    },
+  ])
+  assert.deepEqual(
+    list.result.tools.map(tool => tool.name),
+    ["get_component_usage", "get_theme_tokens", "get_rules"],
+  )
+  assert.equal(rules.result.isError, false)
+  assert.equal(contract.result.isError, true)
+  assert.match(contract.result.content[0].text, /design-delta could not start/)
+})
 
 // A stand-in design-delta server: answers the handshake with `tools`, and a
 // tools/call with `onCall`'s source, run with `send` and `message` in scope.
