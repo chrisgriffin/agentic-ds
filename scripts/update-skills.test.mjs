@@ -13,14 +13,18 @@ import {
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { test } from "node:test"
-import { fileURLToPath } from "node:url"
+import { fileURLToPath, pathToFileURL } from "node:url"
 
 import { MANAGED } from "./update-skills.mjs"
 
-// npm run update:skills (#96), run from a copy of the script in a stand-in
-// system against a stand-in source repository, so it touches neither this
-// checkout nor the network.
+// npm run update:skills (#96), run on a stand-in system against a stand-in
+// source repository, so it touches neither this checkout nor the network.
+// This checkout's module runs in a child process with the stand-in as its
+// root, so coverage counts it; one test runs a copy of the script inside the
+// stand-in, as `npm run update:skills` runs it there.
 const script = fileURLToPath(new URL("update-skills.mjs", import.meta.url))
+const RUN = `import { updateSkills } from ${JSON.stringify(pathToFileURL(script).href)}
+updateSkills(process.argv[1], process.argv.slice(2))`
 const skill = (name, body) =>
   `---\nname: ${name}\ndescription: ${body}\n---\n\n${body}\n`
 const managed = (name, body) => `${skill(name, body)}\n${MANAGED}\n`
@@ -38,6 +42,23 @@ const GIT_ENV = {
   ...process.env,
   GIT_CONFIG_GLOBAL: "/dev/null",
   GIT_CONFIG_NOSYSTEM: "1",
+}
+
+// Makes `dir` a git repository with one commit of everything in it.
+function commit(dir, env = GIT_ENV) {
+  const git = (...args) =>
+    execFileSync(
+      "git",
+      [
+        ...["-c", "user.name=t", "-c", "user.email=t@t"],
+        ...["-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null"],
+        ...["-C", dir, ...args],
+      ],
+      { stdio: "ignore", env },
+    )
+  git("init", "--quiet")
+  git("add", ".")
+  git("commit", "--quiet", "-m", "skills")
 }
 
 // `t` is the running test: the stand-in folder is removed when it ends.
@@ -68,19 +89,7 @@ function setup(
       "then the source-fresh step",
     ),
   })
-  const git = (...args) =>
-    execFileSync(
-      "git",
-      [
-        ...["-c", "user.name=t", "-c", "user.email=t@t"],
-        ...["-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null"],
-        ...["-C", source, ...args],
-      ],
-      { stdio: "ignore", env },
-    )
-  git("init", "--quiet")
-  git("add", ".")
-  git("commit", "--quiet", "-m", "skills")
+  commit(source, env)
 
   const system = path.join(base, "system")
   write(system, {
@@ -93,15 +102,20 @@ function setup(
   copyFileSync(script, path.join(system, "scripts/update-skills.mjs"))
   const temp = path.join(base, "tmp")
   mkdirSync(temp)
-  const run = (...args) =>
-    spawnSync(
-      process.execPath,
-      [path.join(system, "scripts/update-skills.mjs"), ...args],
-      { encoding: "utf8", env: { ...GIT_ENV, TMPDIR: temp } },
-    )
+  // `env` adds to the child's environment (an empty PATH, to hide git).
+  const spawn = (argv, env) =>
+    spawnSync(process.execPath, argv, {
+      encoding: "utf8",
+      env: { ...GIT_ENV, TMPDIR: temp, ...env },
+    })
+  const runWith = (env, ...args) =>
+    spawn(["--input-type=module", "-e", RUN, system, ...args], env)
+  const run = (...args) => runWith({}, ...args)
+  const runCopy = (...args) =>
+    spawn([path.join(system, "scripts/update-skills.mjs"), ...args])
   const read = name =>
     readFileSync(path.join(system, `.claude/skills/${name}/SKILL.md`), "utf8")
-  return { base, source, system, temp, run, read }
+  return { base, source, system, temp, run, runWith, runCopy, read }
 }
 
 test("#96 adds a missing managed skill, updates a stale one, keeps a claimed one", t => {
@@ -323,4 +337,105 @@ test("#96 setup commits under a global config that signs commits and runs hooks"
   const result = run("--from", source)
   assert.equal(result.status, 0, result.stderr)
   assert.equal(read("fresh"), managed("fresh", "new upstream"))
+})
+
+test("#96 run as a script, it updates the system that holds it", t => {
+  const { source, runCopy, read } = setup(t)
+  const result = runCopy("--from", source)
+  assert.equal(result.status, 0, result.stderr)
+  assert.equal(read("fresh"), managed("fresh", "new upstream"))
+})
+
+test("#96 run as a script from this checkout, it refuses an unknown argument before reading anything", () => {
+  const result = spawnSync(process.execPath, [script, "--bogus"], {
+    encoding: "utf8",
+    env: GIT_ENV,
+  })
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /^ {2}✗ unknown argument "--bogus"\n\nusage:/)
+})
+
+test("#96 --from followed by another flag has no value and exits 1", t => {
+  const { run } = setup(t)
+  const result = run("--from", "--quiet")
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /^ {2}✗ --from needs a value\n\nusage:/)
+})
+
+test("#96 with no --from and no skillsFrom, package.json's repository.url is the source, its git+ prefix dropped", t => {
+  const base = setup(t)
+  const { system, run, read } = base
+  writeFileSync(
+    path.join(system, "package.json"),
+    JSON.stringify({ repository: { url: `git+${base.source}` } }),
+  )
+  const result = run()
+  assert.equal(result.status, 0, result.stderr)
+  assert.equal(read("fresh"), managed("fresh", "new upstream"))
+})
+
+for (const [label, pkg] of [
+  ["no repository", {}],
+  ["a repository with no url", { repository: { type: "git" } }],
+])
+  test(`#96 with no --from, no skillsFrom and ${label}, it exits 1 naming the missing source`, t => {
+    const { system, temp, run, read } = setup(t, { pkg })
+    const result = run()
+    assert.equal(result.status, 1)
+    assert.match(
+      result.stderr,
+      /^ {2}✗ no source: package\.json has no skillsFrom\n\nusage:/,
+    )
+    assert.ok(!existsSync(path.join(system, ".claude/skills/fresh")))
+    assert.equal(read("stale"), managed("stale", "old"))
+    assert.deepEqual(readdirSync(temp), [], "no clone is made")
+  })
+
+test("#96 with no git on the path, it exits 1 naming the error and writes nothing", t => {
+  const { source, system, temp, runWith } = setup(t)
+  const result = runWith(
+    { PATH: path.join(system, "no-such-dir") },
+    "--from",
+    source,
+  )
+  assert.equal(result.status, 1)
+  assert.match(
+    result.stderr,
+    /^ {2}✗ cloning .* failed; nothing was written\.\n.*ENOENT/,
+  )
+  assert.ok(!existsSync(path.join(system, ".claude/skills/fresh")))
+  assert.deepEqual(readdirSync(temp), [], "the clone is removed")
+})
+
+test("#96 a source with no .claude/skills, or a skill folder with no SKILL.md, writes nothing", t => {
+  const { base, system, temp, run, read } = setup(t)
+  for (const [folder, files] of [
+    ["bare", { "README.md": "no skills\n" }],
+    ["empty-skill", { ".claude/skills/fresh/notes.md": "no SKILL.md\n" }],
+  ]) {
+    const source = path.join(base, folder)
+    write(source, files)
+    commit(source)
+    const result = run("--from", source)
+    assert.equal(result.status, 0, result.stderr)
+    assert.equal(result.stdout, "", folder)
+    assert.ok(!existsSync(path.join(system, ".claude/skills/fresh")), folder)
+  }
+  assert.equal(read("stale"), managed("stale", "old"))
+  assert.deepEqual(readdirSync(temp), [], "the clone is removed")
+})
+
+test("#106 a source with no package.json and a --from with no name maps nothing", t => {
+  // A --from of the source's .git folder ends in an empty name once `.git`
+  // is dropped, so even a created system leaves every name as it is.
+  const { source, system, run } = setup(t, {
+    pkg: { name: "acme", skillsFrom: "https://github.com/someone/source.git" },
+  })
+  const result = run("--from", path.join(source, ".git"))
+  assert.equal(result.status, 0, result.stderr)
+  assert.match(
+    result.stdout,
+    /✓ added {4}\.claude\/skills\/source-named\/SKILL\.md/,
+  )
+  assert.ok(!existsSync(path.join(system, ".claude/skills/acme-named")))
 })
