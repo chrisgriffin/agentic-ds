@@ -16,6 +16,7 @@ import { afterEach, beforeEach, test } from "node:test"
 import { fileURLToPath } from "node:url"
 
 import { gitUserName, ownerFrom, prefixFrom } from "./defaults.mjs"
+import { runInit } from "./run-init.mjs"
 
 // The create command up to the hand-off: its arguments, its refusals and the
 // folder it writes. The install and the gate it then runs are proved end to
@@ -141,15 +142,44 @@ test("init in a copy with node_modules and no committed lock stops unchanged (#4
   const made = path.join(dir, "sample-system")
   mkdirSync(path.join(made, "node_modules"))
   const manifest = readFileSync(path.join(made, "package.json"), "utf8")
-  const init = spawnSync(
-    process.execPath,
-    ["scripts/init.mjs", "--name", "sample-system", ...VALUES],
-    { cwd: made, encoding: "utf8" },
-  )
+  const init = runInit(made, ["--name", "sample-system", ...VALUES])
   refusesCleanly(init)
   assert.match(init.stderr, /^#44: node_modules exists/)
   assert.equal(readFileSync(path.join(made, "package.json"), "utf8"), manifest)
   assert.ok(existsSync(path.join(made, "scripts/init.mjs")))
+})
+
+// With a committed lock, init puts it back before it writes anything (#44): a
+// lock an install re-resolved is not the one the copy keeps. An npm that
+// always fails stops init at its first command, after every rewrite.
+test("init in a copy with node_modules and a committed lock restores that lock (#44)", () => {
+  const run = create(...VALUES, "--from", ROOT, "--no-init")
+  assert.equal(run.status, 0, run.stderr)
+  const made = path.join(dir, "sample-system")
+  const git = (...args) =>
+    spawnSync(
+      "git",
+      ["-C", made, "-c", "user.name=t", "-c", "user.email=t@t", ...args],
+      { encoding: "utf8" },
+    )
+  git("add", "-A")
+  assert.equal(git("commit", "--quiet", "-m", "template").status, 0)
+  mkdirSync(path.join(made, "node_modules"))
+  const lockfile = path.join(made, "package-lock.json")
+  const resolved = JSON.parse(readFileSync(lockfile, "utf8"))
+  resolved.reResolved = true
+  writeFileSync(lockfile, JSON.stringify(resolved))
+  const bin = path.join(dir, "bin")
+  mkdirSync(bin)
+  writeFileSync(path.join(bin, "npm"), "#!/bin/sh\nexit 3\n", { mode: 0o755 })
+  const init = runInit(made, ["--name", "sample-system", ...VALUES], {
+    env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}` },
+  })
+  refusesCleanly(init)
+  assert.match(init.stderr, /npm ci --no-audit --no-fund failed/)
+  const lock = JSON.parse(readFileSync(lockfile, "utf8"))
+  assert.equal(lock.reResolved, undefined, "the re-resolved lock is kept")
+  assert.equal(lock.name, "sample-system")
 })
 
 test("an unknown option is refused with the usage, before any write", () => {
@@ -482,26 +512,19 @@ test("#52 the init script refuses an argument it does not recognize, naming it",
   }
   // Without --check it stops before it writes anything. The first write is the
   // lock restore a copy with a node_modules gets (#44), so the refusal must
-  // come before that step's own stop. The copy is cloned from the committed
-  // template, so it is handed this checkout's script.
+  // come before that step's own stop.
   const made = path.join(dir, "sample-system")
   const copy = create(...VALUES, "--from", ROOT, "--no-init")
   assert.equal(copy.status, 0, copy.stderr)
-  writeFileSync(path.join(made, "scripts/init.mjs"), readFileSync(INIT))
   mkdirSync(path.join(made, "node_modules"))
   const manifest = readFileSync(path.join(made, "package.json"), "utf8")
-  const init = spawnSync(
-    process.execPath,
-    [
-      "scripts/init.mjs",
-      "--name",
-      "sample-system",
-      ...VALUES,
-      "--auther",
-      "Jane",
-    ],
-    { cwd: made, encoding: "utf8" },
-  )
+  const init = runInit(made, [
+    "--name",
+    "sample-system",
+    ...VALUES,
+    "--auther",
+    "Jane",
+  ])
   refusesCleanly(init)
   assert.match(init.stderr, /^unknown argument "--auther"\n/)
   assert.equal(readFileSync(path.join(made, "package.json"), "utf8"), manifest)
