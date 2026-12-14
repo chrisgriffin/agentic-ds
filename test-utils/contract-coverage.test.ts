@@ -105,7 +105,7 @@ test("an unused component token fails the gate", () => {
   )
 }, 60_000)
 
-// The two gate tests in this folder enforce the template's invariants, so
+// The gate tests in this folder enforce the template's invariants, so
 // they are type-checked like the code they guard: leaving `test-utils` out of
 // the program would let a type error in either one pass `npm run verify`.
 // The guard asks TypeScript which files the program holds, so an `include`
@@ -139,7 +139,7 @@ const JSONC = TSCONFIG.replace(/^\{/, "{\n  // a comment").replace(
 )
 
 test("the typecheck covers test-utils", () => {
-  expect(GATE_TESTS).toHaveLength(3)
+  expect(GATE_TESTS).toHaveLength(5)
   expect(JSONC).toMatch(/\/\/ a comment[\s\S]*\],\n\}/)
   expect(programFiles(TSCONFIG)).toEqual(expect.arrayContaining(GATE_TESTS))
 })
