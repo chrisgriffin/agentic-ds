@@ -133,7 +133,7 @@ const initArgs = [
   "--name",
   name,
   "--prefix",
-  prefix ?? "",
+  prefix,
   "--owner",
   owner ?? "",
   ...(author === undefined ? [] : ["--author", author]),
@@ -160,7 +160,7 @@ const initRefusal = dir => {
     { encoding: "utf8", stdio: ["ignore", "ignore", "pipe"] },
   )
   if (run.status === 0) return undefined
-  const lines = String(run.stderr ?? "").split("\n")
+  const lines = run.stderr.split("\n")
   const usage = lines.findIndex(line => line.startsWith("usage: "))
   const reasons = lines
     .slice(0, usage === -1 ? undefined : usage)
