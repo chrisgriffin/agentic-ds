@@ -6,7 +6,7 @@
 
 ## Phase 2: Build
 
-- [x] T002 `docs/releasing.md`: the `--fleet` paragraph names the gate's four secrets, the warning without the App pair, and `OPS_GH_TOKEN` as the mention stub's only; the `TARGET_TOKEN` sentence is gone.
+- [x] T002 `docs/releasing.md`: the `--fleet` paragraph names the gate's four secrets, the warning and red job without the App pair, and `OPS_GH_TOKEN` as the mention stub's only; the `TARGET_TOKEN` sentence is gone.
 
 ## Phase 3: Green
 

@@ -12,13 +12,13 @@
 
 ## Functional requirements
 
-- FR-001: The `--fleet` paragraph names the four secrets `evaluator-gate.yml` passes, and says the gate warns with no token to read its script when the App pair is not set.
+- FR-001: The `--fleet` paragraph names the four secrets `evaluator-gate.yml` passes, and says the gate warns, has no token to read its script, and goes red on every PR when the App pair is not set.
 - FR-002: It names `OPS_GH_TOKEN` only as the mention stub's secret.
 - FR-003: It no longer mentions `TARGET_TOKEN`, and no longer ties `RELEASE_PR_TOKEN` to the gate.
 
 ## Success criteria
 
-- [x] The page names the four secrets `evaluator-gate.yml` passes, and says the gate warns with no token to read its script when the App pair is not set.
+- [x] The page names the four secrets `evaluator-gate.yml` passes, and says the gate warns, has no token to read its script, and goes red on every PR when the App pair is not set.
 - [x] The page names `OPS_GH_TOKEN` only as the mention stub's secret.
 - [x] The page no longer mentions `TARGET_TOKEN`, and no longer ties `RELEASE_PR_TOKEN` to the gate.
 - [x] **Runnable:** `grep -c TARGET_TOKEN docs/releasing.md` prints `0` (today it prints `1`), and `grep -c LOOP_APP_PRIVATE_KEY docs/releasing.md` prints `1` or more (today `0`).
