@@ -525,19 +525,23 @@ test("a blank line is skipped, a line that is not JSON is a parse error, and an 
   assert.equal(resultText(answers[2]).source, "CLAUDE.md")
 })
 
-test("a request handle throws on is an internal error, and the next one is answered", () => {
+test("a request handle throws on is an internal error, and the server keeps answering", () => {
   const answers = runCopy([
     { id: 1, method: "tools/call", params: { name: { toString: 1 } } },
     { method: "tools/call", params: { name: { toString: 1 } } },
-    { id: 2, method: "ping" },
+    { id: 2, method: "tools/call", params: { name: "get_rules" } },
   ])
   assert.equal(answers.length, 3, JSON.stringify(answers))
-  for (const [i, id] of [1, null].entries()) {
-    assert.equal(answers[i].id, id)
-    assert.equal(answers[i].error?.code, -32603)
-    assert.match(answers[i].error.message, /^Internal error: /)
+  for (const [answer, id] of [
+    [answers[0], 1],
+    [answers[1], null],
+  ]) {
+    assert.equal(answer.id, id)
+    assert.equal(answer.error.code, -32603)
+    assert.match(answer.error.message, /^Internal error: /)
   }
-  assert.deepEqual(answers[2], { jsonrpc: "2.0", id: 2, result: {} })
+  assert.equal(answers[2].id, 2)
+  assert.equal(resultText(answers[2]).source, "CLAUDE.md")
 })
 
 test("an own tool that cannot read what it needs is an error naming why", () => {

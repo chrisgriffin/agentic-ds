@@ -70,7 +70,7 @@ test("Vitest fails below 100%, counting every component and helper imported or n
 })
 
 test("no source, script or test hides code with an ignore comment", () => {
-  // A system made by init has no cli/ folder; the template walks it too.
+  // A system made by init has no cli/ folder; the template does.
   const { scripts } = JSON.parse(read("package.json")) as {
     scripts: { test: string }
   }
