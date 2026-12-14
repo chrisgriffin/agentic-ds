@@ -227,19 +227,25 @@ test("without design-delta its own tools still answer, and design-delta's say wh
   assert.match(contract.result.content[0].text, /design-delta could not start/)
 })
 
-// A stand-in design-delta server: answers the handshake with `tools`, and a
-// tools/call with `onCall`'s source, run with `send` and `message` in scope.
-const fakeDelta = ({ tools = [], onInit = "send(reply)", onCall }) => `
+// A stand-in design-delta server: answers the handshake with `onInit`'s source
+// (`reply` in scope), tools/list with `onList`'s (`tools` in scope) and a
+// tools/call with `onCall`'s, each run with `send` and `message` in scope.
+const fakeDelta = ({
+  tools = [],
+  onInit = "send(reply)",
+  onList = 'send({ jsonrpc: "2.0", id: message.id, result: { tools } })',
+  onCall,
+}) => `
 import { createInterface } from "node:readline"
 const send = m => process.stdout.write(JSON.stringify(m) + "\\n")
+const tools = ${JSON.stringify(tools)}
 createInterface({ input: process.stdin }).on("line", line => {
   const message = JSON.parse(line)
   if (message.id === undefined) return
   if (message.method === "initialize") {
     const reply = { jsonrpc: "2.0", id: message.id, result: { protocolVersion: "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "fake", version: "0" } } }
     ${onInit}
-  } else if (message.method === "tools/list")
-    send({ jsonrpc: "2.0", id: message.id, result: { tools: ${JSON.stringify(tools)} } })
+  } else if (message.method === "tools/list") { ${onList} }
   else if (message.method === "tools/call") { ${onCall} }
 })
 `
@@ -429,7 +435,7 @@ test("without design-delta an unknown tool names the own tools and why design-de
 
 test("get_component_usage reads every export form an index.ts can use", () => {
   const index = [
-    'export { Tag, type TagProps } from "./tag"',
+    'export { Tag, type TagProps, } from "./tag"',
     'export { default as Chip, Pill as Lozenge } from "./chip"',
     'export type { ChipProps, PillProps as LozengeProps } from "./chip"',
     'export * from "./parts"',
@@ -454,7 +460,9 @@ test("get_component_usage reads every export form an index.ts can use", () => {
     ],
     { files: { "components/tag/index.ts": index } },
   )
-  assert.deepEqual(resultText(answer).exports, {
+  const usage = resultText(answer)
+  assert.equal(usage.stories, null)
+  assert.deepEqual(usage.exports, {
     values: [
       "Tag",
       "Chip",
@@ -491,4 +499,138 @@ test("every reply is written whole before the server ends, the last and largest 
     readFileSync(path.join(ROOT, "scripts/mcp.mjs"), "utf8"),
     /process\.exit\(/,
   )
+})
+
+test("a blank line is skipped, a line that is not JSON is a parse error, and an unknown method is answered only when it has an id", () => {
+  const answers = runCopy([
+    "",
+    "{",
+    { method: "notifications/initialized" },
+    { method: "no/such/method" },
+    { id: 1, method: "no/such/method" },
+    { id: 2, method: "tools/call", params: { name: "get_rules" } },
+  ])
+  assert.equal(answers.length, 3, JSON.stringify(answers))
+  assert.deepEqual(answers[0], {
+    jsonrpc: "2.0",
+    id: null,
+    error: { code: -32700, message: "not JSON" },
+  })
+  assert.deepEqual(answers[1], {
+    jsonrpc: "2.0",
+    id: 1,
+    error: { code: -32601, message: 'unknown method "no/such/method"' },
+  })
+  assert.equal(answers[2].id, 2)
+  assert.equal(resultText(answers[2]).source, "CLAUDE.md")
+})
+
+test("an own tool that cannot read what it needs is an error naming why", () => {
+  const [rules, usage, tokens] = runCopy(
+    [
+      { id: 1, method: "tools/call", params: { name: "get_rules" } },
+      {
+        id: 2,
+        method: "tools/call",
+        params: { name: "get_component_usage", arguments: { id: "empty" } },
+      },
+      { id: 3, method: "tools/call", params: { name: "get_theme_tokens" } },
+    ],
+    {
+      files: {
+        "CLAUDE.md": "# Rules\n\n## Something else\n",
+        "components/empty/empty.tsx": "",
+        "tokens/scripts/build-manifest.mjs":
+          'throw new Error("no token sources")\nexport default {}\n',
+      },
+    },
+  )
+  assert.equal(rules.result.isError, true)
+  assert.match(resultText(rules).error, /CLAUDE\.md has no/)
+  assert.equal(usage.result.isError, true)
+  assert.match(resultText(usage).error, /ENOENT.*empty[/\\]index\.ts/)
+  assert.equal(tokens.result.isError, true)
+  assert.match(resultText(tokens).error, /no token sources/)
+})
+
+// For a stand-in that answers: a timeout no loaded machine reaches, so a
+// slow start is never mistaken for a hang.
+const PATIENT = { MCP_DELTA_TIMEOUT_MS: "15000" }
+
+test("a design-delta bin given as a string is run, its stray lines are skipped, and its error answer is the call's error", () => {
+  const [, list, answer] = runCopy(
+    [
+      { id: 1, method: "initialize", params: {} },
+      { id: 2, method: "tools/list" },
+      { id: 3, method: "tools/call", params: { name: "failing_tool" } },
+    ],
+    {
+      bin: "src/cli/main.mjs",
+      env: PATIENT,
+      delta: fakeDelta({
+        tools: [tool("failing_tool")],
+        onInit: 'process.stdout.write("starting\\n"); send(reply)',
+        onCall: `send({ jsonrpc: "2.0", id: message.id, error: { code: -32000, message: "contract not found" } })`,
+      }),
+    },
+  )
+  assert.ok(list.result.tools.some(entry => entry.name === "failing_tool"))
+  assert.equal(answer.result.isError, true)
+  assert.equal(resultText(answer).error, "contract not found")
+})
+
+test("a design-delta whose tools/list has no result lends no tools", () => {
+  const [, list] = runCopy(
+    [
+      { id: 1, method: "initialize", params: {} },
+      { id: 2, method: "tools/list" },
+    ],
+    {
+      delta: fakeDelta({
+        onList: `send({ jsonrpc: "2.0", id: message.id })`,
+      }),
+      env: PATIENT,
+    },
+  )
+  assert.deepEqual(
+    list.result.tools.map(entry => entry.name),
+    ["get_component_usage", "get_theme_tokens", "get_rules"],
+  )
+})
+
+test("a design-delta that refuses the handshake, its tools/list, or exits during the handshake has its tools fail with its reason", () => {
+  const contract = {
+    id: 2,
+    method: "tools/call",
+    params: { name: "get_contract", arguments: { id: "badge" } },
+  }
+  const reasons = [
+    [
+      fakeDelta({
+        onInit: `send({ jsonrpc: "2.0", id: message.id, error: { code: -32000, message: "unsupported protocol" } })`,
+      }),
+      /unsupported protocol/,
+    ],
+    [
+      fakeDelta({
+        onList: `send({ jsonrpc: "2.0", id: message.id, error: { code: -32000, message: "no tools today" } })`,
+      }),
+      /no tools today/,
+    ],
+    [
+      fakeDelta({
+        onInit:
+          'process.stderr.write("config missing\\n"); process.exitCode = 3; process.stdin.destroy()',
+      }),
+      /design-delta mcp exited \(3\): config missing/,
+    ],
+  ]
+  for (const [delta, reason] of reasons) {
+    const [, answer] = runCopy(
+      [{ id: 1, method: "initialize", params: {} }, contract],
+      { delta, env: PATIENT },
+    )
+    assert.equal(answer.result.isError, true)
+    assert.match(resultText(answer).error, reason)
+  }
 })
