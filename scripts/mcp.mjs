@@ -376,7 +376,15 @@ createInterface({ input: process.stdin })
           `${JSON.stringify(failure(null, -32700, "not JSON"))}\n`,
         )
       }
-      const response = await handle(message)
+      // Whatever handle throws on is answered as an internal error, so one
+      // malformed request never takes the server down.
+      let response
+      try {
+        response = await handle(message)
+      } catch (error) {
+        const id = isObject(message) ? (message.id ?? null) : null
+        response = failure(id, -32603, `Internal error: ${error.message}`)
+      }
       if (response) process.stdout.write(`${JSON.stringify(response)}\n`)
     })
   })
