@@ -18,7 +18,7 @@
     "url": "git+https://github.com/chrisgriffin/agentic-ds.git"
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=22.15"
   },
   "scripts": {
     "build:tokens": "node tokens/scripts/build-css.mjs",
