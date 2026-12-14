@@ -23,6 +23,7 @@ import {
   title,
   warn,
 } from "./ui.mjs"
+import { runInit } from "./run-init.mjs"
 
 // The create command's, init's and the demo's own output (#88).
 const ROOT = fileURLToPath(new URL("..", import.meta.url))
@@ -91,6 +92,14 @@ test("next numbers its steps, a step's second line under its text, the last step
     text,
     "\n  Next\n    1  cd demo-ds\n    2  run /setup-system\n       (a note)",
   )
+})
+
+test("a prompt shows its default in parentheses, and nothing when it has none", () => {
+  assert.equal(
+    prompt("Your GitHub username", "octocat"),
+    "  ◆ Your GitHub username (octocat) › ",
+  )
+  assert.equal(prompt("Your GitHub username"), "  ◆ Your GitHub username › ")
 })
 
 test("a failure marks its first line, after any blank lines", () => {
@@ -190,7 +199,6 @@ const failingNpm = () => {
 }
 
 const INIT_ARGS = [
-  "scripts/init.mjs",
   "--name",
   "sample-system",
   "--prefix",
@@ -202,11 +210,7 @@ const INIT_ARGS = [
 test("init's failed command is one line naming it, exit 1, no stack trace", () => {
   const made = madeCopy()
   const env = failingNpm()
-  const init = spawnSync(process.execPath, INIT_ARGS, {
-    cwd: made,
-    encoding: "utf8",
-    env,
-  })
+  const init = runInit(made, INIT_ARGS, { env })
   assert.equal(init.status, 1)
   assert.match(init.stdout, /── npm ci --no-audit --no-fund ─+/)
   assert.match(
@@ -219,20 +223,15 @@ test("init's failed command is one line naming it, exit 1, no stack trace", () =
 test("under the create command, init hands its failed command back on fd 3 and prints no ✗", () => {
   const made = madeCopy()
   const env = { ...failingNpm(), CREATE_AGENTIC_DS: "1" }
-  const handed = spawnSync(process.execPath, INIT_ARGS, {
-    cwd: made,
+  const handed = runInit(made, INIT_ARGS, {
     env,
     stdio: ["ignore", "pipe", "pipe", "pipe"],
   })
   assert.equal(handed.status, 1)
-  assert.equal(handed.output[3].toString(), "npm ci --no-audit --no-fund")
-  assert.doesNotMatch(handed.stderr.toString(), /✗/)
+  assert.equal(handed.output[3], "npm ci --no-audit --no-fund")
+  assert.doesNotMatch(handed.stderr, /✗/)
   // With no fd 3 open, as under an older create command, init says it itself.
-  const alone = spawnSync(process.execPath, INIT_ARGS, {
-    cwd: made,
-    env,
-    encoding: "utf8",
-  })
+  const alone = runInit(made, INIT_ARGS, { env })
   assert.equal(alone.status, 1)
   assert.match(
     alone.stderr,

@@ -16,6 +16,7 @@ import { afterEach, beforeEach, test } from "node:test"
 import { fileURLToPath } from "node:url"
 
 import { gitUserName, ownerFrom, prefixFrom } from "./defaults.mjs"
+import { runInit } from "./run-init.mjs"
 
 // The create command up to the hand-off: its arguments, its refusals and the
 // folder it writes. The install and the gate it then runs are proved end to
@@ -141,15 +142,44 @@ test("init in a copy with node_modules and no committed lock stops unchanged (#4
   const made = path.join(dir, "sample-system")
   mkdirSync(path.join(made, "node_modules"))
   const manifest = readFileSync(path.join(made, "package.json"), "utf8")
-  const init = spawnSync(
-    process.execPath,
-    ["scripts/init.mjs", "--name", "sample-system", ...VALUES],
-    { cwd: made, encoding: "utf8" },
-  )
+  const init = runInit(made, ["--name", "sample-system", ...VALUES])
   refusesCleanly(init)
   assert.match(init.stderr, /^#44: node_modules exists/)
   assert.equal(readFileSync(path.join(made, "package.json"), "utf8"), manifest)
   assert.ok(existsSync(path.join(made, "scripts/init.mjs")))
+})
+
+// With a committed lock, init puts it back before it writes anything (#44): a
+// lock an install re-resolved is not the one the copy keeps. An npm that
+// always fails stops init at its first command, after every rewrite.
+test("init in a copy with node_modules and a committed lock restores that lock (#44)", () => {
+  const run = create(...VALUES, "--from", ROOT, "--no-init")
+  assert.equal(run.status, 0, run.stderr)
+  const made = path.join(dir, "sample-system")
+  const git = (...args) =>
+    spawnSync(
+      "git",
+      ["-C", made, "-c", "user.name=t", "-c", "user.email=t@t", ...args],
+      { encoding: "utf8" },
+    )
+  git("add", "-A")
+  assert.equal(git("commit", "--quiet", "-m", "template").status, 0)
+  mkdirSync(path.join(made, "node_modules"))
+  const lockfile = path.join(made, "package-lock.json")
+  const resolved = JSON.parse(readFileSync(lockfile, "utf8"))
+  resolved.reResolved = true
+  writeFileSync(lockfile, JSON.stringify(resolved))
+  const bin = path.join(dir, "bin")
+  mkdirSync(bin)
+  writeFileSync(path.join(bin, "npm"), "#!/bin/sh\nexit 3\n", { mode: 0o755 })
+  const init = runInit(made, ["--name", "sample-system", ...VALUES], {
+    env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}` },
+  })
+  refusesCleanly(init)
+  assert.match(init.stderr, /npm ci --no-audit --no-fund failed/)
+  const lock = JSON.parse(readFileSync(lockfile, "utf8"))
+  assert.equal(lock.reResolved, undefined, "the re-resolved lock is kept")
+  assert.equal(lock.name, "sample-system")
 })
 
 test("an unknown option is refused with the usage, before any write", () => {
@@ -482,26 +512,19 @@ test("#52 the init script refuses an argument it does not recognize, naming it",
   }
   // Without --check it stops before it writes anything. The first write is the
   // lock restore a copy with a node_modules gets (#44), so the refusal must
-  // come before that step's own stop. The copy is cloned from the committed
-  // template, so it is handed this checkout's script.
+  // come before that step's own stop.
   const made = path.join(dir, "sample-system")
   const copy = create(...VALUES, "--from", ROOT, "--no-init")
   assert.equal(copy.status, 0, copy.stderr)
-  writeFileSync(path.join(made, "scripts/init.mjs"), readFileSync(INIT))
   mkdirSync(path.join(made, "node_modules"))
   const manifest = readFileSync(path.join(made, "package.json"), "utf8")
-  const init = spawnSync(
-    process.execPath,
-    [
-      "scripts/init.mjs",
-      "--name",
-      "sample-system",
-      ...VALUES,
-      "--auther",
-      "Jane",
-    ],
-    { cwd: made, encoding: "utf8" },
-  )
+  const init = runInit(made, [
+    "--name",
+    "sample-system",
+    ...VALUES,
+    "--auther",
+    "Jane",
+  ])
   refusesCleanly(init)
   assert.match(init.stderr, /^unknown argument "--auther"\n/)
   assert.equal(readFileSync(path.join(made, "package.json"), "utf8"), manifest)
@@ -596,6 +619,104 @@ test("an author or description with a line break is refused (#49)", () => {
     refusesCleanly(run)
     assert.deepEqual(readdirSync(dir), [])
   }
+})
+
+// A run on a stand-in terminal: stdin and stdout report a TTY, so the command
+// asks for a missing value and readline reads keys as a terminal's. `keys` is
+// what is typed (\r is Enter, \x04 is Ctrl-D), under a global git config
+// holding only `gitconfig`, run outside any repository.
+const TERMINAL =
+  "data:text/javascript,process.stdin.isTTY=process.stdout.isTTY=true"
+const createInTerminal = (keys, gitconfig, ...args) => {
+  writeFileSync(path.join(dir, "gitconfig"), gitconfig)
+  return spawnSync(
+    process.execPath,
+    [
+      "--import",
+      TERMINAL,
+      CREATE,
+      ...args,
+      "--from",
+      ROOT,
+      "--no-init",
+      "--dir",
+      path.join(dir, "sample-system"),
+    ],
+    {
+      cwd: dir,
+      input: keys,
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        NO_COLOR: "1",
+        GIT_CONFIG_GLOBAL: path.join(dir, "gitconfig"),
+        GIT_CONFIG_NOSYSTEM: "1",
+      },
+    },
+  )
+}
+
+test("in a terminal, a missing prefix is asked for, offering the name's initials", () => {
+  const typed = createInTerminal("zz\r", "", "--owner", "sample-owner")
+  assert.equal(typed.status, 0, typed.stderr)
+  assert.match(typed.stdout, / {2}◆ Custom property prefix \(ss\) › /)
+  assert.match(typed.stdout, /✓ Values {4}prefix --zz-, owner sample-owner$/m)
+  rmSync(path.join(dir, "sample-system"), { recursive: true, force: true })
+  const offered = createInTerminal("\r", "", "--owner", "sample-owner")
+  assert.equal(offered.status, 0, offered.stderr)
+  assert.match(offered.stdout, /✓ Values {4}prefix --ss-, owner sample-owner$/m)
+})
+
+test("in a terminal, a missing owner is asked for, offering git's user.name", () => {
+  const run = createInTerminal(
+    "\r",
+    "[user]\n\tname = sample-owner\n",
+    "--prefix",
+    "sds",
+  )
+  assert.equal(run.status, 0, run.stderr)
+  assert.match(run.stdout, / {2}◆ Your GitHub username \(sample-owner\) › /)
+  assert.match(run.stdout, /✓ Values {4}prefix --sds-, owner sample-owner$/m)
+})
+
+test("in a terminal, an owner left blank with nothing to offer is refused, naming it", () => {
+  const run = createInTerminal("\r", "", "--prefix", "sds")
+  refusesCleanly(run)
+  assert.match(run.stdout, / {2}◆ Your GitHub username › /)
+  assert.match(run.stderr, /^ {2}✗ --owner "" is not valid: /m)
+  assert.ok(!existsSync(path.join(dir, "sample-system")))
+})
+
+test("in a terminal, Ctrl-D at a question cancels, writing nothing", () => {
+  const run = createInTerminal("\x04", "", "--owner", "sample-owner")
+  refusesCleanly(run)
+  assert.match(run.stderr, /^\n {2}✗ canceled; nothing was written\.$/m)
+  assert.ok(!existsSync(path.join(dir, "sample-system")))
+})
+
+test("--figma-file and --fleet reach the init script as given", () => {
+  withTemplate(
+    `import { writeFileSync } from "node:fs"
+if (!process.argv.includes("--check"))
+  writeFileSync("argv.json", JSON.stringify(process.argv.slice(2)))
+`,
+    template => {
+      const run = create(
+        ...VALUES,
+        "--figma-file",
+        "abc123",
+        "--fleet",
+        "--from",
+        template,
+      )
+      assert.equal(run.status, 0, run.stderr)
+      const argv = JSON.parse(
+        readFileSync(path.join(dir, "sample-system/argv.json"), "utf8"),
+      )
+      assert.equal(argv[argv.indexOf("--figma-file") + 1], "abc123")
+      assert.ok(argv.includes("--fleet"), argv.join(" "))
+    },
+  )
 })
 
 test("the prefix defaults to the name's initials", () => {

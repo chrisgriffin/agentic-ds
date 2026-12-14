@@ -35,7 +35,7 @@ uncommitted or ignored under it, so git can give back every file it replaces (a 
 repo's first README and LICENSE, say); it names each one before its next steps. A
 repository keeps its history and branch; a folder that is not in one gets a
 new repository on `main`, the branch its build check and Pages deploy run on. Without `--author` it says which name it writes
-into `LICENSE`: git's `user.name`, else `--owner`. It needs Node 22, git and no
+into `LICENSE`: git's `user.name`, else `--owner`. It needs Node 22.15 or later, git and no
 account or token.
 
 `npm create agentic-ds` runs the latest release of the create command, which

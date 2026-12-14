@@ -19,7 +19,11 @@ const DELTA_TIMEOUT_MS = Number(process.env.MCP_DELTA_TIMEOUT_MS) || 30_000
 // How long get_theme_tokens's manifest build gets before it is an error.
 const MANIFEST_TIMEOUT_MS =
   Number(process.env.MCP_MANIFEST_TIMEOUT_MS) || 30_000
-const root = fileURLToPath(new URL("..", import.meta.url))
+// The system it answers for: this checkout, or MCP_ROOT, so the tests can run
+// this file against a fixture folder (they point design-delta's resolution at
+// it with a resolve hook; this file still resolves it from itself).
+const root =
+  process.env.MCP_ROOT ?? fileURLToPath(new URL("..", import.meta.url))
 const read = rel => readFileSync(path.join(root, rel), "utf8")
 const { name, version } = JSON.parse(read("package.json"))
 
@@ -372,11 +376,13 @@ createInterface({ input: process.stdin })
           `${JSON.stringify(failure(null, -32700, "not JSON"))}\n`,
         )
       }
+      // Whatever handle throws is answered, never left to kill the server;
+      // handle answers a message that is not an object without throwing.
       let response
       try {
         response = await handle(message)
       } catch (error) {
-        const id = isObject(message) ? (message.id ?? null) : null
+        const id = message.id ?? null
         response = failure(id, -32603, `Internal error: ${error.message}`)
       }
       if (response) process.stdout.write(`${JSON.stringify(response)}\n`)

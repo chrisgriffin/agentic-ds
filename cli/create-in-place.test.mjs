@@ -242,6 +242,50 @@ for (const [what, script, said] of [
     assert.match(run.stderr, /^fatal: no (init|ref)$/m)
   })
 
+test("#75 a git failure that prints nothing is one message naming the command", () => {
+  const run = createWith(wrappedGit('test "$3" = init && exit 1'), repo)
+  assert.equal(run.status, 1)
+  assert.doesNotMatch(run.stderr, /^\s+at /m)
+  assert.match(
+    run.stderr,
+    /, but starting a git repository there failed\. .*\nCommand failed: git -C .+ init --quiet$/m,
+  )
+})
+
+// While the template is cloned, a file appears at `$BLOCK`, where the copy
+// writes the template's scripts/ folder, so the copy fails part way.
+const blockedCopy = () =>
+  createWith(
+    {
+      ...wrappedGit('if [ "$1" = clone ]; then : > "$BLOCK"; fi'),
+      BLOCK: path.join(repo, "scripts"),
+    },
+    repo,
+  )
+
+test("#75 a failed copy into an empty folder leaves it empty", () => {
+  const run = blockedCopy()
+  assert.equal(run.status, 1)
+  assert.doesNotMatch(run.stderr, /^\s+at /m)
+  assert.match(
+    run.stderr,
+    /^ {2}✗ copying the template into .+ failed; nothing was written\.$/m,
+  )
+  assert.deepEqual(readdirSync(repo), [])
+})
+
+test("#75 a failed copy into a repo says git can undo what it wrote", () => {
+  githubRepo()
+  const run = blockedCopy()
+  assert.equal(run.status, 1)
+  assert.doesNotMatch(run.stderr, /^\s+at /m)
+  assert.match(
+    run.stderr,
+    /^ {2}✗ copying the template into .+ failed; git status there shows what was written, and git restore and git clean undo it\.$/m,
+  )
+  assert.equal(git(repo, "log", "--format=%s").stdout, "Initial commit\n")
+})
+
 test("#75 a failed copy removes the folders it made on the way to --dir", () => {
   // While the template is cloned, a file appears where the folder goes, so
   // the copy fails after it made the folders above it.
@@ -261,4 +305,15 @@ test("#75 a failed copy removes the folders it made on the way to --dir", () => 
     /^ {2}✗ copying the template into .+ failed; nothing was written\.$/m,
   )
   assert.ok(!existsSync(path.join(dir, "a")), "it left a/b/ behind")
+})
+
+test("the folder line shows a target under or at the home folder from ~", () => {
+  const under = createWith({ HOME: dir }, repo)
+  assert.equal(under.status, 0, under.stderr)
+  assert.match(under.stdout, /^ {2}✓ Folder +~\/sample-system$/m)
+  rmSync(repo, { recursive: true, force: true })
+  mkdirSync(repo)
+  const at = createWith({ HOME: repo }, repo)
+  assert.equal(at.status, 0, at.stderr)
+  assert.match(at.stdout, /^ {2}✓ Folder +~$/m)
 })

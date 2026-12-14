@@ -20,9 +20,10 @@ import { after, before, test } from "node:test"
 import { fileURLToPath } from "node:url"
 
 import { loadSource } from "../tokens/scripts/source.mjs"
+import { runInit } from "./run-init.mjs"
 
-// scripts/init.mjs on a copy of the template, with npm and npx replaced by
-// stubs on PATH: the install, dock and format steps each leave a mark in
+// This checkout's scripts/init.mjs on a copy of the template (#177), with npm
+// and npx replaced by stubs on PATH: the install, dock and format steps each leave a mark in
 // package.json and package-lock.json, and verify and the Storybook build pass.
 // init must keep every mark and remove only bin (#62), and the copy must
 // inherit nothing of the published create command (#79).
@@ -70,16 +71,45 @@ const fingerprint = root => {
   return walk("")
 }
 
-let dir, copy, fleetCopy, pkg, lock, run, fleetRun, copyPrint
+let dir, bin, copy, fleetCopy, pkg, lock, run, fleetRun, copyPrint
+// A copy of the checkout at <dir>/<name>, less what the template does not
+// ship and any path in drop.
+const copyOf = (name, drop = []) => {
+  const to = path.join(dir, name)
+  const dropped = new Set(drop.map(rel => path.join(ROOT, rel)))
+  cpSync(ROOT, to, {
+    recursive: true,
+    filter: src => !SKIP.has(path.basename(src)) && !dropped.has(src),
+  })
+  return to
+}
+// init on cwd with sample values, the stubs first on the path.
+const init = (cwd, flags = [], env = {}) =>
+  runInit(
+    cwd,
+    [
+      "--name",
+      "sample-system",
+      "--prefix",
+      "sds",
+      "--owner",
+      "sample-owner",
+      "--author",
+      "Sample Author",
+      ...flags,
+    ],
+    {
+      env: {
+        ...process.env,
+        PATH: `${bin}${path.delimiter}${process.env.PATH}`,
+        ...env,
+      },
+    },
+  )
 before(() => {
   dir = mkdtempSync(path.join(tmpdir(), "init-manifest-"))
-  copy = path.join(dir, "copy")
-  fleetCopy = path.join(dir, "fleet-copy")
-  for (const to of [copy, fleetCopy])
-    cpSync(ROOT, to, {
-      recursive: true,
-      filter: src => !SKIP.has(path.basename(src)),
-    })
+  copy = copyOf("copy")
+  fleetCopy = copyOf("fleet-copy")
   // A release branch's changelog names the template and its create command,
   // and its manifests carry the released version; the copy is given both, a
   // patch entry (`### [x.y.z](…)`) above a minor one (`## x.y.z`), so #79 and
@@ -94,38 +124,21 @@ before(() => {
     if (json.packages) json.packages[""].version = "0.1.1"
     writeFileSync(path.join(copy, file), JSON.stringify(json, null, 2) + "\n")
   }
-  const bin = path.join(dir, "bin")
+  bin = path.join(dir, "bin")
   mkdirSync(bin)
   for (const name of ["npm", "npx"]) {
     writeFileSync(path.join(bin, name), STUB)
     chmodSync(path.join(bin, name), 0o755)
   }
-  const init = (cwd, ...flags) =>
-    spawnSync(
-      process.execPath,
-      [
-        "scripts/init.mjs",
-        "--name",
-        "sample-system",
-        "--prefix",
-        "sds",
-        "--owner",
-        "sample-owner",
-        "--author",
-        "Sample Author",
-        ...flags,
-      ],
-      {
-        cwd,
-        encoding: "utf8",
-        env: {
-          ...process.env,
-          PATH: `${bin}${path.delimiter}${process.env.PATH}`,
-        },
-      },
-    )
   run = init(copy)
-  fleetRun = init(fleetCopy, "--fleet")
+  // The fleet copy is also given a description and a Figma file key.
+  fleetRun = init(fleetCopy, [
+    "--fleet",
+    "--description",
+    "Sample tokens.",
+    "--figma-file",
+    "SAMPLEKEY",
+  ])
   const read = file => JSON.parse(readFileSync(path.join(copy, file), "utf8"))
   pkg = read("package.json")
   lock = read("package-lock.json")
@@ -154,6 +167,76 @@ test("#115 a copy made without --fleet drops CLAUDE.md's pointer to the shared b
   const claude = readFileSync(path.join(copy, "CLAUDE.md"), "utf8")
   assert.doesNotMatch(claude, /The fleet rules/)
   assert.doesNotMatch(claude, /<!-- \/?init/, "the markers stay behind")
+})
+
+test("init run on its own ends on the next steps, naming /setup-system (#59)", () => {
+  assert.match(run.stdout, /sample-system is ready/)
+  assert.match(run.stdout, /\/setup-system/)
+})
+
+// --description and --figma-file, given to the fleet copy.
+test("a copy made with --description and --figma-file carries both", () => {
+  const read = file => readFileSync(path.join(fleetCopy, file), "utf8")
+  assert.equal(JSON.parse(read("package.json")).description, "Sample tokens.")
+  assert.match(read("README.md"), /^# sample-system\n\nSample tokens\.\n/)
+  assert.deepEqual(JSON.parse(read("design-delta.json")).design.files, [
+    "SAMPLEKEY",
+  ])
+  const stub = read("components/badge/badge.figma.tsx")
+  assert.match(stub, /SAMPLEKEY/)
+  assert.doesNotMatch(stub, /FIGMA_FILE_KEY/)
+  assert.match(fleetRun.stdout, /Figma +SAMPLEKEY/)
+  assert.doesNotMatch(run.stdout, /Figma/, "a copy with no key shows none")
+})
+
+// A copy that has lost what init would remove or rewrite (its CHANGELOG.md,
+// CODEOWNERS, specs/ and every workflow init removes) still finishes, and
+// lists only what it removed. Under the create command, which prints the next
+// steps itself, a finished init prints none (#59).
+test("init finishes on a copy with no CHANGELOG.md, CODEOWNERS, specs/ or removable workflow", () => {
+  const removable = [
+    "init-check.yml",
+    "publish.yml",
+    "evaluator-gate.yml",
+    "claude-mention.yml",
+  ].map(f => `.github/workflows/${f}`)
+  const bare = copyOf("bare", [
+    "CHANGELOG.md",
+    ".github/CODEOWNERS",
+    "specs",
+    ...removable,
+  ])
+  const done = init(bare, [], { CREATE_AGENTIC_DS: "1" })
+  assert.equal(done.status, 0, done.stderr)
+  assert.match(done.stdout, /^ *Removed +scripts\/init\.mjs, cli\/$/m)
+  assert.doesNotMatch(done.stdout, /\/setup-system/)
+  for (const rel of ["CHANGELOG.md", ".github/CODEOWNERS", ...removable])
+    assert.ok(!existsSync(path.join(bare, rel)), `${rel} was written`)
+})
+
+// A removed workflow with no `name:` is still removed, and the gate stub's
+// list drops an empty entry as it drops a removed workflow's name.
+test("a --fleet copy drops a removed workflow with no name, and an empty entry in the gate stub's list", () => {
+  const nameless = copyOf("nameless")
+  const publish = path.join(nameless, ".github/workflows/publish.yml")
+  writeFileSync(
+    publish,
+    readFileSync(publish, "utf8").replace(/^name:.*\n/m, ""),
+  )
+  const gate = path.join(nameless, ".github/workflows/evaluator-gate.yml")
+  const list = /^(\s*workflows:\s*\[)([^\]]*)\]/m
+  writeFileSync(gate, readFileSync(gate, "utf8").replace(list, "$1$2, ]"))
+  const done = init(nameless, ["--fleet"])
+  assert.equal(done.status, 0, done.stderr)
+  assert.ok(!existsSync(publish), "publish.yml is kept")
+  assert.match(
+    done.stdout,
+    /\.github\/workflows\/ init-check\.yml publish\.yml$/m,
+  )
+  assert.equal(
+    readFileSync(gate, "utf8").match(list)[2],
+    "Build Check, Storybook Check",
+  )
 })
 
 // The gate stub a --fleet copy keeps fires on a finished run of each CI

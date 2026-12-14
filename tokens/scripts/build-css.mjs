@@ -11,4 +11,4 @@ for (const { filename, contents } of files) {
   mkdirSync(new URL(".", filename), { recursive: true })
   writeFileSync(filename, contents)
 }
-console.log(`✔︎ Built ${files[0]?.count ?? 0} tokens into tokens/css/`)
+console.log(`✔︎ Built ${files[0].count} tokens into tokens/css/`)

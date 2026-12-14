@@ -1,7 +1,8 @@
 // The component tier (#120): optional, each token one alias of a semantic
 // token, built into the CSS as a var() of it, and an error when no component
 // stylesheet uses it. The first test is the gate's check on this repo's own
-// tokens; the rest prove the tier on fixture sources.
+// tokens; the rest prove the tier, and the loader and manifest around it, on
+// fixture sources.
 import assert from "node:assert/strict"
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -167,6 +168,38 @@ test("a component token with modes of its own stops the build", () => {
     () => loadSource(dir),
     /button\.fg has \$extensions\.mode.*follows \{color\.fg\.default\}'s/,
   )
+})
+
+test("a semantic token with a primitive's id stops the build, naming it", () => {
+  const dir = fixture()
+  writeFileSync(
+    path.join(dir, "semantics", "extra.json"),
+    JSON.stringify({
+      color: { blue: { 600: { $type: "color", $value: "#000000" } } },
+    }),
+  )
+  assert.throws(
+    () => loadSource(dir),
+    /tokens: color\.blue\.600 is both a primitive and a semantic token/,
+  )
+})
+
+test("the manifest gives a semantic color with no modes one value in both themes", async () => {
+  const dir = fixture()
+  writeFileSync(
+    path.join(dir, "semantics", "brand.json"),
+    JSON.stringify({
+      brand: { accent: { $type: "color", $value: "{color.blue.600}" } },
+    }),
+  )
+  const manifest = await buildManifest(loadSource(dir))
+  const blue = manifest.primitivePalette.find(t => t.path === "color.blue.600")
+  for (const theme of ["light", "dark"])
+    assert.equal(
+      manifest.themes[theme]["--ads-brand-accent"],
+      blue.value,
+      theme,
+    )
 })
 
 test("loading the components never changes the exported semantics", () => {
