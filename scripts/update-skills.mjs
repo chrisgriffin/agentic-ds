@@ -24,14 +24,15 @@ export const MANAGED =
   "Managed by `npm run update:skills`, which overwrites this file. Delete this line to keep your own edits: the update then leaves the file alone."
 
 const USAGE = "usage: npm run update:skills [-- --from <url|path>]"
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 
 const fail = message => {
   console.error(`  ✗ ${message}`)
   process.exit(1)
 }
 
-function main(args) {
+// `root` is the system to update, the folder holding its package.json; run as
+// a script, that is the folder above this file's own.
+export function updateSkills(root, args) {
   let from
   for (let i = 0; i < args.length; i++)
     if (args[i] === "--from" && args[i + 1] && !args[i + 1].startsWith("-"))
@@ -119,7 +120,11 @@ function repositoryName(file) {
   return typeof url === "string" ? lastSegment(url) : ""
 }
 
-// Run, not imported (the test imports MANAGED); realpath, since a temp
-// folder's path can run through a symlink (/var is /private/var on macOS).
+// Run, not imported (the test imports MANAGED and updateSkills); realpath,
+// since a temp folder's path can run through a symlink (/var is /private/var
+// on macOS).
 if (realpathSync(process.argv[1]) === fileURLToPath(import.meta.url))
-  main(process.argv.slice(2))
+  updateSkills(
+    path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."),
+    process.argv.slice(2),
+  )
