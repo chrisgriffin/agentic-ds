@@ -23,11 +23,11 @@
 
 ## Success criteria
 
-- [ ] `npm test` reports 100% statements (Vitest), branches, functions and lines for both its `node --test` and its Vitest half.
-- [ ] `npm test` fails when any of those drops below 100% in either half.
-- [ ] A module under `cli/`, `scripts/`, `tokens/scripts/`, `components/` or `test-utils/` that no test imports counts toward coverage as 0%, not as absent; stories, Code Connect files and tests themselves are left out.
-- [ ] No `istanbul ignore`, `c8 ignore` or `node:coverage` ignore comment exists in the repo; code no test can reach is deleted instead.
-- [ ] **Runnable:** `npm test` prints `100%` on all four summary lines of each half and exits 0.
+- [x] `npm test` reports 100% statements (Vitest), branches, functions and lines for both its `node --test` and its Vitest half.
+- [x] `npm test` fails when any of those drops below 100% in either half.
+- [x] A module under `cli/`, `scripts/`, `tokens/scripts/`, `components/` or `test-utils/` that no test imports counts toward coverage as 0%, not as absent; stories, Code Connect files and tests themselves are left out.
+- [x] No `istanbul ignore`, `c8 ignore` or `node:coverage` ignore comment exists in the repo; code no test can reach is deleted instead.
+- [x] **Runnable:** `npm test` prints `100%` on all four summary lines of each half and exits 0.
 
 ## Out of scope
 
