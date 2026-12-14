@@ -382,8 +382,12 @@ createInterface({ input: process.stdin })
       try {
         response = await handle(message)
       } catch (error) {
-        const id = isObject(message) ? (message.id ?? null) : null
-        response = failure(id, -32603, `Internal error: ${error.message}`)
+        // handle answers a non-object before anything can throw.
+        response = failure(
+          message.id ?? null,
+          -32603,
+          `Internal error: ${error.message}`,
+        )
       }
       if (response) process.stdout.write(`${JSON.stringify(response)}\n`)
     })
