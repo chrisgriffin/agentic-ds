@@ -313,6 +313,13 @@ export function init(root, argv) {
     // system names the template, and only as the source of those skills.
     pkg.skillsFrom = `https://github.com/${TEMPLATE.owner}/${TEMPLATE.name}.git`
   })
+  // The coverage bar counts every file it includes, run by a test or not, and
+  // cli/ and this script are still there when verify runs below: with their
+  // tests gone, the copy leaves both out of it.
+  edit(path.join(root, ".c8rc.json"), c8 => {
+    c8.include = c8.include.filter(glob => !glob.startsWith("cli/"))
+    c8.exclude.push(self)
+  })
   // The lock file is renamed here, not by an install, so it stays the template's:
   // npm install lets the local npm re-resolve it, and npm 11 drops an entry the
   // npm 10 on CI's Node 22 needs (#44). npm ci below installs it and writes nothing.
