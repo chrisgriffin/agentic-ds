@@ -35,7 +35,7 @@ The tests prove that the token build emits what the components may use and nothi
 
 Both halves of `npm test` fail below 100% statements, branches, functions and lines (#177). The `node --test` half runs under c8, configured by `.c8rc.json`: it counts `cli/`, `scripts/` and `tokens/scripts/`, tests left out, including every module no test loads (`all`) and every script a test runs as a child process, as long as it is this checkout's file and not a temp copy of it. The Vitest half's bar is `coverage` in `vite.config.ts`: it counts `components/` and `test-utils/`, leaving out tests, stories and Code Connect files, and an unimported file counts too. Each prints a summary and writes per-file numbers to the gitignored `coverage/node` and `coverage/vitest`. A path no test reaches gets a test, or, if no input can reach it, is deleted: no ignore comment, which `test-utils/coverage-gate.test.ts` refuses. A script that changes the folder it sits in exports its logic as a function taking that folder, and its tests run this checkout's module on a temp copy, so the lines count.
 
-Narrower runs while working: `npx vitest run components/badge` for one component, `npx vitest` to watch, `node --test tokens/scripts/*.test.mjs` for the tokens alone.
+Narrower runs while working: `npx vitest run components/badge --coverage.enabled=false` for one component, `npx vitest --coverage.enabled=false` to watch, `node --test tokens/scripts/*.test.mjs` for the tokens alone; the coverage bar counts every file, so a narrower run with it on fails.
 
 ## What is tested
 
