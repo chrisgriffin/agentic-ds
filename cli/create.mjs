@@ -13,6 +13,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   statSync,
 } from "node:fs"
@@ -107,11 +108,19 @@ const missing = [
 ].filter(([value]) => !value)
 if (missing.length && !process.stdin.isTTY)
   fail(`missing ${missing.map(([, label]) => label).join(", ")}\n\n${USAGE}`)
-// A path under the home folder, shown from ~.
-const tilde = p =>
-  p === homedir() || p.startsWith(homedir() + path.sep)
-    ? `~${p.slice(homedir().length)}`
-    : p
+// A path under the home folder, shown from ~. The working folder comes back
+// with symlinks resolved, so the home folder is matched both as given and
+// resolved (macOS reaches /var through /private/var, #184).
+const homes = [homedir()]
+try {
+  homes.push(realpathSync(homedir()))
+} catch {
+  // A home folder that does not exist is matched only as given.
+}
+const tilde = p => {
+  const home = homes.find(h => p === h || p.startsWith(h + path.sep))
+  return home ? `~${p.slice(home.length)}` : p
+}
 console.log(title("agentic-ds", "new design system"))
 if (missing.length) {
   const rl = createInterface({ input: process.stdin, output: process.stdout })

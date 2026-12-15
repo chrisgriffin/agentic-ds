@@ -8,6 +8,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs"
 import { tmpdir } from "node:os"
@@ -316,4 +317,20 @@ test("the folder line shows a target under or at the home folder from ~", () => 
   const at = createWith({ HOME: repo }, repo)
   assert.equal(at.status, 0, at.stderr)
   assert.match(at.stdout, /^ {2}✓ Folder +~$/m)
+})
+
+// macOS reaches its default TMPDIR through /var -> /private/var, so the home
+// folder can be a symlink while the working folder comes back resolved (#184).
+test("the folder line shows ~ when the home folder is reached through a symlink (#184)", () => {
+  const home = path.join(dir, "home-link")
+  symlinkSync(dir, home)
+  const under = createWith({ HOME: home }, repo)
+  assert.equal(under.status, 0, under.stderr)
+  assert.match(under.stdout, /^ {2}✓ Folder +~\/sample-system$/m)
+})
+
+test("the folder line shows the full path when the home folder does not exist (#184)", () => {
+  const run = createWith({ HOME: path.join(dir, "missing") }, repo)
+  assert.equal(run.status, 0, run.stderr)
+  assert.match(run.stdout, /^ {2}✓ Folder +\/.*sample-system$/m)
 })
