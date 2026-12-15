@@ -57,8 +57,9 @@ const SWITCHES = new Set(["--help", "-h", "--fleet", "--check"])
 const self = "scripts/init.mjs"
 
 // A workflow passage only the template keeps: from a `# init` line to a
-// `# /init` line, the markers' own lines included (#182).
-export const YAML_INIT = /^[ \t]*# init\n[\s\S]*?^[ \t]*# \/init\n/gm
+// `# /init` line, the markers' own lines included (#182), whatever the line
+// ending: a clone with core.autocrlf=true has CRLF ones.
+export const YAML_INIT = /^[ \t]*# init\r?\n[\s\S]*?^[ \t]*# \/init\r?\n/gm
 
 // root is the copy to rewrite and argv its arguments. Run as a script, root is
 // the folder above this one; a test runs this checkout's script on a temp copy,

@@ -378,6 +378,27 @@ test("#182 a # init passage goes, marker lines and all, at any indent, and nothi
   )
 })
 
+test("#182 a # init passage goes from a CRLF workflow too", () => {
+  const crlf = [
+    "on:",
+    "  push:",
+    "  # init",
+    "  workflow_dispatch:",
+    "  # /init",
+    "jobs:",
+    "  a:",
+    "    # init",
+    "    with:",
+    "      x: 1",
+    "    # /init",
+    "",
+  ].join("\r\n")
+  assert.equal(
+    crlf.replace(YAML_INIT, ""),
+    "on:\r\n  push:\r\njobs:\r\n  a:\r\n",
+  )
+})
+
 // The template's release stub publishes the create command to npm; init strips
 // its `# init` lines, so a copy's, --fleet or not, publishes nothing and is
 // otherwise the template's line for line (#182).
