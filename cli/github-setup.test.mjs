@@ -50,3 +50,31 @@ test("#73 the setup in docs/releasing.md names every secret and human merge a co
   assert.match(setup, /`sync\/main-to-develop-\*` PR/)
   assert.doesNotMatch(setup, /only human step/)
 })
+
+// Step 3 of the setup turns Pages on for deploy-pages.yml, a stub on the shared
+// Pages body building the same Storybook storybook-check.yml builds (#182).
+test("#182 deploy-pages.yml is a stub on the shared Pages body, building the Storybook", () => {
+  const yml = read(".github/workflows/deploy-pages.yml")
+  assert.match(
+    yml,
+    /^ {4}uses: chrisgriffin\/workflows\/\.github\/workflows\/_reusable-deploy-pages\.yml@develop$/m,
+  )
+  assert.match(
+    yml,
+    /^ {6}build_command: npm run build:tokens && npm run build-storybook$/m,
+  )
+  assert.match(yml, /^ {6}path: storybook-static$/m)
+  for (const grant of ["contents: read", "pages: write", "id-token: write"])
+    assert.match(yml, new RegExp(`^ {6}${grant}$`, "m"), grant)
+  assert.match(
+    yml,
+    /^concurrency:\n {2}group: pages\n {2}cancel-in-progress: false$/m,
+  )
+  assert.doesNotMatch(yml, /runs-on|steps:/, "a job of its own")
+  assert.match(
+    read("docs/releasing.md")
+      .split(/^## /m)
+      .find(s => s.startsWith("Setting up on GitHub")),
+    /`deploy-pages\.yml`/,
+  )
+})

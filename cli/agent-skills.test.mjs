@@ -27,7 +27,6 @@ const file = name => `.claude/skills/${name}/SKILL.md`
 const REMOVED = [
   "scripts/init.mjs",
   ".github/workflows/init-check.yml",
-  ".github/workflows/publish.yml",
   "cli",
   "specs",
 ]

@@ -19,6 +19,7 @@ import path from "node:path"
 import { after, before, test } from "node:test"
 import { fileURLToPath } from "node:url"
 
+import { YAML_INIT } from "../scripts/init.mjs"
 import { loadSource } from "../tokens/scripts/source.mjs"
 import { runInit } from "./run-init.mjs"
 
@@ -196,7 +197,6 @@ test("a copy made with --description and --figma-file carries both", () => {
 test("init finishes on a copy with no CHANGELOG.md, CODEOWNERS, specs/ or removable workflow", () => {
   const removable = [
     "init-check.yml",
-    "publish.yml",
     "evaluator-gate.yml",
     "claude-mention.yml",
   ].map(f => `.github/workflows/${f}`)
@@ -218,21 +218,23 @@ test("init finishes on a copy with no CHANGELOG.md, CODEOWNERS, specs/ or remova
 // list drops an empty entry as it drops a removed workflow's name.
 test("a --fleet copy drops a removed workflow with no name, and an empty entry in the gate stub's list", () => {
   const nameless = copyOf("nameless")
-  const publish = path.join(nameless, ".github/workflows/publish.yml")
-  writeFileSync(
-    publish,
-    readFileSync(publish, "utf8").replace(/^name:.*\n/m, ""),
-  )
+  const check = path.join(nameless, ".github/workflows/init-check.yml")
+  writeFileSync(check, readFileSync(check, "utf8").replace(/^name:.*\n/m, ""))
+  // Nameless, init-check.yml no longer drops its own entry, so the list starts
+  // without it, and with an empty one.
   const gate = path.join(nameless, ".github/workflows/evaluator-gate.yml")
   const list = /^(\s*workflows:\s*\[)([^\]]*)\]/m
-  writeFileSync(gate, readFileSync(gate, "utf8").replace(list, "$1$2, ]"))
+  writeFileSync(
+    gate,
+    readFileSync(gate, "utf8").replace(
+      list,
+      "$1Build Check, Storybook Check, ]",
+    ),
+  )
   const done = init(nameless, ["--fleet"])
   assert.equal(done.status, 0, done.stderr)
-  assert.ok(!existsSync(publish), "publish.yml is kept")
-  assert.match(
-    done.stdout,
-    /\.github\/workflows\/ init-check\.yml publish\.yml$/m,
-  )
+  assert.ok(!existsSync(check), "init-check.yml is kept")
+  assert.match(done.stdout, /\.github\/workflows\/ init-check\.yml$/m)
   assert.equal(
     readFileSync(gate, "utf8").match(list)[2],
     "Build Check, Storybook Check",
@@ -352,10 +354,67 @@ test("#79 the copy inherits no package name, bin or publish settings", () => {
   assert.equal(pkg.private, true)
   for (const key of ["bin", "files", "publishConfig"])
     assert.equal(pkg[key], undefined, `package.json keeps ${key}`)
-  assert.ok(
-    !existsSync(path.join(copy, ".github/workflows/publish.yml")),
-    "the copy keeps publish.yml",
+})
+
+test("#182 a # init passage goes, marker lines and all, at any indent, and nothing else does", () => {
+  const yml = [
+    "on:",
+    "  push:",
+    "  # init",
+    "  workflow_dispatch:",
+    "  # /init",
+    "jobs:",
+    "  # initial value, not a marker",
+    "  a:",
+    "    # init",
+    "    with:",
+    "      x: 1",
+    "    # /init",
+    "",
+  ].join("\n")
+  assert.equal(
+    yml.replace(YAML_INIT, ""),
+    "on:\n  push:\njobs:\n  # initial value, not a marker\n  a:\n",
   )
+})
+
+test("#182 a # init passage goes from a CRLF workflow too", () => {
+  const crlf = [
+    "on:",
+    "  push:",
+    "  # init",
+    "  workflow_dispatch:",
+    "  # /init",
+    "jobs:",
+    "  a:",
+    "    # init",
+    "    with:",
+    "      x: 1",
+    "    # /init",
+    "",
+  ].join("\r\n")
+  assert.equal(
+    crlf.replace(YAML_INIT, ""),
+    "on:\r\n  push:\r\njobs:\r\n  a:\r\n",
+  )
+})
+
+// The template's release stub publishes the create command to npm; init strips
+// its `# init` lines, so a copy's, --fleet or not, publishes nothing and is
+// otherwise the template's line for line (#182).
+test("#182 the copy's release stub publishes nothing", () => {
+  const rel = ".github/workflows/create-github-release.yml"
+  const template = readFileSync(path.join(ROOT, rel), "utf8")
+  assert.match(template, /^ {6}npm_registry_url: /m, "the template publishes")
+  for (const root of [copy, fleetCopy]) {
+    const stub = readFileSync(path.join(root, rel), "utf8")
+    assert.equal(stub, template.replace(YAML_INIT, ""))
+    assert.doesNotMatch(
+      stub,
+      /npm_registry_url|npm_provenance|NPM_TOKEN|id-token|workflow_dispatch:|^\s*# \/?init$/m,
+    )
+    assert.match(stub, /_reusable-create-github-release\.yml@develop$/m)
+  }
 })
 
 test("the copy keeps its MCP server, named for the system, and its test (#94)", () => {

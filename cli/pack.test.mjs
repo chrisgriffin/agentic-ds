@@ -78,18 +78,33 @@ test("#79 the packed files alone run the command, up to init's own refusal", () 
   }
 })
 
-test("#79 only publish.yml publishes, with NPM_TOKEN and provenance", () => {
+test("#79 only create-github-release.yml publishes, with NPM_TOKEN and provenance", () => {
   const dir = ".github/workflows"
-  const publish = read(`${dir}/publish.yml`)
-  assert.match(publish, /NODE_AUTH_TOKEN: \$\{\{ secrets\.NPM_TOKEN \}\}/)
-  assert.match(publish, /npm publish --provenance --access public/)
-  assert.match(publish, /^ {2}id-token: write$/m)
-  // Every other workflow is one a created system keeps, or runs no publish.
+  const release = read(`${dir}/create-github-release.yml`)
+  // #182: the publish is the shared release body's, configured by the stub.
+  assert.match(
+    release,
+    /^ {4}uses: chrisgriffin\/workflows\/\.github\/workflows\/_reusable-create-github-release\.yml@/m,
+  )
+  assert.match(
+    release,
+    /^ {6}npm_registry_url: https:\/\/registry\.npmjs\.org$/m,
+  )
+  assert.match(release, /^ {6}npm_scope: ""$/m)
+  assert.match(release, /^ {6}npm_provenance: true$/m)
+  assert.match(release, /^ {6}NPM_TOKEN: \$\{\{ secrets\.NPM_TOKEN \}\}$/m)
+  assert.match(release, /^ {6}id-token: write$/m)
+  // Run by hand on main, it publishes again: the retry for a failed publish.
+  assert.match(release, /^ {2}workflow_dispatch:$/m)
+  assert.match(release, /github\.event_name == 'workflow_dispatch' \|\|/)
+  // Every other workflow runs no publish: none passes a publish input or the
+  // token, or runs npm publish (init-check.yml names them only to refuse them
+  // in a copy).
   for (const file of readdirSync(path.join(ROOT, dir)))
-    if (file !== "publish.yml")
+    if (file !== "create-github-release.yml")
       assert.doesNotMatch(
         read(`${dir}/${file}`),
-        /NPM_TOKEN|npm publish|npm_registry_url/,
+        /secrets\.NPM_TOKEN|^[\s-]*(?:run:\s*)?npm publish\b|npm_registry_url:|npm_provenance:/m,
         file,
       )
 })

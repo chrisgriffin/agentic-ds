@@ -32,10 +32,10 @@ const USAGE = `usage: node scripts/init.mjs --name <kebab-name> --prefix <prefix
 Rewrites the name, prefix and owner everywhere they appear, writes the author
 and description, installs, docks the engine, runs npm run verify and builds the
 Storybook, then removes itself, its CI check, the create command and its npm
-publish workflow, the template's specs/ and CHANGELOG.md release entries (the
-preamble stays, and version starts at 0.0.0), this README section and every
-docs passage marked <!-- init -->, and, without --fleet, every one marked
-<!-- init:fleet -->.
+publish, the template's specs/ and CHANGELOG.md release entries (the preamble
+stays, and version starts at 0.0.0), this README section, every docs passage
+marked <!-- init --> and workflow passage marked # init, and, without --fleet,
+every docs passage marked <!-- init:fleet -->.
 Nothing is committed: read the diff, then commit.`
 
 // A value flag takes the next argument whatever it is, so free text that
@@ -55,6 +55,11 @@ const SWITCHES = new Set(["--help", "-h", "--fleet", "--check"])
 
 // The path a copy holds this script at, which it removes from the copy.
 const self = "scripts/init.mjs"
+
+// A workflow passage only the template keeps: from a `# init` line to a
+// `# /init` line, the markers' own lines included (#182), whatever the line
+// ending: a clone with core.autocrlf=true has CRLF ones.
+export const YAML_INIT = /^[ \t]*# init\r?\n[\s\S]*?^[ \t]*# \/init\r?\n/gm
 
 // root is the copy to rewrite and argv its arguments. Run as a script, root is
 // the folder above this one; a test runs this checkout's script on a temp copy,
@@ -280,11 +285,21 @@ export function init(root, argv) {
       )
     if (after !== before) writeFileSync(file, after)
   }
+  // A workflow's template-only lines run from a `# init` line to a `# /init`
+  // line, both markers' lines included: create-github-release.yml's npm
+  // publish of the create command, so a copy's release stub publishes nothing.
+  for (const rel of walk(".github/workflows")) {
+    const file = path.join(root, rel)
+    const before = readFileSync(file, "utf8")
+    const after = before.replace(YAML_INIT, "")
+    if (after !== before) writeFileSync(file, after)
+  }
 
   // The create command belongs to the template, not to a system made from it:
   // its folder, its bin and its tests leave the copy, and so does everything
   // that publishes it to npm as create-agentic-ds: the package name, the files
-  // list and publish.yml. A system is private until its owner says otherwise.
+  // list and the release stub's publish (above). A system is private until its
+  // owner says otherwise.
   // The bin goes last, with the folder, so a copy whose gate failed below still
   // reads as one init has not finished: the setup skill stops where it finds a
   // bin.
@@ -329,13 +344,7 @@ export function init(root, argv) {
   })
 
   // specs/ is the template's build history; a system starts its own.
-  const removed = [
-    self,
-    ".github/workflows/init-check.yml",
-    ".github/workflows/publish.yml",
-    "cli",
-    "specs",
-  ]
+  const removed = [self, ".github/workflows/init-check.yml", "cli", "specs"]
   if (!fleet)
     removed.push(
       ".github/workflows/evaluator-gate.yml",
