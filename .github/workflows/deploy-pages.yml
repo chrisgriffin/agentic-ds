@@ -1,47 +1,25 @@
 name: Deploy Storybook
 
-# Publishes storybook-static/ to GitHub Pages on every push to main (the
-# repo's Pages source is "GitHub Actions"). The standard Pages workflow:
-# build, upload the artifact, deploy it.
+# Thin stub: on every push to main, builds the tokens and the Storybook and
+# publishes storybook-static/ to GitHub Pages (the repo's Pages source is
+# "GitHub Actions"), through chrisgriffin/workflows' _reusable-deploy-pages.yml.
 
 on:
   push:
-    branches:
-      - main
+    branches: [main]
   workflow_dispatch:
-
-permissions:
-  contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: pages
   cancel-in-progress: false
 
 jobs:
-  build:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: "22"
-          cache: npm
-      - run: npm ci
-      - run: npm run build:tokens && npm run build-storybook
-      - uses: actions/upload-pages-artifact@v5
-        with:
-          path: storybook-static
-
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v5
+  pages:
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: chrisgriffin/workflows/.github/workflows/_reusable-deploy-pages.yml@develop
+    with:
+      build_command: npm run build:tokens && npm run build-storybook
+      path: storybook-static

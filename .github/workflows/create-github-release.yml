@@ -2,17 +2,40 @@ name: Create GitHub Release
 
 # Thin stub: merging release/next into main tags vX.Y.Z and creates the
 # GitHub Release from that version's CHANGELOG.md entry. It passes no build
-# command, no assets and no registry, so it builds, attaches and publishes
-# nothing.
+# command and no assets, so it builds and attaches nothing.
+# init
+# The template alone also publishes the create command to the public npm
+# registry as create-agentic-ds, with the NPM_TOKEN secret and provenance
+# (the run's ID token signs it), right after the Release; run by hand on main,
+# it publishes main's version again, skipped if the registry has it, the retry
+# for a publish that failed. scripts/init.mjs strips every `# init` passage,
+# so a created system's copy publishes nothing.
+# /init
 
 on:
   pull_request:
     types: [closed]
     branches: [main]
+  # init
+  workflow_dispatch:
+  # /init
 
 jobs:
   release:
-    if: github.event.pull_request.merged == true
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      github.event.pull_request.merged == true
     permissions:
       contents: write
+      # init
+      id-token: write
+      # /init
     uses: chrisgriffin/workflows/.github/workflows/_reusable-create-github-release.yml@develop
+    # init
+    with:
+      npm_registry_url: https://registry.npmjs.org
+      npm_scope: ""
+      npm_provenance: true
+    secrets:
+      NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+    # /init
