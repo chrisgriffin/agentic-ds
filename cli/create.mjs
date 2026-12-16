@@ -247,23 +247,30 @@ const gitOr = (what, ...gitArgs) => {
 }
 if (hadFiles) {
   // Ignored files are listed too: git holds no copy of them, and the copy, the
-  // init script's walk and its specs/ and cli/ removal reach them as well. An
-  // ignored folder is one line, not a line per file in it (#186).
-  const lines = gitOr(
-    `reading git status in ${target} failed; nothing was written.`,
-    "-C",
-    target,
-    "status",
-    "--porcelain",
-    "--untracked-files=all",
-    "--ignored=matching",
-    "--",
-    ".",
-  )
-    .split("\n")
-    .filter(Boolean)
-  const changes = lines.filter(line => !line.startsWith("!! "))
-  const ignored = lines.filter(line => line.startsWith("!! "))
+  // init script's walk and its specs/ and cli/ removal reach them as well. A
+  // folder holding only ignored files is one line, not a line per file in it,
+  // and a folder holding no file is no line (#186); ls-files has said both
+  // since long before status's --ignored=<mode>, which git 2.15 refuses.
+  const listed = (...gitArgs) =>
+    gitOr(
+      `reading git status in ${target} failed; nothing was written.`,
+      "-C",
+      target,
+      ...gitArgs,
+      "--",
+      ".",
+    )
+      .split("\n")
+      .filter(Boolean)
+  const changes = listed("status", "--porcelain", "--untracked-files=all")
+  const ignored = listed(
+    "ls-files",
+    "--others",
+    "--ignored",
+    "--exclude-standard",
+    "--directory",
+    "--no-empty-directory",
+  ).map(file => `!! ${file}`)
   if (changes.length)
     fail(
       `${target} has changes git could not give back; commit or stash them first. Nothing was written.\n${changes.join("\n")}`,
