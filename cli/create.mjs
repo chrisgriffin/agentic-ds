@@ -184,8 +184,11 @@ if (refused) fail(`${refused}\n\n${USAGE}`)
 
 const git = (...gitArgs) => {
   try {
+    // No output cap: a status listing has no bound, and the default 1 MB
+    // would stop it with ENOBUFS before its refusal is reached (#186).
     return execFileSync("git", gitArgs, {
       encoding: "utf8",
+      maxBuffer: Infinity,
       stdio: ["ignore", "pipe", "pipe"],
     })
   } catch (error) {
@@ -244,7 +247,8 @@ const gitOr = (what, ...gitArgs) => {
 }
 if (hadFiles) {
   // Ignored files are listed too: git holds no copy of them, and the copy, the
-  // init script's walk and its specs/ and cli/ removal reach them as well.
+  // init script's walk and its specs/ and cli/ removal reach them as well. An
+  // ignored folder is one line, not a line per file in it (#186).
   const lines = gitOr(
     `reading git status in ${target} failed; nothing was written.`,
     "-C",
@@ -252,7 +256,7 @@ if (hadFiles) {
     "status",
     "--porcelain",
     "--untracked-files=all",
-    "--ignored",
+    "--ignored=matching",
     "--",
     ".",
   )

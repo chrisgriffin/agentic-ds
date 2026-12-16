@@ -211,6 +211,33 @@ for (const [what, ignore, file] of [
     assert.equal(readFileSync(path.join(repo, file), "utf8"), "mine\n")
   })
 
+// 20,000 ignored files, listed one per line, pass git status's default 1 MB
+// output: an ignored folder git names as one line, and a folder git lists
+// file by file because only its files match.
+for (const [what, ignore, folder, oneLine] of [
+  ["folder", "node_modules/\n", "node_modules", true],
+  ["file pattern", "*.generated.js\n", "build", false],
+])
+  test(`#186 a repo with an ignored tree too large for the default buffer, by ${what}, is refused, untouched`, () => {
+    githubRepo()
+    writeFileSync(path.join(repo, ".gitignore"), ignore)
+    git(repo, "add", ".gitignore")
+    git(repo, "commit", "--quiet", "-m", "ignore")
+    const deep = path.join(repo, folder, "a-package-with-a-long-name", "lib")
+    mkdirSync(deep, { recursive: true })
+    for (let i = 0; i < 20000; i++)
+      writeFileSync(path.join(deep, `module-number-${i}.generated.js`), "")
+    const before = readdirSync(repo).sort()
+    const run = create(repo)
+    refusesUntouched(run, before)
+    assert.match(
+      run.stderr,
+      /holds files git ignores, so git could not give them back; move them out first\. Nothing was written\./,
+    )
+    assert.match(run.stderr, new RegExp(`^!! ${folder}/`, "m"))
+    assert.equal(run.stderr.match(/^!! /gm).length === 1, oneLine)
+  })
+
 test("#75 a git status that fails is one message, nothing written", () => {
   githubRepo()
   writeFileSync(path.join(repo, ".git/index"), "not an index")
