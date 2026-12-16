@@ -211,6 +211,74 @@ for (const [what, ignore, file] of [
     assert.equal(readFileSync(path.join(repo, file), "utf8"), "mine\n")
   })
 
+// 20,000 ignored files, listed one per line, pass git's default 1 MB output:
+// a folder holding only ignored files is one line, whether the folder or its
+// files match, and a folder that also holds a tracked file is listed file by
+// file.
+for (const [what, ignore, folder, tracked, oneLine] of [
+  ["folder", "node_modules/\n", "node_modules", false, true],
+  ["file pattern", "*.generated.js\n", "build", false, true],
+  [
+    "file pattern beside a tracked file",
+    "*.generated.js\n",
+    "src",
+    true,
+    false,
+  ],
+])
+  test(`#186 a repo with an ignored tree too large for the default buffer, by ${what}, is refused, untouched`, () => {
+    githubRepo()
+    writeFileSync(path.join(repo, ".gitignore"), ignore)
+    const deep = path.join(repo, folder, "a-package-with-a-long-name", "lib")
+    mkdirSync(deep, { recursive: true })
+    if (tracked) writeFileSync(path.join(deep, "index.js"), "")
+    git(repo, "add", "-A")
+    git(repo, "commit", "--quiet", "-m", "ignore")
+    for (let i = 0; i < 20000; i++)
+      writeFileSync(path.join(deep, `module-number-${i}.generated.js`), "")
+    const before = readdirSync(repo).sort()
+    const run = create(repo)
+    refusesUntouched(run, before)
+    assert.match(
+      run.stderr,
+      /holds files git ignores, so git could not give them back; move them out first\. Nothing was written\./,
+    )
+    assert.match(run.stderr, new RegExp(`^!! ${folder}/`, "m"))
+    assert.equal(run.stderr.match(/^!! /gm).length === 1, oneLine)
+  })
+
+// An ignored folder git names without a file in it holds nothing git could
+// not give back, so the setup goes ahead.
+test("#186 a repo with an empty ignored folder is set up", () => {
+  githubRepo()
+  writeFileSync(path.join(repo, ".gitignore"), "node_modules/\n")
+  git(repo, "add", ".gitignore")
+  git(repo, "commit", "--quiet", "-m", "ignore")
+  mkdirSync(path.join(repo, "node_modules/empty"), { recursive: true })
+  const run = create(repo)
+  assert.equal(run.status, 0, run.stderr)
+  assert.ok(existsSync(path.join(repo, "package.json")))
+})
+
+// git before 2.16 has no --ignored=<mode> and exits 129 on it, so the check
+// asks only what every git answers.
+test("#186 a git with no --ignored=<mode> still reads the status", () => {
+  githubRepo()
+  writeFileSync(path.join(repo, ".gitignore"), "node_modules/\n")
+  git(repo, "add", ".gitignore")
+  git(repo, "commit", "--quiet", "-m", "ignore")
+  mkdirSync(path.join(repo, "node_modules/x"), { recursive: true })
+  writeFileSync(path.join(repo, "node_modules/x/index.js"), "")
+  const before = readdirSync(repo).sort()
+  const env = wrappedGit(
+    `for a in "$@"; do case "$a" in --ignored=*) exit 129;; esac; done`,
+  )
+  const run = createWith(env, repo)
+  refusesUntouched(run, before)
+  assert.match(run.stderr, /holds files git ignores/)
+  assert.match(run.stderr, /^!! node_modules\/$/m)
+})
+
 test("#75 a git status that fails is one message, nothing written", () => {
   githubRepo()
   writeFileSync(path.join(repo, ".git/index"), "not an index")
