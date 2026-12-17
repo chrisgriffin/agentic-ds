@@ -1,0 +1,35 @@
+{
+  "$schema": "./node_modules/design-delta/schema/config.schema.json",
+  "_doc": "The design-delta engine's config, read from the project root. Contracts live beside their components; the design side is Figma with no files yet, so `verify` runs contract-to-code only until a snapshot is gathered.",
+  "design": {
+    "provider": "figma",
+    "files": []
+  },
+  "paths": {
+    "componentsDir": "components",
+    "contractsDir": "components",
+    "tokensFile": "tokens/json",
+    "styleRoots": ["tokens/css"],
+    "reportDir": ".design-delta/reports",
+    "snapshotDir": ".design-delta/snapshots",
+    "stateFile": ".design-delta/state.json"
+  },
+  "conventions": {
+    "cssVarPrefix": "--ads-",
+    "stylesSuffix": ".module.css",
+    "codeConnectSuffix": ".figma.tsx",
+    "contractSuffix": ".contract.json",
+    "nonComponentFileSuffixes": [".stories.tsx", ".test.tsx", ".figma.tsx"]
+  },
+  "rules": {
+    "_doc": "Severities that differ from the engine defaults. coverage/uncontracted-component is error here because CLAUDE.md invariant 2 makes the contract the source of truth: a component with no contract is never audited again, which is the drift this template exists to prevent. Pinned by test-utils/contract-coverage.test.ts. tokens/token-unreferenced and tokens/token-unemitted are warn, so an unused semantic token is listed and never fails the gate whether or not tokens/css declares its var (a token added after the last token build is reported as unemitted), and token-unreferenced ignores the primitive tier, which scopes tokens/token-unemitted too; why is README § Tokens.",
+    "coverage/uncontracted-component": "error",
+    "tokens/token-unreferenced": [
+      "warn",
+      {
+        "ignoreSources": ["tokens/json/primitives/*"]
+      }
+    ],
+    "tokens/token-unemitted": "warn"
+  }
+}
