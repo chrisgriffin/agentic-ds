@@ -1,25 +1,23 @@
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
 import {
-  chmodSync,
   existsSync,
   mkdirSync,
-  mkdtempSync,
   readdirSync,
   readFileSync,
   rmSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs"
-import { tmpdir } from "node:os"
 import path from "node:path"
-import { afterEach, beforeEach, test } from "node:test"
-import { fileURLToPath } from "node:url"
+import { test } from "node:test"
+
+import { ROOT, tempDirEach } from "./test-folders.mjs"
+import { gitIn as git, wrappedGit as wrappedGitIn } from "./test-git.mjs"
 
 // The create command sets up the folder it is run in (#75): a repo made for
 // the system keeps its history and branch, and nothing git cannot give back
 // is written over.
-const ROOT = fileURLToPath(new URL("..", import.meta.url))
 const CREATE = path.join(ROOT, "cli/create.mjs")
 const VALUES = ["--prefix", "sds", "--owner", "sample-owner"]
 // The create command clones the committed template, so that is what lands.
@@ -33,13 +31,10 @@ const TEMPLATE_README = spawnSync(
 
 let dir
 let repo
-beforeEach(() => {
-  dir = mkdtempSync(path.join(tmpdir(), "create-in-place-"))
+tempDirEach("create-in-place-", made => {
+  dir = made
   repo = path.join(dir, "sample-system")
   mkdirSync(repo)
-})
-afterEach(() => {
-  rmSync(dir, { recursive: true, force: true })
 })
 
 // Run in `cwd`, under a git config of its own, so the machine has no say.
@@ -62,27 +57,7 @@ const createWith = (env, cwd, ...args) => {
   )
 }
 const create = (cwd, ...args) => createWith({}, cwd, ...args)
-// A git on PATH that runs `script` (sh, with "$@" the arguments and $real the
-// real git) before handing everything to the real one.
-const wrappedGit = script => {
-  const real = spawnSync("sh", ["-c", "command -v git"], {
-    encoding: "utf8",
-  }).stdout.trim()
-  const bin = path.join(dir, "bin")
-  mkdirSync(bin)
-  writeFileSync(
-    path.join(bin, "git"),
-    `#!/bin/sh\nreal="${real}"\n${script}\nexec "$real" "$@"\n`,
-  )
-  chmodSync(path.join(bin, "git"), 0o755)
-  return { PATH: `${bin}${path.delimiter}${process.env.PATH}` }
-}
-const git = (cwd, ...args) =>
-  spawnSync(
-    "git",
-    ["-C", cwd, "-c", "user.name=t", "-c", "user.email=t@t", ...args],
-    { encoding: "utf8" },
-  )
+const wrappedGit = script => wrappedGitIn(dir, script)
 // A repo as GitHub makes one: a README and a LICENSE, one commit, on trunk.
 const githubRepo = () => {
   git(repo, "init", "--quiet", "--initial-branch", "trunk")

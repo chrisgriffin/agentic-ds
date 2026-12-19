@@ -13,6 +13,8 @@ import path from "node:path"
 import { afterEach, test } from "node:test"
 import { fileURLToPath } from "node:url"
 
+import { gitIn } from "./test-git.mjs"
+
 import {
   failure,
   header,
@@ -241,12 +243,7 @@ test("under the create command, init hands its failed command back on fd 3 and p
 
 test("a create run whose init fails ends on one ✗ line naming the command, with the retry", () => {
   const made = madeCopy()
-  const git = (...args) =>
-    spawnSync(
-      "git",
-      ["-C", made, "-c", "user.name=t", "-c", "user.email=t@t", ...args],
-      { encoding: "utf8" },
-    )
+  const git = (...args) => gitIn(made, ...args)
   git("add", "-A")
   assert.equal(git("commit", "--quiet", "-m", "template").status, 0)
   const target = path.join(dir, "from-create")

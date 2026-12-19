@@ -1,31 +1,21 @@
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
-import {
-  chmodSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs"
-import { tmpdir } from "node:os"
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import path from "node:path"
-import { afterEach, beforeEach, test } from "node:test"
-import { fileURLToPath } from "node:url"
+import { test } from "node:test"
+
+import { ROOT, tempDirEach } from "./test-folders.mjs"
+import { wrappedGit } from "./test-git.mjs"
 
 // What a copy starts on, and the author the create command names (#68).
-const ROOT = fileURLToPath(new URL("..", import.meta.url))
 const CREATE = path.join(ROOT, "cli/create.mjs")
 const VALUES = ["--prefix", "sds", "--owner", "sample-owner"]
 
 let dir
 let gitconfig
-beforeEach(() => {
-  dir = mkdtempSync(path.join(tmpdir(), "create-branch-"))
+tempDirEach("create-branch-", made => {
+  dir = made
   gitconfig = path.join(dir, "gitconfig")
-})
-afterEach(() => {
-  rmSync(dir, { recursive: true, force: true })
 })
 
 // The create command under a global git config holding only `config`, so the
@@ -58,6 +48,13 @@ const pushBranches = file => {
   )
 }
 
+// The create run passed, and the copy it made is on main.
+const startsOnMain = run => {
+  assert.equal(run.status, 0, run.stderr)
+  const head = git("symbolic-ref", "--short", "HEAD")
+  assert.equal(head.stdout.trim(), "main")
+}
+
 for (const machineDefault of ["master", "trunk"])
   test(`#68 a copy starts on main when git's default branch is ${machineDefault}`, () => {
     const run = create(
@@ -67,9 +64,7 @@ for (const machineDefault of ["master", "trunk"])
       ROOT,
       "--no-init",
     )
-    assert.equal(run.status, 0, run.stderr)
-    const head = git("symbolic-ref", "--short", "HEAD")
-    assert.equal(head.stdout.trim(), "main")
+    startsOnMain(run)
   })
 
 test("#68 the branch a copy starts on is one its build check runs on", () => {
@@ -84,26 +79,15 @@ test("#68 the branch a copy starts on is one its build check runs on", () => {
 
 // A git on PATH that refuses --initial-branch as git before 2.28 does, and
 // passes everything else to the real one.
-const oldGit = () => {
-  const real = spawnSync("sh", ["-c", "command -v git"], {
-    encoding: "utf8",
-  }).stdout.trim()
-  const bin = path.join(dir, "bin")
-  mkdirSync(bin)
-  writeFileSync(
-    path.join(bin, "git"),
-    `#!/bin/sh
-for a in "$@"; do
+const oldGit = () =>
+  wrappedGit(
+    dir,
+    `for a in "$@"; do
   case "$a" in
     --initial-branch*) echo "error: unknown option \\\`$a'" >&2; exit 129 ;;
   esac
-done
-exec "${real}" "$@"
-`,
+done`,
   )
-  chmodSync(path.join(bin, "git"), 0o755)
-  return { PATH: `${bin}${path.delimiter}${process.env.PATH}` }
-}
 
 test("#68 a copy starts on main with a git older than 2.28", () => {
   const run = createWith(
@@ -114,9 +98,7 @@ test("#68 a copy starts on main with a git older than 2.28", () => {
     ROOT,
     "--no-init",
   )
-  assert.equal(run.status, 0, run.stderr)
-  const head = git("symbolic-ref", "--short", "HEAD")
-  assert.equal(head.stdout.trim(), "main")
+  startsOnMain(run)
 })
 
 // A one-commit template repository whose init script records its arguments,

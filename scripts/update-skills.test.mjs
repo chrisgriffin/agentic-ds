@@ -157,6 +157,19 @@ test("#96 with no --from, package.json's skillsFrom is the source", t => {
   assert.equal(read("fresh"), managed("fresh", "new upstream"))
 })
 
+// A created system named acme, updating from the source's repository.
+const ACME_PKG = {
+  name: "acme",
+  skillsFrom: "https://github.com/someone/source.git",
+}
+// The source-named skill as it arrives in acme: folder and text renamed.
+const ACME_SKILL = managed("acme-named", "then the acme-fresh step")
+// It arrived under acme's name, and nothing arrived under the source's.
+const arrivesAsAcme = (system, read) => {
+  assert.equal(read("acme-named"), ACME_SKILL)
+  assert.ok(!existsSync(path.join(system, ".claude/skills/source-named")))
+}
+
 test("#96 in a created system, a skill named for the source arrives named for the system, folder and text", t => {
   const base = setup(t)
   const { system, run, read } = base
@@ -170,11 +183,7 @@ test("#96 in a created system, a skill named for the source arrives named for th
     result.stdout,
     /✓ added {4}\.claude\/skills\/acme-named\/SKILL\.md/,
   )
-  assert.equal(
-    read("acme-named"),
-    managed("acme-named", "then the acme-fresh step"),
-  )
-  assert.ok(!existsSync(path.join(system, ".claude/skills/source-named")))
+  arrivesAsAcme(system, read)
 })
 
 // The source names itself in its package.json's repository.url, as the
@@ -189,7 +198,7 @@ test("#106 a created system updating from a source in a folder of another name m
   const { source, system, run, read } = setup(t, {
     folder: "my-fork",
     sourcePkg: SOURCE_PKG,
-    pkg: { name: "acme", skillsFrom: "https://github.com/someone/source.git" },
+    pkg: ACME_PKG,
   })
   const result = run("--from", source)
   assert.equal(result.status, 0, result.stderr)
@@ -197,25 +206,17 @@ test("#106 a created system updating from a source in a folder of another name m
     result.stdout,
     /✓ added {4}\.claude\/skills\/acme-named\/SKILL\.md/,
   )
-  assert.equal(
-    read("acme-named"),
-    managed("acme-named", "then the acme-fresh step"),
-  )
-  assert.ok(!existsSync(path.join(system, ".claude/skills/source-named")))
+  arrivesAsAcme(system, read)
 })
 
 test("#106 a --from ending in the source's name and .git still maps the same way", t => {
   const { source, system, run, read } = setup(t, {
     folder: "source.git",
     sourcePkg: SOURCE_PKG,
-    pkg: { name: "acme", skillsFrom: "https://github.com/someone/source.git" },
+    pkg: ACME_PKG,
   })
   assert.equal(run("--from", source).status, 0)
-  assert.equal(
-    read("acme-named"),
-    managed("acme-named", "then the acme-fresh step"),
-  )
-  assert.ok(!existsSync(path.join(system, ".claude/skills/source-named")))
+  arrivesAsAcme(system, read)
 })
 
 // A repository named by npm's string shorthand, or by a full URL string,
@@ -229,18 +230,11 @@ for (const repository of [
     const { source, system, run, read } = setup(t, {
       folder: "my-fork",
       sourcePkg: { name: "create-source", repository },
-      pkg: {
-        name: "acme",
-        skillsFrom: "https://github.com/someone/source.git",
-      },
+      pkg: ACME_PKG,
     })
     const result = run("--from", source)
     assert.equal(result.status, 0, result.stderr)
-    assert.equal(
-      read("acme-named"),
-      managed("acme-named", "then the acme-fresh step"),
-    )
-    assert.ok(!existsSync(path.join(system, ".claude/skills/source-named")))
+    arrivesAsAcme(system, read)
   })
 
 // A source package.json that names no repository falls back to --from: it
@@ -261,17 +255,11 @@ for (const [label, text] of [
   test(`#106 ${label} falls back to the last segment of --from`, t => {
     const { source, system, run, read } = setup(t, {
       sourcePkg: text,
-      pkg: {
-        name: "acme",
-        skillsFrom: "https://github.com/someone/source.git",
-      },
+      pkg: ACME_PKG,
     })
     const result = run("--from", source)
     assert.equal(result.status, 0, result.stderr)
-    assert.equal(
-      read("acme-named"),
-      managed("acme-named", "then the acme-fresh step"),
-    )
+    assert.equal(read("acme-named"), ACME_SKILL)
     assert.equal(read("fresh"), managed("fresh", "new upstream"))
     assert.deepEqual(readdirSync(path.join(system, ".claude/skills")).sort(), [
       "acme-named",
@@ -429,7 +417,7 @@ test("#106 a source with no package.json and a --from with no name maps nothing"
   // A --from of the source's .git folder ends in an empty name once `.git`
   // is dropped, so even a created system leaves every name as it is.
   const { source, system, run } = setup(t, {
-    pkg: { name: "acme", skillsFrom: "https://github.com/someone/source.git" },
+    pkg: ACME_PKG,
   })
   const result = run("--from", path.join(source, ".git"))
   assert.equal(result.status, 0, result.stderr)
