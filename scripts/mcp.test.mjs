@@ -206,21 +206,29 @@ registerHooks({
 })
 `
 
+// The handshake a client opens with, and the tools the server answers itself.
+const HANDSHAKE = [
+  { id: 1, method: "initialize", params: {} },
+  { id: 2, method: "tools/list" },
+]
+const OWN_TOOLS = ["get_component_usage", "get_theme_tokens", "get_rules"]
+// A tools/call request for `name`, with `args` as its arguments when given.
+const callRequest = (id, name, args) => ({
+  id,
+  method: "tools/call",
+  params: args ? { name, arguments: args } : { name },
+})
+
 // A fixture with no node_modules: design-delta cannot start there.
 test("without design-delta its own tools still answer, and design-delta's say why not", () => {
   const [, list, rules, contract] = runCopy([
-    { id: 1, method: "initialize", params: {} },
-    { id: 2, method: "tools/list" },
-    { id: 3, method: "tools/call", params: { name: "get_rules" } },
-    {
-      id: 4,
-      method: "tools/call",
-      params: { name: "get_contract", arguments: { id: "badge" } },
-    },
+    ...HANDSHAKE,
+    callRequest(3, "get_rules"),
+    callRequest(4, "get_contract", { id: "badge" }),
   ])
   assert.deepEqual(
     list.result.tools.map(tool => tool.name),
-    ["get_component_usage", "get_theme_tokens", "get_rules"],
+    OWN_TOOLS,
   )
   assert.equal(rules.result.isError, false)
   assert.equal(contract.result.isError, true)
@@ -282,21 +290,16 @@ test("a line that is not a JSON-RPC object is an Invalid Request, and the next o
 test("a design-delta that hangs on the handshake does not stop the own tools", () => {
   const [, list, rules, ping, contract] = runCopy(
     [
-      { id: 1, method: "initialize", params: {} },
-      { id: 2, method: "tools/list" },
-      { id: 3, method: "tools/call", params: { name: "get_rules" } },
+      ...HANDSHAKE,
+      callRequest(3, "get_rules"),
       { id: 4, method: "ping" },
-      {
-        id: 5,
-        method: "tools/call",
-        params: { name: "get_contract", arguments: { id: "badge" } },
-      },
+      callRequest(5, "get_contract", { id: "badge" }),
     ],
     { delta: fakeDelta({ onInit: "", onCall: "" }) },
   )
   assert.deepEqual(
     list.result.tools.map(entry => entry.name),
-    ["get_component_usage", "get_theme_tokens", "get_rules"],
+    OWN_TOOLS,
   )
   assert.equal(rules.result.isError, false)
   assert.deepEqual(ping.result, {})
@@ -307,10 +310,9 @@ test("a design-delta that hangs on the handshake does not stop the own tools", (
 test("a design-delta call that hangs is an error, and the own tools still answer after it", () => {
   const [, list, slow, rules, ping] = runCopy(
     [
-      { id: 1, method: "initialize", params: {} },
-      { id: 2, method: "tools/list" },
-      { id: 3, method: "tools/call", params: { name: "slow_tool" } },
-      { id: 4, method: "tools/call", params: { name: "get_rules" } },
+      ...HANDSHAKE,
+      callRequest(3, "slow_tool"),
+      callRequest(4, "get_rules"),
       { id: 5, method: "ping" },
     ],
     { delta: fakeDelta({ tools: [tool("slow_tool")], onCall: "" }) },
@@ -327,12 +329,11 @@ test("#107 a hung design-delta costs one timeout, and later calls fail at once",
   const started = Date.now()
   const [, , first, second, third, rules, ping] = runCopy(
     [
-      { id: 1, method: "initialize", params: {} },
-      { id: 2, method: "tools/list" },
-      { id: 3, method: "tools/call", params: { name: "slow_tool" } },
-      { id: 4, method: "tools/call", params: { name: "slow_tool" } },
-      { id: 5, method: "tools/call", params: { name: "slow_tool" } },
-      { id: 6, method: "tools/call", params: { name: "get_rules" } },
+      ...HANDSHAKE,
+      callRequest(3, "slow_tool"),
+      callRequest(4, "slow_tool"),
+      callRequest(5, "slow_tool"),
+      callRequest(6, "get_rules"),
       { id: 7, method: "ping" },
     ],
     {

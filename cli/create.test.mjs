@@ -12,26 +12,21 @@ import {
 } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
-import { afterEach, beforeEach, test } from "node:test"
-import { fileURLToPath } from "node:url"
+import { test } from "node:test"
 
 import { gitUserName, ownerFrom, prefixFrom } from "./defaults.mjs"
 import { runInit } from "./run-init.mjs"
+import { ROOT, tempDirEach } from "./test-folders.mjs"
+import { gitIn } from "./test-git.mjs"
 
 // The create command up to the hand-off: its arguments, its refusals and the
 // folder it writes. The install and the gate it then runs are proved end to
 // end by the init check in CI, which needs the network.
-const ROOT = fileURLToPath(new URL("..", import.meta.url))
 const CREATE = path.join(ROOT, "cli/create.mjs")
 const VALUES = ["--prefix", "sds", "--owner", "sample-owner"]
 
 let dir
-beforeEach(() => {
-  dir = mkdtempSync(path.join(tmpdir(), "create-"))
-})
-afterEach(() => {
-  rmSync(dir, { recursive: true, force: true })
-})
+tempDirEach("create-", made => (dir = made))
 
 // spawnSync gives the child no terminal, so it never stops to ask. The folder
 // it sets up is <dir>/sample-system, whose name is the system's by default.
@@ -156,12 +151,7 @@ test("init in a copy with node_modules and a committed lock restores that lock (
   const run = create(...VALUES, "--from", ROOT, "--no-init")
   assert.equal(run.status, 0, run.stderr)
   const made = path.join(dir, "sample-system")
-  const git = (...args) =>
-    spawnSync(
-      "git",
-      ["-C", made, "-c", "user.name=t", "-c", "user.email=t@t", ...args],
-      { encoding: "utf8" },
-    )
+  const git = (...args) => gitIn(made, ...args)
   git("add", "-A")
   assert.equal(git("commit", "--quiet", "-m", "template").status, 0)
   mkdirSync(path.join(made, "node_modules"))
