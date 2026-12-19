@@ -24,5 +24,7 @@ jobs:
     with:
       node_version: "22"
       run: npm run build:tokens && npm run build-storybook
+      # The copied-code check runs in build / ci alone (#190).
+      jscpd: false
     secrets:
       NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

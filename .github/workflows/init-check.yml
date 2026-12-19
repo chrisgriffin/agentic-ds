@@ -38,6 +38,8 @@ jobs:
     uses: chrisgriffin/workflows/.github/workflows/_reusable-node-ci.yml@develop
     with:
       node_version: "22"
+      # The copied-code check runs in build / ci alone (#190).
+      jscpd: false
       run: |
         env -u NODE_AUTH_TOKEN GIT_SSH_COMMAND=false npx -y -p npm@11 -- node cli/create.mjs --prefix cds --owner sample-owner --dir "$RUNNER_TEMP/created-system" --from "$PWD"
         node -e 'const fs = require("fs"), bare = f => { const l = JSON.parse(fs.readFileSync(f)); delete l.name; delete l.packages[""].name; delete l.packages[""].bin; return JSON.stringify(l) }; if (bare(process.argv[1]) !== bare(process.argv[2])) { console.error("#44: the created lock file differs from the template'"'"'s past its name and bin"); process.exit(1) }' package-lock.json "$RUNNER_TEMP/created-system/package-lock.json"

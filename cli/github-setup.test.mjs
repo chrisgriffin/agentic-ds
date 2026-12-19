@@ -78,3 +78,23 @@ test("#182 deploy-pages.yml is a stub on the shared Pages body, building the Sto
     /`deploy-pages\.yml`/,
   )
 })
+
+// The shared Node CI body's copied-code check is on by default; it runs in
+// `build` alone, so a pull request scans once and reports a copy once (#190).
+test("#190 the copied-code check runs in the build job and no other", () => {
+  const dir = ".github/workflows/"
+  const jobs = {}
+  for (const f of readdirSync(new URL(dir, root))) {
+    if (!f.endsWith(".yml")) continue
+    const yml = read(dir + f)
+    if (!/^ {2}pull_request:/m.test(yml)) continue
+    for (const [, job, body] of yml.matchAll(
+      /^ {2}([a-z-]+):\n((?: {4}.*\n|\n)*)/gm,
+    ))
+      if (/^ {4}uses: \S+\/_reusable-node-ci\.yml@/m.test(body))
+        jobs[job] = /^ {6}jscpd: false$/m.test(body)
+  }
+  assert.deepEqual(Object.keys(jobs).sort(), ["build", "init", "storybook"])
+  for (const [job, off] of Object.entries(jobs))
+    assert.equal(off, job !== "build", `${job} passes jscpd: false`)
+})
