@@ -11,6 +11,25 @@ const read = p => readFileSync(new URL(p, root), "utf8")
 // The workflow init removes from every copy that runs pull-request CI.
 const REMOVED = new Set(["init-check.yml"])
 
+// The jobs on the shared Node CI body, with their lines, in every workflow
+// that runs on a pull request: [file, job, body].
+function nodeCiJobs() {
+  const dir = ".github/workflows/"
+  const jobs = []
+  for (const f of readdirSync(new URL(dir, root))) {
+    if (!f.endsWith(".yml")) continue
+    const yml = read(dir + f)
+    if (!/^ {2}pull_request:/m.test(yml)) continue
+    // Each top-level job, with the lines under it.
+    for (const [, job, body] of yml.matchAll(
+      /^ {2}([a-z-]+):\n((?: {4}.*\n|\n)*)/gm,
+    ))
+      if (/^ {4}uses: \S+\/_reusable-node-ci\.yml@/m.test(body))
+        jobs.push([f, job, body])
+  }
+  return jobs
+}
+
 test("#73 the setup in docs/releasing.md names every pull-request check a copy keeps", () => {
   const setup = read("docs/releasing.md")
     .split(/^## /m)
@@ -18,19 +37,10 @@ test("#73 the setup in docs/releasing.md names every pull-request check a copy k
   assert.ok(setup, 'docs/releasing.md has no "Setting up on GitHub" section')
   const named = [...setup.matchAll(/`([a-z-]+) \/ ci`/g)].map(m => m[1]).sort()
 
-  const dir = ".github/workflows/"
-  const kept = []
-  for (const f of readdirSync(new URL(dir, root))) {
-    if (!f.endsWith(".yml") || REMOVED.has(f)) continue
-    const yml = read(dir + f)
-    if (!/^ {2}pull_request:/m.test(yml)) continue
-    // Each top-level job, with the lines under it.
-    for (const [, job, body] of yml.matchAll(
-      /^ {2}([a-z-]+):\n((?: {4}.*\n|\n)*)/gm,
-    ))
-      if (/^ {4}uses: \S+\/_reusable-node-ci\.yml@/m.test(body)) kept.push(job)
-  }
-  kept.sort()
+  const kept = nodeCiJobs()
+    .filter(([f]) => !REMOVED.has(f))
+    .map(([, job]) => job)
+    .sort()
 
   assert.ok(kept.length >= 2, `only ${kept.join(", ")} found`)
   assert.deepEqual(named, kept)
@@ -82,18 +92,12 @@ test("#182 deploy-pages.yml is a stub on the shared Pages body, building the Sto
 // The shared Node CI body's copied-code check is on by default; it runs in
 // `build` alone, so a pull request scans once and reports a copy once (#190).
 test("#190 the copied-code check runs in the build job and no other", () => {
-  const dir = ".github/workflows/"
-  const jobs = {}
-  for (const f of readdirSync(new URL(dir, root))) {
-    if (!f.endsWith(".yml")) continue
-    const yml = read(dir + f)
-    if (!/^ {2}pull_request:/m.test(yml)) continue
-    for (const [, job, body] of yml.matchAll(
-      /^ {2}([a-z-]+):\n((?: {4}.*\n|\n)*)/gm,
-    ))
-      if (/^ {4}uses: \S+\/_reusable-node-ci\.yml@/m.test(body))
-        jobs[job] = /^ {6}jscpd: false$/m.test(body)
-  }
+  const jobs = Object.fromEntries(
+    nodeCiJobs().map(([, job, body]) => [
+      job,
+      /^ {6}jscpd: false$/m.test(body),
+    ]),
+  )
   assert.deepEqual(Object.keys(jobs).sort(), ["build", "init", "storybook"])
   for (const [job, off] of Object.entries(jobs))
     assert.equal(off, job !== "build", `${job} passes jscpd: false`)
