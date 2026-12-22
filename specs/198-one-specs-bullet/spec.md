@@ -17,8 +17,8 @@
 
 ## Success criteria
 
-- [ ] `docs/architecture.md` has one `specs/` bullet, saying a spec folder exists while its change is in flight and is retired afterwards.
-- [ ] **Runnable:** `grep -c "behind each build" docs/architecture.md` prints 0 (it prints 1 today).
+- [x] `docs/architecture.md` has one `specs/` bullet, saying a spec folder exists while its change is in flight and is retired afterwards.
+- [x] **Runnable:** `grep -c "behind each build" docs/architecture.md` prints 0 (it prints 1 today).
 
 ## Out of scope
 
