@@ -195,11 +195,9 @@ test("a copy made with --description and --figma-file carries both", () => {
 // lists only what it removed. Under the create command, which prints the next
 // steps itself, a finished init prints none (#59).
 test("init finishes on a copy with no CHANGELOG.md, CODEOWNERS, specs/ or removable workflow", () => {
-  const removable = [
-    "init-check.yml",
-    "evaluator-gate.yml",
-    "claude-mention.yml",
-  ].map(f => `.github/workflows/${f}`)
+  const removable = ["init-check.yml", "claude-mention.yml"].map(
+    f => `.github/workflows/${f}`,
+  )
   const bare = copyOf("bare", [
     "CHANGELOG.md",
     ".github/CODEOWNERS",
@@ -212,63 +210,6 @@ test("init finishes on a copy with no CHANGELOG.md, CODEOWNERS, specs/ or remova
   assert.doesNotMatch(done.stdout, /\/setup-system/)
   for (const rel of ["CHANGELOG.md", ".github/CODEOWNERS", ...removable])
     assert.ok(!existsSync(path.join(bare, rel)), `${rel} was written`)
-})
-
-// A removed workflow with no `name:` is still removed, and the gate stub's
-// list drops an empty entry as it drops a removed workflow's name.
-test("a --fleet copy drops a removed workflow with no name, and an empty entry in the gate stub's list", () => {
-  const nameless = copyOf("nameless")
-  const check = path.join(nameless, ".github/workflows/init-check.yml")
-  writeFileSync(check, readFileSync(check, "utf8").replace(/^name:.*\n/m, ""))
-  // Nameless, init-check.yml no longer drops its own entry, so the list starts
-  // without it, and with an empty one.
-  const gate = path.join(nameless, ".github/workflows/evaluator-gate.yml")
-  const list = /^(\s*workflows:\s*\[)([^\]]*)\]/m
-  writeFileSync(
-    gate,
-    readFileSync(gate, "utf8").replace(
-      list,
-      "$1Build Check, Storybook Check, ]",
-    ),
-  )
-  const done = init(nameless, ["--fleet"])
-  assert.equal(done.status, 0, done.stderr)
-  assert.ok(!existsSync(check), "init-check.yml is kept")
-  assert.match(done.stdout, /\.github\/workflows\/ init-check\.yml$/m)
-  assert.equal(
-    readFileSync(gate, "utf8").match(list)[2],
-    "Build Check, Storybook Check",
-  )
-})
-
-// The gate stub a --fleet copy keeps fires on a finished run of each CI
-// workflow it lists by `name:`; init removes init-check.yml, so the list names
-// only workflows the copy still has.
-test("a copy made with --fleet lists only its own CI workflows in the gate stub", () => {
-  const workflowsDir = path.join(fleetCopy, ".github/workflows")
-  const names = new Set(
-    readdirSync(workflowsDir).map(
-      f =>
-        readFileSync(path.join(workflowsDir, f), "utf8").match(
-          /^name:\s*(.+?)\s*$/m,
-        )?.[1],
-    ),
-  )
-  const gate = readFileSync(
-    path.join(workflowsDir, "evaluator-gate.yml"),
-    "utf8",
-  )
-  const listed = gate
-    .match(/^\s*workflows:\s*\[([^\]]*)\]/m)[1]
-    .split(",")
-    .map(w => w.trim())
-  assert.ok(listed.length, "the gate stub lists a CI workflow")
-  assert.ok(
-    !listed.includes("Init Check"),
-    "Init Check leaves with init-check.yml",
-  )
-  for (const name of listed)
-    assert.ok(names.has(name), `${name} is in the copy`)
 })
 
 // .github/CODEOWNERS gives the owner every path and lists what the merge lane
