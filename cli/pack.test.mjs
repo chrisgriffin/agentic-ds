@@ -42,6 +42,17 @@ test("#79 the package is create-agentic-ds, with the bin npm create runs", () =>
   assert.deepEqual(lock.packages[""].bin, pkg.bin)
 })
 
+test("#204 the package and its README link to the project's page", () => {
+  const page = "https://chrisgriffin.io/projects/agentic-ds"
+  assert.equal(pkg.homepage, page)
+  assert.deepEqual(pkg.author, {
+    name: "Chris Griffin",
+    url: "https://chrisgriffin.io",
+  })
+  assert.ok(pkg.keywords?.length > 0, "package.json has no keywords")
+  assert.ok(read("README.md").includes(`](${page})`), "README.md has no link")
+})
+
 test("#79 npm pack holds the create command, its scripts and nothing else", () => {
   assert.deepEqual(packed, [
     "LICENSE",

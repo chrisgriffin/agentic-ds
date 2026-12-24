@@ -19,11 +19,11 @@ The README and the `create-agentic-ds` manifest do not link to the project's pag
 
 ## Success criteria
 
-- [ ] The README links to the project page near the top and says what is there.
-- [ ] `package.json` has `author`, `homepage` and `keywords`, each true of the package.
-- [ ] A system made by `scripts/init.mjs` has none of the three fields, and no file in it names the project page or its site. A test holds this.
-- [ ] **Runnable:** `npm pkg get homepage` prints `"https://chrisgriffin.io/projects/agentic-ds"` (it prints `{}` today).
-- [ ] **Runnable:** `grep -c 'https://chrisgriffin.io/projects/agentic-ds' README.md` prints `1` (it prints `0` today).
+- [x] The README links to the project page near the top and says what is there.
+- [x] `package.json` has `author`, `homepage` and `keywords`, each true of the package.
+- [x] A system made by `scripts/init.mjs` has none of the three fields, and no file in it names the project page or its site. A test holds this.
+- [x] **Runnable:** `npm pkg get homepage` prints `"https://chrisgriffin.io/projects/agentic-ds"` (it prints `{}` today).
+- [x] **Runnable:** `grep -c 'https://chrisgriffin.io/projects/agentic-ds' README.md` prints `1` (it prints `0` today).
 
 ## Out of scope
 

@@ -297,6 +297,29 @@ test("#79 the copy inherits no package name, bin or publish settings", () => {
     assert.equal(pkg[key], undefined, `package.json keeps ${key}`)
 })
 
+// The template's author, homepage and keywords describe the create command, and
+// its README links to the project's page: init renames the template in every
+// file, so a link left behind would be a dead page on the maintainer's site.
+for (const [label, at] of [
+  ["without --fleet", () => copy],
+  ["with --fleet", () => fleetCopy],
+])
+  test(`#204 a copy made ${label} has no author, homepage, keywords or link to the project's page`, () => {
+    const manifest = JSON.parse(
+      readFileSync(path.join(at(), "package.json"), "utf8"),
+    )
+    for (const key of ["author", "homepage", "keywords"])
+      assert.equal(manifest[key], undefined, `package.json keeps ${key}`)
+    const naming = readdirSync(at(), { recursive: true, withFileTypes: true })
+      .filter(e => e.isFile())
+      .map(e => path.join(e.parentPath, e.name))
+      .filter(file => /chrisgriffin\.io/.test(readFileSync(file, "utf8")))
+    assert.deepEqual(
+      naming.map(file => path.relative(at(), file)),
+      [],
+    )
+  })
+
 test("#182 a # init passage goes, marker lines and all, at any indent, and nothing else does", () => {
   const yml = [
     "on:",

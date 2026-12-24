@@ -318,6 +318,10 @@ export function init(root, argv) {
     pkg.version = "0.0.0"
     pkg.private = true
     delete pkg.files
+    // These describe the create command and its maintainer, not a copy (#204).
+    delete pkg.author
+    delete pkg.homepage
+    delete pkg.keywords
     pkg.description = description
     pkg.scripts.test = pkg.scripts.test.replace(CLI_TESTS, "")
     // npm run demo and demo:clean run cli/demo.mjs, which goes with cli/ below.
