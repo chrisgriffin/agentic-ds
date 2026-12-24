@@ -300,6 +300,23 @@ test("#79 the copy inherits no package name, bin or publish settings", () => {
 // The template's author, homepage and keywords describe the create command, and
 // its README links to the project's page: init renames the template in every
 // file, so a link left behind would be a dead page on the maintainer's site.
+// A file this checkout's git ignores (.claude/settings.local.json, a log) is
+// copied too, but is no part of the template, so it is not searched.
+const gitIgnored = () =>
+  spawnSync(
+    "git",
+    [
+      "ls-files",
+      "--others",
+      "--ignored",
+      "--exclude-standard",
+      "--directory",
+      "-z",
+    ],
+    { cwd: ROOT, encoding: "utf8" },
+  )
+    .stdout.split("\0")
+    .filter(Boolean)
 for (const [label, at] of [
   ["without --fleet", () => copy],
   ["with --fleet", () => fleetCopy],
@@ -310,14 +327,20 @@ for (const [label, at] of [
     )
     for (const key of ["author", "homepage", "keywords"])
       assert.equal(manifest[key], undefined, `package.json keeps ${key}`)
+    const ignored = gitIgnored()
     const naming = readdirSync(at(), { recursive: true, withFileTypes: true })
       .filter(e => e.isFile())
-      .map(e => path.join(e.parentPath, e.name))
-      .filter(file => /chrisgriffin\.io/.test(readFileSync(file, "utf8")))
-    assert.deepEqual(
-      naming.map(file => path.relative(at(), file)),
-      [],
-    )
+      .map(e => path.relative(at(), path.join(e.parentPath, e.name)))
+      .filter(
+        file =>
+          !ignored.some(p =>
+            p.endsWith("/") ? file.startsWith(p) : file === p,
+          ),
+      )
+      .filter(file =>
+        /chrisgriffin\.io/.test(readFileSync(path.join(at(), file), "utf8")),
+      )
+    assert.deepEqual(naming, [])
   })
 
 test("#182 a # init passage goes, marker lines and all, at any indent, and nothing else does", () => {

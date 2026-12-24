@@ -27,4 +27,4 @@ The README and the `create-agentic-ds` manifest do not link to the project's pag
 
 ## Out of scope
 
-- The published Storybook's 404 (#137) and the unpublished npm package (#138).
+- The published Storybook's 404 ([#137](https://github.com/chrisgriffin/agentic-ds/issues/137)) and the unpublished npm package ([#138](https://github.com/chrisgriffin/agentic-ds/issues/138)).
