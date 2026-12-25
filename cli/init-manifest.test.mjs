@@ -239,6 +239,23 @@ test("#206 a copy made with --figma-file is told the design block and commands, 
   )
 })
 
+// The commands above leave the raw Figma responses and the snapshots on disk.
+// The raw ones stay out of git, and Prettier leaves the snapshots as the engine
+// writes them, or npm run verify would fail on the very files it asks for (#206).
+test("#206 git ignores gather's raw files, not its snapshots, and Prettier leaves both alone", () => {
+  const ignored = file =>
+    spawnSync("git", ["check-ignore", "-q", file], { cwd: ROOT }).status === 0
+  const snapshot = ".design-delta/snapshots/design-components.json"
+  assert.ok(ignored(".design-delta/snapshots/raw/SAMPLEKEY.json"))
+  assert.ok(!ignored(snapshot))
+  const info = spawnSync(
+    path.join(ROOT, "node_modules/.bin/prettier"),
+    ["--file-info", snapshot],
+    { cwd: ROOT, encoding: "utf8" },
+  )
+  assert.equal(JSON.parse(info.stdout).ignored, true, info.stdout)
+})
+
 // A copy that has lost what init would remove or rewrite (its CHANGELOG.md,
 // CODEOWNERS, specs/ and every workflow init removes) still finishes, and
 // lists only what it removed. Under the create command, which prints the next

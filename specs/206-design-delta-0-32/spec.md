@@ -15,11 +15,11 @@ Move the design-delta engine from 0.31.0 to 0.32.0. The new version fails a proj
 
 ## Success criteria
 
-1. [ ] **Runnable:** `npx design-delta --version | grep -qx 0.32.0 && npm run drift:verify` exits 0. It exits 1 on `develop`, which has 0.31.0.
-2. [ ] The drift findings are the same as on 0.31.0 (0 errors, 27 warnings, 0 review, health score 96), and no exemption, severity or gate flag changed.
-3. [ ] A project made with `--figma-file <key>` and one made without it both pass their own gate as created, on 0.32.0.
-4. [ ] With `--figma-file <key>`, the next steps print the `design` block with that key and the `gather` and `ingest` commands. The README says the same. A test holds the printed block to a config design-delta accepts.
-5. [ ] The generated hook, skills and `AGENTS.md` are what 0.32.0's `design-delta dock` writes, and no doc names an older version as the current one.
+1. [x] **Runnable:** `npx design-delta --version | grep -qx 0.32.0 && npm run drift:verify` exits 0. It exits 1 on `develop`, which has 0.31.0.
+2. [x] The drift findings are the same as on 0.31.0 (0 errors, 27 warnings, 0 review, health score 96), and no exemption, severity or gate flag changed.
+3. [x] A project made with `--figma-file <key>` and one made without it both pass their own gate as created, on 0.32.0.
+4. [x] With `--figma-file <key>`, the next steps print the `design` block with that key and the `gather` and `ingest` commands. The README says the same. A test holds the printed block to a config design-delta accepts.
+5. [x] The generated hook, skills and `AGENTS.md` are what 0.32.0's `design-delta dock` writes, and no doc names an older version as the current one.
 
 ## Out of scope
 

@@ -8,6 +8,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs"
 import { tmpdir } from "node:os"
@@ -103,6 +104,30 @@ test("an unused component token fails the gate", () => {
   expect(verify.stdout).toContain(
     "tokens/component-token-unreferenced  no-contract.bg",
   )
+}, 60_000)
+
+// The hook finds its baseline and the project from the folder it runs in, and a
+// session can be in any folder of the project, so settings.json moves to the
+// root first (#206). The empty baseline is a checkout whose drift is all new.
+test("#206 the edit hook checks the project from any folder in it", () => {
+  cpSync(join(ROOT, ".claude"), join(project, ".claude"), { recursive: true })
+  symlinkSync(join(ROOT, "node_modules"), join(project, "node_modules"))
+  mkdirSync(join(project, ".design-delta"))
+  writeFileSync(join(project, ".design-delta", "hook-baseline.json"), "[]\n")
+  const settings = JSON.parse(
+    readFileSync(join(project, ".claude", "settings.json"), "utf8"),
+  ) as { hooks: { PostToolUse: { hooks: { command: string }[] }[] } }
+  const command = settings.hooks.PostToolUse.flatMap(entry => entry.hooks).find(
+    hook => hook.command.includes("design-delta-verify.mjs"),
+  )?.command
+
+  const hook = spawnSync("sh", ["-c", command ?? ""], {
+    cwd: join(project, "components"),
+    encoding: "utf8",
+    env: { ...process.env, CLAUDE_PROJECT_DIR: project },
+  })
+  expect(hook.status, hook.stdout + hook.stderr).toBe(2)
+  expect(hook.stderr).toContain(`${RULE}  ${FIXTURE}`)
 }, 60_000)
 
 // The gate tests in this folder enforce the template's invariants, so

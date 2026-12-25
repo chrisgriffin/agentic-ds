@@ -199,7 +199,8 @@ npx design-delta gather --tokens
 npx design-delta ingest .design-delta/snapshots/raw/FIGMA_FILE_KEY-variables.json .design-delta/snapshots/raw/FIGMA_FILE_KEY-text-styles.json --tokens
 ```
 
-Commit the block and the snapshots together, once `npm run verify` passes.
+Commit the block and the snapshots together, once `npm run verify` passes. Git
+ignores the raw responses.
 
 ## Storybook
 
@@ -254,9 +255,10 @@ holds every `.css` file to the token tier (a color, size or font that is not a
 `.claude/settings.json` wires two hooks: `post-edit-check.sh` after every
 edit (Prettier, ESLint, and Stylelint on CSS), and `design-delta-verify.mjs`, which
 `design-delta dock` generates and which runs the gate after every edit so an
-agent sees drift before it finishes. That second hook's first run records the drift already
-there in `.design-delta/hook-baseline.json`, which git ignores, and only drift
-new since then blocks an edit; `npm run verify` still fails on all of it. `.claude/skills/design-delta/` is the
+agent sees drift before it finishes. That second hook's first run in a checkout records the
+drift it finds, the first edit's own included, in
+`.design-delta/hook-baseline.json`, which git ignores, and only drift new since
+then blocks an edit; `npm run verify` still fails on all of it. `.claude/skills/design-delta/` is the
 dock's router stub, and each `design-delta-*` folder beside it a stub for
 one of the installed engine's own skills, except `design-delta-verify/`,
 which carries its own instructions. The dock also writes the section of
