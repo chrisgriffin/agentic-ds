@@ -132,15 +132,10 @@ test("#206 the edit hook checks the project from any folder in it", () => {
 
 // A missing baseline makes the hook record the first edit's own drift as it,
 // so that drift never blocks; the committed empty one blocks it from the first
-// edit of a fresh clone (#206). Git must track it, not just the disk hold it.
+// edit of a fresh clone (#206). CI's checkout is one, so an ignored file fails.
 test("#206 the edit hook's baseline is committed and empty", () => {
-  const baseline = ".design-delta/hook-baseline.json"
-  expect(JSON.parse(readFileSync(join(ROOT, baseline), "utf8"))).toEqual([])
-  const tracked = spawnSync("git", ["ls-files", "--error-unmatch", baseline], {
-    cwd: ROOT,
-    encoding: "utf8",
-  })
-  expect(tracked.status, tracked.stderr).toBe(0)
+  const baseline = join(ROOT, ".design-delta", "hook-baseline.json")
+  expect(JSON.parse(readFileSync(baseline, "utf8"))).toEqual([])
 })
 
 // The gate tests in this folder enforce the template's invariants, so
