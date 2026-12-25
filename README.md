@@ -11,6 +11,8 @@ has no contract at all.
 
 <!-- init -->
 
+The [project page](https://chrisgriffin.io/projects/agentic-ds) explains the decisions behind this template.
+
 > This repo is built in layers, each a merged build: the tokens, the
 > components with contracts, the Storybook, the agent layer, and the release
 > flow. One command turns it into a named system of your own: see
