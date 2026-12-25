@@ -49,7 +49,7 @@ jobs:
         grep -qx 'The created-system design system.' "$RUNNER_TEMP/created-system/README.md" || { echo "#49: create left the template's README description"; exit 1; }
         ! grep -q 'Chris Griffin' "$RUNNER_TEMP/created-system/LICENSE" || { echo "#49: create left the template's copyright holder"; exit 1; }
         test -f "$RUNNER_TEMP/created-system/.claude/skills/setup-system/SKILL.md" || { echo "#59: create left no setup skill"; exit 1; }
-        node -e 'const fs = require("fs"), l = JSON.parse(fs.readFileSync("package-lock.json")); delete l.packages["node_modules/design-delta/node_modules/yaml-to-momoa"]; fs.writeFileSync("package-lock.json", JSON.stringify(l, null, 2))'
+        node -e 'const fs = require("fs"), l = JSON.parse(fs.readFileSync("package-lock.json")), k = "node_modules/yaml-to-momoa"; if (!l.packages[k]) { console.error("#44: the lock file has no " + k + " entry to drop; name one npm ci needs"); process.exit(1) } delete l.packages[k]; fs.writeFileSync("package-lock.json", JSON.stringify(l, null, 2))'
         node scripts/init.mjs --name sample-system --prefix sds --owner sample-owner --author "Sample Author" --description "Sample tokens." --figma-file SAMPLEKEY > "$RUNNER_TEMP/init.log" 2>&1 || { cat "$RUNNER_TEMP/init.log"; exit 1; }
         cat "$RUNNER_TEMP/init.log"
         tail -1 "$RUNNER_TEMP/init.log" | grep -q '/setup-system' || { echo "#59: init's closing line does not name /setup-system"; exit 1; }

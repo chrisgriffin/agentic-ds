@@ -81,7 +81,7 @@ test("a component with no contract fails the gate", () => {
 }, 60_000)
 
 // The engine reads `tokens/json`'s folders as tiers by default, and fails on a
-// token in the component one that nothing uses (design-delta 0.31.0).
+// token in the component one that nothing uses.
 test("an unused component token fails the gate", () => {
   rmSync(join(project, "components", "no-contract"), { recursive: true })
   const tier = join(project, "tokens", "json", "components")

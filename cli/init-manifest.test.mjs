@@ -180,14 +180,63 @@ test("a copy made with --description and --figma-file carries both", () => {
   const read = file => readFileSync(path.join(fleetCopy, file), "utf8")
   assert.equal(JSON.parse(read("package.json")).description, "Sample tokens.")
   assert.match(read("README.md"), /^# sample-system\n\nSample tokens\.\n/)
-  assert.deepEqual(JSON.parse(read("design-delta.json")).design.files, [
-    "SAMPLEKEY",
-  ])
   const stub = read("components/badge/badge.figma.tsx")
   assert.match(stub, /SAMPLEKEY/)
   assert.doesNotMatch(stub, /FIGMA_FILE_KEY/)
   assert.match(fleetRun.stdout, /Figma +SAMPLEKEY/)
   assert.doesNotMatch(run.stdout, /Figma/, "a copy with no key shows none")
+})
+
+// design-delta fails a project that names a design tool and has no snapshot of
+// it, so init leaves the design block out of the copy, or a copy made with a key
+// would fail its own gate as created. The next steps and the README give the
+// block instead, with the key in it, and the commands that write the snapshot
+// (#206). The block is put into the copy's config and the installed engine asked
+// for its plans, so a block it refuses, or raw files it names another way, fails.
+test("#206 a copy made with --figma-file is told the design block and commands, and its config holds none", () => {
+  const read = file => readFileSync(path.join(fleetCopy, file), "utf8")
+  const config = JSON.parse(read("design-delta.json"))
+  assert.equal(config.design, undefined)
+
+  const printed = fleetRun.stdout.replace(/^ {7}/gm, "")
+  const block = printed.match(/^"design": \{\n[\s\S]*?^\}/m)?.[0]
+  assert.ok(block, fleetRun.stdout)
+  const { design } = JSON.parse(`{${block}}`)
+  assert.deepEqual(design, { provider: "figma", files: ["SAMPLEKEY"] })
+  const commands = printed.match(/^npx design-delta .+$/gm)
+
+  const project = mkdtempSync(path.join(dir, "figma-"))
+  writeFileSync(
+    path.join(project, "design-delta.json"),
+    JSON.stringify({ ...config, design }),
+  )
+  cpSync(path.join(fleetCopy, "components"), path.join(project, "components"), {
+    recursive: true,
+  })
+  const expected = ["", " --tokens"].flatMap(pass => {
+    const plan = spawnSync(
+      path.join(ROOT, "node_modules/.bin/design-delta"),
+      ["gather", "--quiet", ...pass.split(" ").filter(Boolean)],
+      { cwd: project, encoding: "utf8" },
+    )
+    assert.equal(plan.status, 0, plan.stderr)
+    const files = JSON.parse(plan.stdout).targets.map(t => t.outputPath)
+    assert.ok(files.length > 0, `gather${pass} plans nothing`)
+    return [
+      `npx design-delta gather${pass}`,
+      `npx design-delta ingest ${files.join(" ")}${pass}`,
+    ]
+  })
+  assert.deepEqual(commands, expected)
+
+  const readme = read("README.md")
+  for (const text of [block, ...commands])
+    assert.ok(readme.includes(text), `the README does not say: ${text}`)
+  assert.match(
+    fleetRun.stdout.trimEnd().split("\n").at(-1),
+    /\/setup-system/,
+    "the last step is not /setup-system",
+  )
 })
 
 // A copy that has lost what init would remove or rewrite (its CHANGELOG.md,

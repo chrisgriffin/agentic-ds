@@ -55,8 +55,9 @@ node scripts/init.mjs --name my-system --prefix my --owner my-username [--author
 
 One run rewrites the name, the `--ads-*` prefix and the owner everywhere they
 appear, writes `--author` into `LICENSE` and `--description` into
-`package.json` and the intro above, writes the Figma file key into `design-delta.json` and the Code
-Connect stubs when given one, installs with `npm ci` from the template's lock
+`package.json` and the intro above, writes the Figma file key into the Code
+Connect stubs when given one (its next steps then print the `design` block and
+the commands that [compare with the file](#comparing-with-figma)), installs with `npm ci` from the template's lock
 file (renamed, never re-resolved, so whichever npm you run it with, CI's
 `npm ci` accepts it; if you already installed in the copy, it first restores
 the committed lock, and stops when there is none), docks the engine, runs `npm run verify`,
@@ -173,6 +174,33 @@ a contract, or when a component has no contract: `design-delta.json` raises
 `test-utils/contract-coverage.test.ts` holds it there. Styles use only
 `--ads-*` custom properties; Stylelint refuses a literal where a token belongs.
 
+### Comparing with Figma
+
+`design-delta.json` has no `design` block, so the gate compares contracts with
+code only. Leave it that way until there is a Figma file: the gate fails when a
+design tool is named and no snapshot of its file has been saved. To add one,
+put this in `design-delta.json`, with the file's key in `files`:
+
+```json
+"design": {
+  "provider": "figma",
+  "files": ["FIGMA_FILE_KEY"]
+},
+```
+
+Then run `/design-delta-refresh` in Claude Code with a Figma connection. The
+engine never calls Figma itself: each `gather` prints a plan, the skill runs it
+and saves the responses, and the `ingest` after it writes the snapshot.
+
+```bash
+npx design-delta gather
+npx design-delta ingest .design-delta/snapshots/raw/FIGMA_FILE_KEY.json
+npx design-delta gather --tokens
+npx design-delta ingest .design-delta/snapshots/raw/FIGMA_FILE_KEY-variables.json .design-delta/snapshots/raw/FIGMA_FILE_KEY-text-styles.json --tokens
+```
+
+Commit the block and the snapshots together, once `npm run verify` passes.
+
 ## Storybook
 
 `npm run storybook` serves the component stories plus two system pages, and
@@ -207,14 +235,14 @@ How the repo fits together, in prose: [docs/architecture.md](docs/architecture.m
 how a change becomes a release: [docs/releasing.md](docs/releasing.md).
 
 The design-delta engine comes from the public npm registry on a caret range
-(`^0.31.0`), so installing the engine needs no git access or credentials and `npm ci`
+(`^0.32.0`), so installing the engine needs no git access or credentials and `npm ci`
 gets exactly the engine the lockfile records. Move to a new minor on purpose,
 with the npm 10 that CI's Node 22 runs:
 `npx npm@10 install design-delta@^<version>`, then `npm run verify`, and read
 any change in its findings before committing
-([ADR-003](docs/adr/ADR-003-engine-from-the-registry.md)). Any install on npm 11
-re-resolves `package-lock.json` and drops an entry npm 10 needs, so CI's
-`npm ci` would refuse the lock (#44).
+([ADR-003](docs/adr/ADR-003-engine-from-the-registry.md)). Another npm can
+resolve `package-lock.json` differently and drop an entry npm 10 needs, and
+CI's `npm ci` then refuses the lock (#44).
 
 Prettier, ESLint and TypeScript come from the shared
 [`@chrisgriffin/config`](https://github.com/chrisgriffin/config); Stylelint
@@ -226,10 +254,14 @@ holds every `.css` file to the token tier (a color, size or font that is not a
 `.claude/settings.json` wires two hooks: `post-edit-check.sh` after every
 edit (Prettier, ESLint, and Stylelint on CSS), and `design-delta-verify.mjs`, which
 `design-delta dock` generates and which runs the gate after every edit so an
-agent sees drift before it finishes. `.claude/skills/design-delta/` is the
+agent sees drift before it finishes. That second hook's first run records the drift already
+there in `.design-delta/hook-baseline.json`, which git ignores, and only drift
+new since then blocks an edit; `npm run verify` still fails on all of it. `.claude/skills/design-delta/` is the
 dock's router stub, and each `design-delta-*` folder beside it a stub for
 one of the installed engine's own skills, except `design-delta-verify/`,
-which carries its own instructions.
+which carries its own instructions. The dock also writes the section of
+`AGENTS.md` between its two markers, the same pointers for agents that are not
+Claude; your own notes go outside them.
 `.claude/skills/agentic-ds-add-component/`, `agentic-ds-add-token/` and `agentic-ds-change-theme/` are the
 system's own procedures for the changes an agent makes most: contract first,
 primitive before semantic, both themes at 4.5:1. `npm run update:skills`

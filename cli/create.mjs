@@ -30,7 +30,15 @@ import {
   TEXT_FLAGS,
   VALUE_FLAGS,
 } from "./defaults.mjs"
-import { failure, next, pending, prompt, tick, title } from "./ui.mjs"
+import {
+  failure,
+  figmaStep,
+  next,
+  pending,
+  prompt,
+  tick,
+  title,
+} from "./ui.mjs"
 
 const USAGE = `usage: npm create agentic-ds -- [--prefix <prefix>] [--owner <github-username>] [--name <name>] [--dir <path>] [--author <name>] [--description <text>] [--figma-file <key>] [--fleet]
 
@@ -40,7 +48,7 @@ const USAGE = `usage: npm create agentic-ds -- [--prefix <prefix>] [--owner <git
   --dir         the folder to set up (default: the current folder); made when missing
   --author      the copyright holder in LICENSE (default: git's user.name, else --owner)
   --description one line for package.json and the README intro (default: "The <name> design system.")
-  --figma-file  a Figma file key, written to design-delta.json and every Code Connect stub
+  --figma-file  a Figma file key, written to every Code Connect stub; the next steps say how to compare with the file
   --fleet       keep claude-mention.yml, which needs a private operator, and CLAUDE.md's pointer to the fleet's shared build rules
 
 Sets up the template's default branch in the folder under your name, prefix
@@ -414,6 +422,7 @@ console.log(
   next([
     ...(relative ? [`cd ${shown}`] : []),
     "read the diff, then commit",
+    ...(figma === undefined ? [] : [figmaStep(figma)]),
     `run /setup-system in Claude Code ${where}\n(a session opened elsewhere reads ${shown}/.claude/skills/setup-system/SKILL.md and follows it)`,
   ]),
 )

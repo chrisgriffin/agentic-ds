@@ -705,6 +705,10 @@ if (!process.argv.includes("--check"))
       )
       assert.equal(argv[argv.indexOf("--figma-file") + 1], "abc123")
       assert.ok(argv.includes("--fleet"), argv.join(" "))
+      // The create command prints the next steps, not init, so the design block
+      // init leaves out is given here (#206).
+      assert.match(run.stdout, /"provider": "figma",\n +"files": \["abc123"\]/)
+      assert.match(run.stdout, /npx design-delta ingest \S+\/abc123\.json$/m)
     },
   )
 })
