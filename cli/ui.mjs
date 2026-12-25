@@ -76,6 +76,25 @@ export const next = steps =>
     )
     .join("\n")}`
 
+// The next step for a system made with --figma-file: the design block for
+// design-delta.json and the commands that write its snapshots. It is a step, not
+// something init writes, because design-delta fails a project whose config names
+// a design tool with no snapshot of it (#206). README § Comparing with Figma
+// says the same, and cli/init-manifest.test.mjs holds both to the engine.
+export const figmaStep = key => {
+  const raw = `.design-delta/snapshots/raw/${key}`
+  return [
+    "to compare the components with your Figma file, add this to design-delta.json:",
+    `"design": {\n  "provider": "figma",\n  "files": ["${key}"]\n},`,
+    "and run /design-delta-refresh in Claude Code, which fetches the file between these:",
+    "npx design-delta gather",
+    `npx design-delta ingest ${raw}.json`,
+    "npx design-delta gather --tokens",
+    `npx design-delta ingest ${raw}-variables.json ${raw}-text-styles.json --tokens`,
+    "(npm run verify fails from when the block is added until both ingests have run)",
+  ].join("\n")
+}
+
 export const warn = text => `  ${err("yellow", "!")} ${text}`
 
 // The mark goes on the first line of text, after any blank lines before it.

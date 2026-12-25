@@ -8,6 +8,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs"
 import { tmpdir } from "node:os"
@@ -81,7 +82,7 @@ test("a component with no contract fails the gate", () => {
 }, 60_000)
 
 // The engine reads `tokens/json`'s folders as tiers by default, and fails on a
-// token in the component one that nothing uses (design-delta 0.31.0).
+// token in the component one that nothing uses.
 test("an unused component token fails the gate", () => {
   rmSync(join(project, "components", "no-contract"), { recursive: true })
   const tier = join(project, "tokens", "json", "components")
@@ -104,6 +105,38 @@ test("an unused component token fails the gate", () => {
     "tokens/component-token-unreferenced  no-contract.bg",
   )
 }, 60_000)
+
+// The hook finds its baseline and the project from the folder it runs in, and a
+// session can be in any folder of the project, so settings.json moves to the
+// root first (#206). The empty baseline is a checkout whose drift is all new.
+test("#206 the edit hook checks the project from any folder in it", () => {
+  cpSync(join(ROOT, ".claude"), join(project, ".claude"), { recursive: true })
+  symlinkSync(join(ROOT, "node_modules"), join(project, "node_modules"))
+  mkdirSync(join(project, ".design-delta"))
+  writeFileSync(join(project, ".design-delta", "hook-baseline.json"), "[]\n")
+  const settings = JSON.parse(
+    readFileSync(join(project, ".claude", "settings.json"), "utf8"),
+  ) as { hooks: { PostToolUse: { hooks: { command: string }[] }[] } }
+  const command = settings.hooks.PostToolUse.flatMap(entry => entry.hooks).find(
+    hook => hook.command.includes("design-delta-verify.mjs"),
+  )?.command
+
+  const hook = spawnSync("sh", ["-c", command ?? ""], {
+    cwd: join(project, "components"),
+    encoding: "utf8",
+    env: { ...process.env, CLAUDE_PROJECT_DIR: project },
+  })
+  expect(hook.status, hook.stdout + hook.stderr).toBe(2)
+  expect(hook.stderr).toContain(`${RULE}  ${FIXTURE}`)
+}, 60_000)
+
+// A missing baseline makes the hook record the first edit's own drift as it,
+// so that drift never blocks; the committed empty one blocks it from the first
+// edit of a fresh clone (#206). CI's checkout is one, so an ignored file fails.
+test("#206 the edit hook's baseline is committed and empty", () => {
+  const baseline = join(ROOT, ".design-delta", "hook-baseline.json")
+  expect(JSON.parse(readFileSync(baseline, "utf8"))).toEqual([])
+})
 
 // The gate tests in this folder enforce the template's invariants, so
 // they are type-checked like the code they guard: leaving `test-utils` out of

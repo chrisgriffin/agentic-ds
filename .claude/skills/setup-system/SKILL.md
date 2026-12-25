@@ -75,7 +75,7 @@ Say only what the owner told you, in plain words: no claims of your own.
   sentence that describes the template's origin or its owner rather than this
   system, and each that tells the reader to run init, which this copy no
   longer has (a Figma key is now set by replacing the placeholder key in each
-  `*.figma.tsx` and adding it to `design.files` in `design-delta.json`). Drop each issue reference:
+  `*.figma.tsx`, then following `README.md` § Comparing with Figma). Drop each issue reference:
   those issues are the template's. Read past the word, too: "A copy's owner"
   is the template talking. Leave alone: other senses of the word (a template
   literal, the scaffold's templates), the `chrisgriffin/*` packages and repos

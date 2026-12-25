@@ -20,5 +20,7 @@ package-lock.json
 # The agent skills every copy of the template carries: that Markdown ships.
 /.claude/skills/ @chrisgriffin
 
-# Every CLAUDE.md, at any depth: the instructions agents follow here (#166).
+# Every CLAUDE.md and AGENTS.md, at any depth: the instructions agents follow
+# here (#166, #206).
 CLAUDE.md @chrisgriffin
+AGENTS.md @chrisgriffin

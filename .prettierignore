@@ -9,6 +9,9 @@ CHANGELOG.md
 tokens/css/
 storybook-static/
 
+# design-delta output: the committed snapshots stay as the engine writes them.
+.design-delta/
+
 # Laid over a checkout at runtime by the build loop that runs this repo.
 .agents/
 .specify/

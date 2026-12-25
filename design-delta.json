@@ -1,10 +1,6 @@
 {
   "$schema": "./node_modules/design-delta/schema/config.schema.json",
-  "_doc": "The design-delta engine's config, read from the project root. Contracts live beside their components; the design side is Figma with no files yet, so `verify` runs contract-to-code only until a snapshot is gathered.",
-  "design": {
-    "provider": "figma",
-    "files": []
-  },
+  "_doc": "The design-delta engine's config, read from the project root. Contracts live beside their components; there is no `design` block until a Figma file exists, so `verify` compares contracts with code only. README § Comparing with Figma adds one.",
   "paths": {
     "componentsDir": "components",
     "contractsDir": "components",

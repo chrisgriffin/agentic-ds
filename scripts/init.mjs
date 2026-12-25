@@ -17,7 +17,7 @@ import path from "node:path"
 import { fileURLToPath } from "node:url"
 
 import { authorFrom } from "../cli/defaults.mjs"
-import { failure, header, next, rows, tick } from "../cli/ui.mjs"
+import { failure, figmaStep, header, next, rows, tick } from "../cli/ui.mjs"
 
 const USAGE = `usage: node scripts/init.mjs --name <kebab-name> --prefix <prefix> --owner <github-username> [--author <name>] [--description <text>] [--figma-file <key>] [--fleet]
 
@@ -26,7 +26,7 @@ const USAGE = `usage: node scripts/init.mjs --name <kebab-name> --prefix <prefix
   --owner       your GitHub username (today: chrisgriffin)
   --author      the copyright holder in LICENSE (default: git's user.name, else --owner)
   --description one line for package.json and the README intro (default: "The <name> design system.")
-  --figma-file  a Figma file key, written to design-delta.json and every Code Connect stub
+  --figma-file  a Figma file key, written to every Code Connect stub; the next steps say how to compare with the file
   --fleet       keep claude-mention.yml, which needs a private operator, and CLAUDE.md's pointer to the fleet's shared build rules
 
 Rewrites the name, prefix and owner everywhere they appear, writes the author
@@ -227,14 +227,6 @@ export function init(root, argv) {
   )
   changed.add("README.md").add("LICENSE")
 
-  if (figma) {
-    const file = path.join(root, "design-delta.json")
-    const config = JSON.parse(readFileSync(file, "utf8"))
-    config.design = { ...config.design, files: [figma] }
-    writeFileSync(file, JSON.stringify(config, null, 2) + "\n")
-    changed.add("design-delta.json")
-  }
-
   // knip.json declares this script as an entry point, and the script leaves the
   // copy below: its entry goes now, before the format step, or every build / ci
   // run in the copy prints Knip's "no matches" hint for it.
@@ -340,8 +332,8 @@ export function init(root, argv) {
     c8.exclude.push(self)
   })
   // The lock file is renamed here, not by an install, so it stays the template's:
-  // npm install lets the local npm re-resolve it, and npm 11 drops an entry the
-  // npm 10 on CI's Node 22 needs (#44). npm ci below installs it and writes nothing.
+  // npm install lets the local npm re-resolve it, and another npm can drop an
+  // entry the npm 10 on CI's Node 22 needs (#44). npm ci below installs it and writes nothing.
   edit(lockfile, lock => {
     lock.name = lock.packages[""].name = name
     lock.version = lock.packages[""].version = "0.0.0"
@@ -434,6 +426,7 @@ export function init(root, argv) {
     console.log(
       next([
         "read the diff, then commit",
+        ...(figma ? [figmaStep(figma)] : []),
         "run /setup-system in Claude Code here to write your own docs and brand",
       ]),
     )
