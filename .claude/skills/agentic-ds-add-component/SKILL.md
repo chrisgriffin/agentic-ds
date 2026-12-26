@@ -52,7 +52,9 @@ Finish `<name>.contract.json` before the code:
 - `<name>.tsx`: the props the contract declares, no more; the root element and
   class its anatomy names. Extend the matching `HTMLAttributes` and pass
   `className` and the rest through, as Badge does.
-- `<name>.module.css`: every color, space, font, radius and motion value is a
+- No inline `style` but a token, or a `--*` property holding a value only the
+  code knows: ESLint refuses the rest.
+- `<name>.module.css`: every color, size, space, font, radius and motion value is a
   `var(--<prefix>-…)` semantic token, where the prefix is `PREFIX` in
   `tokens/scripts/source.mjs` and the name is the token's id with dots as
   hyphens. One class per enum value, as `.accent` is Badge's. Write a

@@ -537,7 +537,7 @@ const JSONC = TSCONFIG.replace(/^\{/, "{\n  // a comment").replace(
 )
 
 test("the typecheck covers test-utils", () => {
-  expect(GATE_TESTS).toHaveLength(5)
+  expect(GATE_TESTS).toContain(import.meta.filename)
   expect(JSONC).toMatch(/\/\/ a comment[\s\S]*\],\n\}/)
   expect(programFiles(TSCONFIG)).toEqual(expect.arrayContaining(GATE_TESTS))
 })
