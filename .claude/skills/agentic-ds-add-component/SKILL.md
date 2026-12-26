@@ -34,11 +34,15 @@ Finish `<name>.contract.json` before the code:
 
 - `props`: every prop with its type; an enum lists its `values` and `default`.
   An axis that exists only in the design (a hover state drawn as a variant)
-  is marked `"code": "none"` and never becomes a prop.
+  is marked `"code": "none"` and never becomes a prop. Name a state's value for
+  its pseudo-class (`hover`, `active`, `focus-visible`, `disabled`), so the gate
+  can find its rule.
 - `anatomy`: each element, its `element` and the `codeClass` its stylesheet
   uses.
 - `styles`: every visual property bound to a semantic token by its dot id
-  (`color.fg.default`, `inset.sm`), the base and one entry per variant. Every
+  (`color.fg.default`, `inset.sm`), the base, one entry per variant and one
+  per state (`"when": { "state": "hover" }`): a token the stylesheet binds
+  anywhere else fails the gate. Every
   id must exist in `tokens/json/semantics/`, or in `tokens/json/components/`
   for this component's own component token. A value the system does not have
   yet is a new token: use the `agentic-ds-add-token` skill first, never a literal.
@@ -51,7 +55,11 @@ Finish `<name>.contract.json` before the code:
 - `<name>.module.css`: every color, space, font, radius and motion value is a
   `var(--<prefix>-…)` semantic token, where the prefix is `PREFIX` in
   `tokens/scripts/source.mjs` and the name is the token's id with dots as
-  hyphens. One class per enum value, as `.accent` is Badge's. Write only
+  hyphens. One class per enum value, as `.accent` is Badge's. Write a
+  shorthand of several values as its longhands (`padding-block` and
+  `padding-inline`, `border-width` and `border-color`): the gate compares one
+  token at a time. A focusable element has a `&:focus-visible` rule with an
+  outline from tokens. Write only
   top-level `.class` rules and their nested `&:state` blocks:
   `tokens/scripts/contrast.test.mjs` reads text pairs from that shape and
   throws on any other selector.

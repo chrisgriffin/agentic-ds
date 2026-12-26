@@ -35,6 +35,12 @@ import { afterEach, beforeEach, expect, test } from "vitest"
  * value is a literal color, so it leans on no project token a copy may rename
  * or delete; an alias that does not resolve is dropped and would pass.
  *
+ * It holds the rest of the invariant on fixture components (`writeProbes`):
+ * each drift from a contract is an error under the rule that names it (#140,
+ * #141, #142). And it holds the engine to reading every token this project's
+ * own component stylesheets bind: each is swapped for a name no token has, and
+ * one no finding reports back was never compared (`unread`).
+ *
  * It also holds the typecheck to the gate tests: it fails when either
  * `test-utils/*.test.ts` file leaves the program `npm run typecheck` checks.
  */
@@ -104,6 +110,291 @@ test("an unused component token fails the gate", () => {
   expect(verify.stdout).toContain(
     "tokens/component-token-unreferenced  no-contract.bg",
   )
+}, 60_000)
+
+// Components whose contract, code and stylesheet agree but for one edit each,
+// over tokens of their own, so a copy that renames or deletes a project token
+// or component changes nothing here. All of them go in one project, for one
+// engine run.
+const { cssVarPrefix } = (
+  JSON.parse(readFileSync(join(ROOT, "design-delta.json"), "utf8")) as {
+    conventions: { cssVarPrefix: string }
+  }
+).conventions
+const probeVar = (step: number) => `var(${cssVarPrefix}probe-s${step})`
+
+const probeFiles = (id: string) => ({
+  tsx: `import styles from "./${id}.module.css"
+
+export interface ${id.replace("p", "P")}Props {
+  children: string
+  size?: "sm" | "lg"
+}
+
+export function ${id.replace("p", "P")}({ children, size = "sm" }: ${id.replace("p", "P")}Props) {
+  return (
+    <button className={[styles.probe, styles[size]].join(" ")}>{children}</button>
+  )
+}
+`,
+  "module.css": `.probe {
+  padding-block: ${probeVar(1)};
+  padding-inline: ${probeVar(2)};
+
+  &:hover {
+    padding-block: ${probeVar(2)};
+  }
+}
+
+.lg {
+  padding-block: ${probeVar(3)};
+}
+`,
+  "contract.json": JSON.stringify({
+    id,
+    title: id.replace("p", "P"),
+    sources: {
+      code: {
+        path: `components/${id}/${id}.tsx`,
+        styles: `components/${id}/${id}.module.css`,
+      },
+    },
+    props: {
+      children: { type: "string" },
+      size: {
+        type: "enum",
+        values: ["sm", "lg"],
+        default: "sm",
+        required: false,
+      },
+      state: { type: "enum", values: ["resting", "hover"], code: "none" },
+    },
+    anatomy: {
+      root: {
+        type: "container",
+        element: "button",
+        codeClass: "probe",
+        content: { $prop: "children" },
+      },
+    },
+    styles: {
+      root: {
+        base: {
+          padding: {
+            block: { token: "probe.s1" },
+            inline: { token: "probe.s2" },
+          },
+        },
+        variants: [
+          { when: { size: "lg" }, padding: { block: { token: "probe.s3" } } },
+          {
+            when: { state: "hover" },
+            padding: { block: { token: "probe.s2" } },
+          },
+        ],
+      },
+    },
+  }),
+})
+
+type Edit = {
+  file: keyof ReturnType<typeof probeFiles>
+  from: string
+  to: string
+}
+
+/** Writes `probe0`, `probe1`… in place of the no-contract fixture, one per edit. */
+const writeProbes = (edits: (Edit | undefined)[]) => {
+  rmSync(join(project, "components", "no-contract"), { recursive: true })
+  writeFileSync(
+    join(project, "tokens/json/semantics/probe.json"),
+    JSON.stringify({
+      probe: Object.fromEntries(
+        [1, 2, 3].map(value => [
+          `s${value}`,
+          { $type: "dimension", $value: { value, unit: "px" } },
+        ]),
+      ),
+    }),
+  )
+  edits.forEach((edit, index) => {
+    const id = `probe${index}`
+    mkdirSync(join(project, "components", id))
+    for (const [file, source] of Object.entries(probeFiles(id))) {
+      const text =
+        file === edit?.file ? source.replace(edit.from, edit.to) : source
+      if (file === edit?.file) expect(text, edit.from).not.toBe(source)
+      writeFileSync(join(project, "components", id, `${id}.${file}`), text)
+    }
+  })
+}
+
+type Audit = {
+  findings: (Finding & {
+    data?: { mismatches?: { foundVar: string }[]; vars?: string[] }
+  })[]
+}
+const auditProject = () =>
+  (JSON.parse(run("audit", "--json").stdout) as Audit).findings
+
+const css = (from: string, to: string): Edit => ({
+  file: "module.css",
+  from,
+  to,
+})
+const DRIFT: [string, string, Edit][] = [
+  [
+    "#140 a prop the contract does not declare",
+    "components/prop-unexpected",
+    {
+      file: "tsx",
+      from: "children: string\n",
+      to: "children: string\n  loading?: boolean\n",
+    },
+  ],
+  [
+    "#141 a wrong base padding token",
+    "styles/token-mismatch",
+    css(`padding-block: ${probeVar(1)}`, `padding-block: ${probeVar(3)}`),
+  ],
+  [
+    "#142 a wrong :hover token",
+    "styles/token-mismatch",
+    css(
+      `    padding-block: ${probeVar(2)}`,
+      `    padding-block: ${probeVar(1)}`,
+    ),
+  ],
+  [
+    "#142 a state's rule that is gone",
+    "styles/variant-unmapped",
+    css("&:hover", "&:focus"),
+  ],
+  [
+    "a property the contract does not declare",
+    "styles/binding-unexpected",
+    css("  padding-inline", `  gap: ${probeVar(1)};\n  padding-inline`),
+  ],
+  [
+    "a literal where the contract names a token",
+    "styles/raw-value",
+    css(`padding-block: ${probeVar(1)}`, "padding-block: 5px"),
+  ],
+  [
+    "a class the stylesheet does not have",
+    "styles/element-unmapped",
+    css(".probe {", ".prode {"),
+  ],
+  [
+    "a stylesheet the contract does not name",
+    "styles/styling-unread",
+    {
+      file: "contract.json",
+      from: '"styles":"components',
+      to: '"_styles":"components',
+    },
+  ],
+]
+
+test("each drift from a contract is an error, which fails the gate, and no drift is none", () => {
+  writeProbes([...DRIFT.map(([, , edit]) => edit), undefined])
+  const errors = auditProject()
+    .filter(f => f.severity === "error" && f.entity.startsWith("probe"))
+    .map(f => `${f.entity.replace(".root", "")} ${f.ruleId}`)
+  expect([...new Set(errors)]).toEqual(
+    expect.arrayContaining(DRIFT.map(([, rule], i) => `probe${i} ${rule}`)),
+  )
+  expect(errors.filter(e => e.startsWith(`probe${DRIFT.length} `))).toEqual([])
+}, 60_000)
+
+// The style properties a contract has a field for, read from the engine's own
+// schema, so a field it gains is checked here with no edit. Its `inset` covers
+// the four physical edges too.
+const FIELDS = Object.keys(
+  (
+    JSON.parse(
+      readFileSync(
+        join(ROOT, "node_modules/design-delta/schema/contract.schema.json"),
+        "utf8",
+      ),
+    ) as { $defs: { styleProps: { properties: object } } }
+  ).$defs.styleProps.properties,
+).map(field => field.replace(/[A-Z]/g, c => `-${c.toLowerCase()}`))
+const hasField = (property: string) =>
+  /^(top|right|bottom|left)$/.test(property) ||
+  FIELDS.some(
+    field =>
+      property === field ||
+      property.startsWith(`${field}-`) ||
+      property.endsWith(`-${field}`),
+  )
+
+/**
+ * Each token a component stylesheet in `project` binds, for a property a
+ * contract has a field for, that the engine never compares: every one is
+ * swapped for a name no token has, and a compared one comes back in a finding.
+ */
+const unread = () => {
+  const swapped = new Map<string, string>()
+  const root = join(project, "components")
+  for (const file of readdirSync(root, { recursive: true, encoding: "utf8" })) {
+    if (!file.endsWith(".module.css")) continue
+    const source = readFileSync(join(root, file), "utf8")
+    writeFileSync(
+      join(root, file),
+      source
+        .replace(/\/\*[\s\S]*?\*\//g, "")
+        .replace(
+          /([\w-]+)(\s*:\s*)([^;{}]+)/g,
+          (declaration, property: string, colon: string, value: string) =>
+            hasField(property)
+              ? property +
+                colon +
+                value.replace(/--[\w-]+/g, name => {
+                  const swap = `${cssVarPrefix}unread-${swapped.size}`
+                  swapped.set(swap, `${file}: ${property}: ${name}`)
+                  return swap
+                })
+              : declaration,
+        ),
+    )
+  }
+  for (const { data } of auditProject())
+    for (const name of [
+      ...(data?.mismatches ?? []).map(slot => slot.foundVar),
+      ...(data?.vars ?? []),
+    ])
+      swapped.delete(name)
+  return [...swapped.values()]
+}
+
+// The last four are what the engine passes over in silence, which only this
+// finds: the components' own bindings must not be among them.
+test("#141 #142 the engine compares every token a component stylesheet binds", () => {
+  const step1 = `padding-block: ${probeVar(1)}`
+  writeProbes([
+    undefined,
+    css(
+      `${step1};\n  padding-inline: ${probeVar(2)}`,
+      `padding: ${probeVar(1)} ${probeVar(2)}`,
+    ),
+    css(step1, `padding-block: calc(${probeVar(1)} * 2)`),
+    css("&:hover", `&:active { gap: ${probeVar(1)}; }\n\n  &:hover`),
+    css(".lg {", `.rogue { top: ${probeVar(1)}; }\n\n.lg {`),
+  ])
+  const found = unread()
+  const ofProbe = (entry: string) => /^probe\d/.test(entry)
+  expect(found.filter(ofProbe).sort()).toEqual([
+    `probe1/probe1.module.css: padding: ${cssVarPrefix}probe-s1`,
+    `probe1/probe1.module.css: padding: ${cssVarPrefix}probe-s2`,
+    `probe2/probe2.module.css: padding-block: ${cssVarPrefix}probe-s1`,
+    `probe3/probe3.module.css: gap: ${cssVarPrefix}probe-s1`,
+    `probe4/probe4.module.css: top: ${cssVarPrefix}probe-s1`,
+  ])
+  expect(
+    found.filter(entry => !ofProbe(entry)),
+    "no contract is compared with these: bind each in its component's contract, a state's under `when: { state }`, and write a shorthand of several values, or a calc(), as longhands of one token each (docs/testing.md, contract-coverage)",
+  ).toEqual([])
 }, 60_000)
 
 // The first edit of a fresh checkout, with the baseline it commits. A session
