@@ -55,21 +55,11 @@ through `release-pr.yml`. Merging it runs steps 4 and 5 above.
 Before the first publish, once, by the repo's owner:
 
 1. Pick the npm account that will own `create-agentic-ds`; the first publish claims the name.
-2. Make an access token on that account that can publish a package that does not exist yet: a granular token with read and write access to all packages, since one limited to selected packages has none to select. It can be narrowed to `create-agentic-ds` after the first publish. Tick "bypass two-factor authentication": npm requires 2FA on a publish unless the token bypasses it, and CI cannot answer a 2FA prompt. Set its expiry: npm caps a token with write access at 90 days (7 by default), so pick the longest it allows and note the date. npm [plans to stop accepting such tokens](https://docs.npmjs.com/about-access-tokens#direct-publishing-is-being-deprecated) for a publish in January 2027. For a first publish after that, skip steps 2 and 3: sign in to npm on your own machine with two-factor authentication and run `npm publish` from the release commit. The release job skips a version npm already has.
+2. Make an access token on that account that can publish a package that does not exist yet: a granular token with read and write access to all packages, since one limited to selected packages has none to select. It can be narrowed to `create-agentic-ds` after the first publish. Tick "bypass two-factor authentication": npm requires 2FA on a publish unless the token bypasses it, and CI cannot answer a 2FA prompt. Set its expiry: npm caps a token with write access at 90 days (7 by default), so pick the longest it allows and note the date. npm plans to stop accepting such a token for a publish in January 2027: the shared workflow's [README](https://github.com/chrisgriffin/workflows#_reusable-create-github-releaseyml--the-github-release) says how to publish the first version without one, which carries no provenance.
 3. Add it as the `NPM_TOKEN` repository secret before merging the release. Without it the publish job fails after the tag and Release are made; add the secret, then run `create-github-release.yml` by hand on `main`.
-4. Expect one warning on that first release, that trusted publishing was refused: npm only takes the setting below on a package that exists.
+4. An expired token fails the publish job the same way a missing one does, with the same fix: replace the secret, then run `create-github-release.yml` by hand on `main`.
 
-Before the second release, once, add a trusted publisher so no stored token is needed. Open the package's settings on npmjs.com and, under Trusted publishing, add a GitHub Actions publisher:
-
-| Field                | Value                       |
-| -------------------- | --------------------------- |
-| Organization or user | `chrisgriffin`              |
-| Repository           | `agentic-ds`                |
-| Workflow filename    | `create-github-release.yml` |
-| Environment name     | leave empty                 |
-| Allowed actions      | turn on `npm publish`       |
-
-A new setting expires unless a release uses it within 2 days, so add it just before merging the release. A release whose run carries no "Trusted publishing" warning used it, and the `NPM_TOKEN` secret can go. A run that fails to publish is retried by running `create-github-release.yml` by hand on `main`.
+Before the second release, once, turn on trusted publishing, which npm only takes on a package that exists. The same README says how, how to tell that a release used it, and when the secret can go. The values to enter for this package on npmjs.com: owner `chrisgriffin`, repository `agentic-ds`, workflow filename `create-github-release.yml`, no environment, and `npm publish` allowed.
 
 <!-- /init -->
 
