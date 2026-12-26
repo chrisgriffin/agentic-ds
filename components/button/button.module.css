@@ -34,6 +34,13 @@
       var(--ads-color-focus-ring-color);
     outline-offset: var(--ads-border-width-medium);
   }
+
+  &:disabled {
+    border-color: var(--ads-color-border-default);
+    background: var(--ads-color-surface-muted);
+    color: var(--ads-color-fg-muted);
+    cursor: not-allowed;
+  }
 }
 
 .sm {
@@ -56,5 +63,9 @@
   &:hover,
   &:active {
     background: var(--ads-color-surface-primary-subtle);
+  }
+
+  &:disabled {
+    background: transparent;
   }
 }

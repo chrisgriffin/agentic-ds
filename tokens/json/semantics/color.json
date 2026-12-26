@@ -102,11 +102,23 @@
         },
         "subtle": {
           "$type": "color",
-          "$value": "{color.red.500}",
+          "$value": "{color.red.50}",
           "$extensions": {
             "mode": {
-              "light": "{color.red.500}",
-              "dark": "{color.red.500}"
+              "light": "{color.red.50}",
+              "dark": "{color.red.900}"
+            }
+          }
+        }
+      },
+      "success": {
+        "subtle": {
+          "$type": "color",
+          "$value": "{color.green.50}",
+          "$extensions": {
+            "mode": {
+              "light": "{color.green.50}",
+              "dark": "{color.green.900}"
             }
           }
         }

@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
+import { createRef } from "react"
 import { expect, test, vi } from "vitest"
 
 import { expectNoViolations } from "../../test-utils/axe"
@@ -71,6 +72,12 @@ test("keyboard: a disabled Button is skipped by Tab and fires nothing on Enter o
   await user.keyboard("{Enter}")
   await user.keyboard(" ")
   expect(onClick).not.toHaveBeenCalled()
+})
+
+test("#147 a ref reaches the element", () => {
+  const ref = createRef<HTMLButtonElement>()
+  render(<Button ref={ref}>Save</Button>)
+  expect(ref.current).toBe(screen.getByRole("button"))
 })
 
 test.each(variantCases<ButtonProps>(contract))(

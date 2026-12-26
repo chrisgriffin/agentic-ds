@@ -1,9 +1,9 @@
-import type { HTMLAttributes, ReactNode } from "react"
+import type { ComponentPropsWithRef, ReactNode } from "react"
 
 import { CardHeader } from "./card-header"
 import styles from "./card.module.css"
 
-export interface CardProps extends HTMLAttributes<HTMLDivElement> {
+export interface CardProps extends ComponentPropsWithRef<"div"> {
   children: ReactNode
   padding?: "default" | "none"
 }

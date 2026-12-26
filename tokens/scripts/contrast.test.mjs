@@ -125,6 +125,18 @@ test("#60 every component text pair reaches 4.5:1 in both themes", () => {
   assert.deepEqual(failures, [])
 })
 
+// No component stylesheet need set these yet, so they are listed.
+test("#148 a role's text reaches 4.5:1 on the role's subtle surface", () => {
+  for (const [theme, colors] of Object.entries(manifest.themes))
+    for (const role of ["primary", "error", "success"]) {
+      const found = ratio(
+        colors[`--ads-color-fg-${role}-default`],
+        colors[`--ads-color-surface-${role}-subtle`],
+      )
+      assert.ok(found >= MIN, `${theme} ${role}: ${found.toFixed(2)}`)
+    }
+})
+
 test("#60 the pair reader follows the cascade a browser does", () => {
   const css = `
     .root {

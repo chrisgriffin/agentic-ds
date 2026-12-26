@@ -21,11 +21,11 @@ if (existsSync(dir)) {
 }
 
 const files = {
-  [`${name}.tsx`]: `import type { HTMLAttributes } from "react"
+  [`${name}.tsx`]: `import type { ComponentPropsWithRef } from "react"
 
 import styles from "./${name}.module.css"
 
-export interface ${pascal}Props extends HTMLAttributes<HTMLDivElement> {
+export interface ${pascal}Props extends ComponentPropsWithRef<"div"> {
   children: string
 }
 
@@ -61,6 +61,7 @@ type Story = StoryObj<typeof meta>
 export const Default: Story = {}
 `,
   [`${name}.test.tsx`]: `import { render, screen } from "@testing-library/react"
+import { createRef } from "react"
 import { expect, test } from "vitest"
 
 import { expectNoViolations } from "../../test-utils/axe"
@@ -71,6 +72,12 @@ import contract from "./${name}.contract.json"
 test("renders its content", () => {
   render(<${pascal}>Hello</${pascal}>)
   expect(screen.getByText("Hello")).toHaveClass("${camel}")
+})
+
+test("a ref reaches the element", () => {
+  const ref = createRef<HTMLDivElement>()
+  render(<${pascal} ref={ref}>Hello</${pascal}>)
+  expect(ref.current).toBe(screen.getByText("Hello"))
 })
 
 // One case per combination of the contract's code-side enum values, so a
