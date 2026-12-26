@@ -141,6 +141,19 @@ for (const [change, make] of [
     assert.equal(readFileSync(path.join(repo, "README.md"), "utf8"), readme)
   })
 
+test("#224 a repo's own .npmrc keeps its settings and gains the template's", () => {
+  githubRepo()
+  const own = "registry=https://npm.example.test/"
+  writeFileSync(path.join(repo, ".npmrc"), own)
+  git(repo, "add", "-A")
+  git(repo, "commit", "--quiet", "-m", "Add a registry")
+  const run = create(repo)
+  assert.equal(run.status, 0, run.stderr)
+  const lines = readFileSync(path.join(repo, ".npmrc"), "utf8").split("\n")
+  assert.equal(lines[0], own)
+  assert.ok(lines.includes("allow-git=root"))
+})
+
 test("#75 a repo with no commit yet starts on main", () => {
   git(repo, "init", "--quiet", "--initial-branch", "trunk")
   const run = create(repo)
