@@ -182,7 +182,7 @@ test("a semantic token with a primitive's id stops the build, naming it", () => 
   )
   assert.throws(
     () => loadSource(dir),
-    /tokens: color\.blue\.600 is both a primitive and a semantic token/,
+    /tokens: color\.blue\.600 is both a primitive and a semantic token, in primitives\/color\.json and semantics\/extra\.json$/,
   )
 })
 
@@ -232,6 +232,28 @@ for (const [tier, tokens] of [
         .sort()
         .map(f => `${tier}/${f}`)
         .join(" and ")}`,
+    })
+  })
+
+for (const [where, rel, tokens, id] of [
+  [
+    "a file of its tier",
+    "semantics/more.json",
+    { inset: { sm: { wide: token("{spacing.12}") } } },
+    "inset.sm",
+  ],
+  [
+    "another tier",
+    "primitives/more.json",
+    { inset: { sm: { wide: px(12) } } },
+    "inset.sm",
+  ],
+])
+  test(`#210 a token nested under a token of ${where} stops the build`, () => {
+    const dir = fixture()
+    writeFileSync(path.join(dir, rel), JSON.stringify(tokens))
+    assert.throws(() => loadSource(dir), {
+      message: `tokens: ${id} is a token and holds another, "wide"; a token holds no other token`,
     })
   })
 

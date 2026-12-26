@@ -106,7 +106,8 @@ the folder.
   of its own, an id that does not start with its file's name, or a file named
   for a primitive or semantic group (`color.json`).
 - Each tier can hold folders of its own, read to any depth. The build stops on
-  a token that two files define, and names both.
+  a token that two files define, and names both, and on a token nested under
+  another.
 - `npm run build:tokens` writes `tokens/css/tokens.css`: every semantic token
   as `--ads-<id>`, light values on `:root` and dark ones under
   `[data-theme="dark"]`, with every primitive inlined and dropped. A component
