@@ -243,8 +243,9 @@ The design-delta engine comes from the public npm registry on a caret range
 (`^0.33.0`), so installing the engine needs no git access or credentials and `npm ci`
 gets exactly the engine the lockfile records. Move to a new minor on purpose,
 with the npm 10 that CI's Node 22 runs:
-`npx npm@10 install design-delta@^<version>`, then `npm run verify`, and read
-any change in its findings before committing
+`npx npm@10 install design-delta@^<version>`, then `npx design-delta dock` and
+`npm run prettier:format` to refresh the files the engine generates, then
+`npm run verify`, and read any change in its findings before committing
 ([ADR-003](docs/adr/ADR-003-engine-from-the-registry.md)). Another npm can
 resolve `package-lock.json` differently and drop an entry npm 10 needs, and
 CI's `npm ci` then refuses the lock (#44).
