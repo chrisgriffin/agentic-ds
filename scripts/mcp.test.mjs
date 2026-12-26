@@ -195,12 +195,15 @@ const runCopy = (
 const resultText = answer => JSON.parse(answer.result.content[0].text)
 
 // The server's limit on design-delta, longer than any machine takes to start a
-// stand-in, so a slow start is never read as a hang (#163).
-const DELTA_TIMEOUT_MS = 30_000
+// stand-in, so a slow start is never read as a hang (#163). Not the server's own
+// default, so a server that stopped reading the variable fails here.
+const DELTA_TIMEOUT_MS = 31_000
 
 // Resolves design-delta as if from the fixture's own scripts/mcp.mjs, and ends
 // the server's wait on it when a stand-in says it will not answer (`hang()`
-// writes the file), so a test of that wait never watches the clock (#163).
+// writes the file), so a test of that wait never watches the clock (#163). It
+// ends the first wait only: a server that asked a hung child again would sit
+// out the real limit, and the run would time out (#107).
 const RESOLVE_HOOK = `
 import { existsSync } from "node:fs"
 import { registerHooks } from "node:module"
@@ -222,13 +225,15 @@ globalThis.clearTimeout = timer => {
   waits.delete(timer)
   clearTimeout(timer)
 }
-setInterval(() => {
+const watch = setInterval(() => {
   if (!existsSync(path.join(process.env.MCP_ROOT, "hung"))) return
+  clearInterval(watch)
   for (const [timer, done] of waits) {
     globalThis.clearTimeout(timer)
     done()
   }
-}, 10).unref()
+}, 10)
+watch.unref()
 `
 
 // The handshake a client opens with, and the tools the server answers itself.
@@ -346,7 +351,10 @@ test("a design-delta call that hangs is an error, and the own tools still answer
   )
   assert.ok(list.result.tools.some(entry => entry.name === "slow_tool"))
   assert.equal(slow.result.isError, true)
-  assert.match(resultText(slow).error, /did not answer tools\/call/)
+  assert.match(
+    resultText(slow).error,
+    /did not answer tools\/call within 31000 ms/,
+  )
   assert.equal(rules.result.isError, false)
   assert.deepEqual(ping.result, {})
 })
@@ -364,7 +372,6 @@ test("#107 a hung design-delta costs one timeout, and later calls fail at once",
     { delta: fakeDelta({ tools: [tool("slow_tool")], onCall: "hang()" }) },
   )
   assert.match(resultText(first).error, /did not answer tools\/call/)
-  // Not asked again: a later call that was would report its own wait.
   for (const later of [second, third]) {
     assert.equal(later.result.isError, true)
     assert.match(resultText(later).error, /unavailable/)
