@@ -112,8 +112,8 @@ Tokens page reads); change the two together, always.
    `tokens/json/semantics/color.json`. Keep its step names.
 2. From a single hex, put it at the step `color.surface.primary.default`'s
    `$value` aliases (`color.fg.primary.default` and
-   `color.border.primary.default` alias the same step), then build the lighter and darker steps
-   around it. A ramp the owner gives replaces the steps as given.
+   `color.border.primary.default` alias the same step), then build the lighter
+   and darker steps around it. A ramp the owner gives replaces the steps as given.
 3. Find the pairs to check in the component stylesheets: each rule that sets
    a `color` token over a `background` token, and each `primary` token used
    as text on the page. Text must reach 4.5:1 against what it sits on, in both
