@@ -21,13 +21,29 @@
         "font-size",
         "font-weight",
         "line-height",
+        "letter-spacing",
+        "word-spacing",
+        "text-indent",
         "/^border(-[a-z]+)*-radius$/",
-        "/^(margin|padding)(-[a-z]+)*$/",
+        "/^(margin|padding|inset)(-[a-z]+)*$/",
+        "top",
+        "right",
+        "bottom",
+        "left",
         "/gap$/",
-        "/^(transition|animation)-(duration|timing-function)$/"
+        "/^(border|outline)(-[a-z]+)*-width$/",
+        "outline-offset",
+        "/^((min|max)-)?(width|height|inline-size|block-size)$/",
+        "flex",
+        "flex-basis",
+        "opacity",
+        "z-index",
+        "/shadow$/",
+        "/^(transition|animation)-(duration|delay|timing-function)$/"
       ],
       {
         "expandShorthand": true,
+        "ignoreFunctions": false,
         "ignoreValues": {
           "": [
             "0",
@@ -35,12 +51,27 @@
             "inherit",
             "initial",
             "unset",
+            "revert",
             "none",
             "currentcolor",
             "transparent",
             "normal",
-            "/^-?[\\d.]+(em|ex|ch|vh|vw|svh|dvh|%)$/"
-          ]
+            "fit-content",
+            "min-content",
+            "max-content",
+            "/^-?[\\d.]+(vh|vw|svh|dvh|%)$/",
+            "/^calc\\((var\\(--[\\w-]+\\)|[\\d.]+(vh|vw|svh|dvh|%)?|[-+*\\/() ])+\\)$/"
+          ],
+          "flex": [
+            "inherit",
+            "initial",
+            "unset",
+            "revert",
+            "none",
+            "auto",
+            "/^[\\d.]+( [\\d.]+)?( (auto|[\\d.]+%?|var\\(--[\\w-]+\\)))?$/"
+          ],
+          "opacity": ["inherit", "initial", "unset", "revert", "0", "1"]
         }
       }
     ],

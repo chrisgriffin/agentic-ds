@@ -15,7 +15,9 @@ component (step 3b).
 
 1. Read the group's two files: `tokens/json/primitives/<group>.json` and
    `tokens/json/semantics/<group>.json`, where the group is one of `color`,
-   `space`, `shape`, `typography` and `motion`.
+   `space`, `shape`, `typography` and `motion`. A kind of value none of them
+   holds (a size, an opacity, a layer) starts a group of its own: the same two
+   files, named for it.
 2. A semantic token that already says what is needed is the answer: use it,
    add nothing. A primitive with the value already there needs only the
    semantic token (step 3).
