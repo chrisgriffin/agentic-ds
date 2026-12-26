@@ -2,63 +2,63 @@
   "inset": {
     "xs": {
       "$type": "dimension",
-      "$value": "{space.1}"
+      "$value": "{spacing.4}"
     },
     "sm": {
       "$type": "dimension",
-      "$value": "{space.2}"
+      "$value": "{spacing.8}"
     },
     "md": {
       "$type": "dimension",
-      "$value": "{space.4}"
+      "$value": "{spacing.16}"
     },
     "lg": {
       "$type": "dimension",
-      "$value": "{space.6}"
+      "$value": "{spacing.24}"
     },
     "xl": {
       "$type": "dimension",
-      "$value": "{space.8}"
+      "$value": "{spacing.32}"
     }
   },
   "stack": {
     "xs": {
       "$type": "dimension",
-      "$value": "{space.1}"
+      "$value": "{spacing.4}"
     },
     "sm": {
       "$type": "dimension",
-      "$value": "{space.2}"
+      "$value": "{spacing.8}"
     },
     "md": {
       "$type": "dimension",
-      "$value": "{space.4}"
+      "$value": "{spacing.16}"
     },
     "lg": {
       "$type": "dimension",
-      "$value": "{space.6}"
+      "$value": "{spacing.24}"
     },
     "xl": {
       "$type": "dimension",
-      "$value": "{space.12}"
+      "$value": "{spacing.48}"
     }
   },
   "inline": {
     "xs": {
       "$type": "dimension",
-      "$value": "{space.1}"
+      "$value": "{spacing.4}"
     },
     "sm": {
       "$type": "dimension",
-      "$value": "{space.2}"
+      "$value": "{spacing.8}"
     },
     "md": {
       "$type": "dimension",
-      "$value": "{space.3}"
+      "$value": "{spacing.12}"
     },
     "lg": {
       "$type": "dimension",
-      "$value": "{space.4}"
+      "$value": "{spacing.16}"
     }
   }
 }

@@ -1,6 +1,7 @@
-// The token source, read once for the CSS build and the manifest: one JSON
-// file per group under tokens/json/{primitives,semantics,components}/,
-// deep-merged into the single DTCG document Terrazzo parses. Primitives are
+// The token source, read once for the CSS build and the manifest: the JSON
+// files under tokens/json/{primitives,semantics,components}/, in any folders
+// below each tier, deep-merged into the single DTCG document Terrazzo parses.
+// Two files that define one token throw, naming both (#210). Primitives are
 // the values a component never uses directly (a literal, or an alias of
 // another primitive, resolved at build); semantics alias them and ship as
 // CSS. Components is optional (#120): each token belongs to one component,
@@ -17,12 +18,25 @@ export const PREFIX = "ads"
 const JSON_DIR = fileURLToPath(new URL("../json/", import.meta.url))
 const ALIAS = /^\{([^{}]+)\}$/
 
-function readTier(dir) {
+// One tier's files merged into a tree, each passed to `check` first.
+function readTier(jsonDir, tier, check = () => {}) {
+  const dir = path.join(jsonDir, tier)
   const merged = {}
-  for (const file of readdirSync(dir)
+  const definedIn = new Map()
+  for (const file of readdirSync(dir, { recursive: true })
     .filter(f => f.endsWith(".json"))
-    .sort())
-    merge(merged, JSON.parse(readFileSync(path.join(dir, file), "utf8")))
+    .sort()) {
+    const tree = JSON.parse(readFileSync(path.join(dir, file), "utf8"))
+    check(tree, file)
+    for (const id of ids(tree)) {
+      if (definedIn.has(id))
+        throw new Error(
+          `tokens: ${id} is defined in two files, ${tier}/${definedIn.get(id)} and ${tier}/${file}`,
+        )
+      definedIn.set(id, file)
+    }
+    merge(merged, tree)
+  }
   return merged
 }
 
@@ -61,14 +75,10 @@ function assertDisjoint(a, aName, b, bName) {
 
 // The component tier, one file per component: every top-level key in
 // `badge.json` is `badge`, so each id starts with its component's name.
-function readComponents(dir, groups) {
-  const merged = {}
-  if (!existsSync(dir)) return merged
-  for (const file of readdirSync(dir)
-    .filter(f => f.endsWith(".json"))
-    .sort()) {
-    const name = file.slice(0, -".json".length)
-    const tree = JSON.parse(readFileSync(path.join(dir, file), "utf8"))
+function readComponents(jsonDir, groups) {
+  if (!existsSync(path.join(jsonDir, "components"))) return {}
+  return readTier(jsonDir, "components", (tree, file) => {
+    const name = path.basename(file, ".json")
     for (const key of Object.keys(tree).filter(k => !k.startsWith("$")))
       if (key !== name)
         throw new Error(
@@ -78,17 +88,15 @@ function readComponents(dir, groups) {
       throw new Error(
         `tokens: components/${file} uses "${name}", a primitive or semantic group; a component token's id starts with its component's name, never a group of another tier`,
       )
-    merge(merged, tree)
-  }
-  return merged
+  })
 }
 
 /** The three tiers under `jsonDir`, checked and merged into one document. */
 export function loadSource(jsonDir = JSON_DIR) {
-  const primitives = readTier(path.join(jsonDir, "primitives"))
-  const semantics = readTier(path.join(jsonDir, "semantics"))
+  const primitives = readTier(jsonDir, "primitives")
+  const semantics = readTier(jsonDir, "semantics")
   const components = readComponents(
-    path.join(jsonDir, "components"),
+    jsonDir,
     new Set([...Object.keys(primitives), ...Object.keys(semantics)]),
   )
 
@@ -104,7 +112,7 @@ export function loadSource(jsonDir = JSON_DIR) {
     const target = ALIAS.exec(String(token.$value))?.[1]
     if (!target || typeof token.$value !== "string")
       throw new Error(
-        `tokens: component token ${id} must be one alias of a semantic token, like "{color.accent.default}"; its $value is ${JSON.stringify(token.$value)}`,
+        `tokens: component token ${id} must be one alias of a semantic token, like "{color.surface.primary.default}"; its $value is ${JSON.stringify(token.$value)}`,
       )
     if (!semanticIds.has(target))
       throw new Error(

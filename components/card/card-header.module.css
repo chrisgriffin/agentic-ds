@@ -11,5 +11,5 @@
   font-family: var(--ads-font-family-heading);
   font-size: var(--ads-font-size-lg);
   font-weight: var(--ads-font-weight-semibold);
-  line-height: var(--ads-line-height-snug);
+  line-height: var(--ads-line-height-heading);
 }

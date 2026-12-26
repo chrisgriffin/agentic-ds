@@ -29,16 +29,16 @@
       }
     }
   },
-  "curve": {
-    "standard": {
+  "easing": {
+    "in-out-strong": {
       "$type": "cubicBezier",
       "$value": [0.2, 0, 0, 1]
     },
-    "enter": {
+    "out": {
       "$type": "cubicBezier",
       "$value": [0, 0, 0.2, 1]
     },
-    "exit": {
+    "in": {
       "$type": "cubicBezier",
       "$value": [0.4, 0, 1, 1]
     }

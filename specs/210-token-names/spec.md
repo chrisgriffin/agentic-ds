@@ -9,7 +9,7 @@ Give the template's tokens the names and source layout the shared token package 
 - FR-001: semantic and primitive tokens take the names in `plan.md`, and every use changes with them.
 - FR-002: `color.accent.default` becomes `color.fg.primary.default`, `color.surface.primary.default` and `color.border.primary.default`. Each use takes the one for its job: text, fill or border.
 - FR-003: the loader reads each tier folder and any folder below it.
-- FR-004: two files that define one token stop the build, inside a tier as well as across tiers, and the error names the token and both files.
+- FR-004: two files of one tier that define one token stop the build, and the error names the token and both files. A token in two tiers already does.
 - FR-005: no custom property changes value, and no contract prop, exemption, severity or lint rule changes.
 
 ## Success criteria

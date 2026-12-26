@@ -1,6 +1,6 @@
 ---
 name: agentic-ds-change-theme
-description: Change this system's colors in its light or dark theme without breaking either — move a semantic color's aliases or a ramp's values, keep every component text pair at 4.5:1 in both themes, and rebuild. Use when asked to change a color, the accent, the brand palette, dark mode, or to fix a contrast failure.
+description: Change this system's colors in its light or dark theme without breaking either — move a semantic color's aliases or a ramp's values, keep every component text pair at 4.5:1 in both themes, and rebuild. Use when asked to change a color, the primary color, the brand palette, dark mode, or to fix a contrast failure.
 ---
 
 # agentic-ds-change-theme
@@ -41,10 +41,10 @@ colors, so a theme changes in the token sources, never in a stylesheet.
 3. Fix a pair in the tokens: point the semantic color at another step in that
    theme, adjust a step's value, or add a step. Never lower the bar or switch
    the check off. Check every pair, not only the ones the change aimed at: a
-   ramp moved for the accent moves everything aliasing it.
+   ramp moved for the brand color moves everything aliasing it.
 4. In the dark theme, expect a conflict: one step rarely carries white text
-   on an accent fill at 4.5:1 and also reads as accent text on the
-   near-black canvas. Look at how `fg.on-accent` is aliased today before
+   on a `surface.primary` fill at 4.5:1 and also reads as `fg.primary` text on
+   the near-black page. Look at how `fg.on-primary` is aliased today before
    choosing, and tell the owner which pairs conflicted and what you chose.
 
 ## 4. Run the gate

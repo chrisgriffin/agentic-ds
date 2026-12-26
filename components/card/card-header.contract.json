@@ -48,7 +48,7 @@
           "token": "font-weight.semibold"
         },
         "lineHeight": {
-          "token": "line-height.snug"
+          "token": "line-height.heading"
         }
       }
     },

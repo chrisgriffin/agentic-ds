@@ -1,5 +1,5 @@
 {
-  "space": {
+  "spacing": {
     "0": {
       "$type": "dimension",
       "$value": {
@@ -7,70 +7,70 @@
         "unit": "px"
       }
     },
-    "1": {
+    "4": {
       "$type": "dimension",
       "$value": {
         "value": 4,
         "unit": "px"
       }
     },
-    "2": {
+    "8": {
       "$type": "dimension",
       "$value": {
         "value": 8,
         "unit": "px"
       }
     },
-    "3": {
+    "12": {
       "$type": "dimension",
       "$value": {
         "value": 12,
         "unit": "px"
       }
     },
-    "4": {
+    "16": {
       "$type": "dimension",
       "$value": {
         "value": 16,
         "unit": "px"
       }
     },
-    "5": {
+    "20": {
       "$type": "dimension",
       "$value": {
         "value": 20,
         "unit": "px"
       }
     },
-    "6": {
+    "24": {
       "$type": "dimension",
       "$value": {
         "value": 24,
         "unit": "px"
       }
     },
-    "8": {
+    "32": {
       "$type": "dimension",
       "$value": {
         "value": 32,
         "unit": "px"
       }
     },
-    "10": {
+    "40": {
       "$type": "dimension",
       "$value": {
         "value": 40,
         "unit": "px"
       }
     },
-    "12": {
+    "48": {
       "$type": "dimension",
       "$value": {
         "value": 48,
         "unit": "px"
       }
     },
-    "16": {
+    "64": {
       "$type": "dimension",
       "$value": {
         "value": 64,

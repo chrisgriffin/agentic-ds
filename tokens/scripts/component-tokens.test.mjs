@@ -42,7 +42,7 @@ function fixture(components) {
 const button = extra => ({
   "button.json": {
     button: {
-      bg: { $type: "color", $value: "{color.accent.default}" },
+      bg: { $type: "color", $value: "{color.surface.primary.default}" },
       ...extra,
     },
   },
@@ -115,7 +115,7 @@ for (const [what, value, message] of [
   ],
   [
     "two aliases",
-    "{color.fg.default} {color.bg.canvas}",
+    "{color.fg.default} {color.bg.default}",
     /button\.fg.*one alias/,
   ],
 ])
@@ -145,7 +145,9 @@ for (const [what, id] of [
 test("a component file holds only ids that start with its component's name", () => {
   const dir = fixture({
     "badge.json": {
-      button: { bg: { $type: "color", $value: "{color.accent.default}" } },
+      button: {
+        bg: { $type: "color", $value: "{color.surface.primary.default}" },
+      },
     },
   })
   assert.throws(
@@ -184,19 +186,68 @@ test("a semantic token with a primitive's id stops the build, naming it", () => 
   )
 })
 
+const token = $value => ({ $type: "dimension", $value })
+const px = value => token({ value, unit: "px" })
+
+test("#210 a tier's subfolders are read, and one group can span files", () => {
+  const dir = fixture({})
+  const write = (rel, tokens) => {
+    mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true })
+    writeFileSync(path.join(dir, rel), JSON.stringify(tokens))
+  }
+  write("primitives/scale/space.json", { spacing: { 96: px(96) } })
+  write("semantics/scale/deep/space.json", {
+    inset: { "2xl": token("{spacing.96}") },
+  })
+  write("components/forms/button.json", {
+    button: { gap: token("{inset.2xl}") },
+  })
+  const source = loadSource(dir)
+  assert.ok(source.PRIMITIVE_IDS.has("spacing.96"))
+  assert.ok(source.PRIMITIVE_IDS.has("spacing.64"))
+  assert.equal(source.semantics.inset["2xl"].$value, "{spacing.96}")
+  assert.equal(source.semantics.inset.xl.$value, "{spacing.32}")
+  assert.deepEqual([...source.COMPONENT_IDS], ["button.gap"])
+})
+
+for (const [tier, tokens] of [
+  ["primitives", { spacing: { 8: px(9) } }],
+  ["semantics", { inset: { sm: token("{spacing.12}") } }],
+  ["components", { button: { gap: token("{inset.sm}") } }],
+])
+  test(`#210 a token two ${tier} files define stops the build, naming both`, () => {
+    const dir = fixture({
+      "button.json": { button: { gap: token("{inset.xs}") } },
+    })
+    const [group] = Object.keys(tokens)
+    const id = `${group}.${Object.keys(tokens[group])[0]}`
+    const file = tier === "components" ? "button.json" : "space.json"
+    mkdirSync(path.join(dir, tier, "more"))
+    writeFileSync(path.join(dir, tier, "more", file), JSON.stringify(tokens))
+    assert.throws(() => loadSource(dir), {
+      message: `tokens: ${id} is defined in two files, ${[
+        file,
+        path.join("more", file),
+      ]
+        .sort()
+        .map(f => `${tier}/${f}`)
+        .join(" and ")}`,
+    })
+  })
+
 test("the manifest gives a semantic color with no modes one value in both themes", async () => {
   const dir = fixture()
   writeFileSync(
     path.join(dir, "semantics", "brand.json"),
     JSON.stringify({
-      brand: { accent: { $type: "color", $value: "{color.blue.600}" } },
+      brand: { primary: { $type: "color", $value: "{color.blue.600}" } },
     }),
   )
   const manifest = await buildManifest(loadSource(dir))
   const blue = manifest.primitivePalette.find(t => t.path === "color.blue.600")
   for (const theme of ["light", "dark"])
     assert.equal(
-      manifest.themes[theme]["--ads-brand-accent"],
+      manifest.themes[theme]["--ads-brand-primary"],
       blue.value,
       theme,
     )
@@ -213,7 +264,7 @@ test("a component token ships as a var() of its semantic token and follows the t
   const [{ contents }] = await buildTokensCSS(source.document)
   assert.match(
     contents,
-    /^\s*--ads-button-bg: var\(--ads-color-accent-default\);$/m,
+    /^\s*--ads-button-bg: var\(--ads-color-surface-primary-default\);$/m,
   )
   assert.doesNotMatch(contents, /--ads-primitive-/)
   // Redeclared under the dark selector too, so a theme set below the root
@@ -222,7 +273,7 @@ test("a component token ships as a var() of its semantic token and follows the t
   const dark = contents.split('[data-theme="dark"]')[1]
   assert.match(
     dark,
-    /^\s*--ads-button-bg: var\(--ads-color-accent-default\);$/m,
+    /^\s*--ads-button-bg: var\(--ads-color-surface-primary-default\);$/m,
   )
 })
 
@@ -235,7 +286,7 @@ test("the manifest gives a component token its semantic token's value in each th
   for (const theme of ["light", "dark"])
     assert.equal(
       manifest.themes[theme]["--ads-button-bg"],
-      manifest.themes[theme]["--ads-color-accent-default"],
+      manifest.themes[theme]["--ads-color-surface-primary-default"],
       theme,
     )
   assert.notEqual(

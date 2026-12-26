@@ -66,7 +66,7 @@ builds the Storybook and then removes itself, its CI check, the create command a
 `CLAUDE.md`'s pointer to the fleet's shared build rules; without it both are removed. Nothing is committed: read the diff, then commit.
 
 Then open Claude Code in the new folder and run `/setup-system`. It asks what
-the system is for, how other projects get it, its fonts and accent color, and
+the system is for, how other projects get it, its fonts and brand color, and
 which of the template's examples and decision records to keep; then it
 rewrites the docs that still describe the template, sets the brand tokens,
 runs `npm run verify` and the Storybook build, and deletes itself. It commits
@@ -91,19 +91,22 @@ the folder.
 
 ## Tokens
 
-- `tokens/json/primitives/` holds literal values (a neutral ramp, one accent
-  ramp, a space scale, two font families, a type scale, radii, durations). A
-  component never uses a primitive.
-- `tokens/json/semantics/` aliases primitives by role (`color.bg.canvas`,
+- `tokens/json/primitives/` holds literal values (a neutral ramp, one brand
+  ramp, a spacing scale, two font families, a type scale, radii, durations). Each is
+  named for its value (`spacing.16`, `radius.8`). A component never uses a
+  primitive.
+- `tokens/json/semantics/` aliases primitives by role (`color.bg.default`,
   `inset.md`, `font-size.lg`). Colors carry a `light` and a `dark` mode. This
   is the tier a component uses.
 - `tokens/json/components/` is optional, and ships empty. A component token
   belongs to one component: one file per component (`badge.json`), ids that
   start with its name (`badge.bg`), each `$value` exactly one alias of a
-  semantic token (`"{color.accent.default}"`). The build stops on a literal,
+  semantic token (`"{color.surface.primary.default}"`). The build stops on a literal,
   an alias of a primitive or of another component token, a `$extensions.mode`
   of its own, an id that does not start with its file's name, or a file named
   for a primitive or semantic group (`color.json`).
+- Each tier can hold folders of its own, read to any depth. The build stops on
+  a token that two files define, and names both.
 - `npm run build:tokens` writes `tokens/css/tokens.css`: every semantic token
   as `--ads-<id>`, light values on `:root` and dark ones under
   `[data-theme="dark"]`, with every primitive inlined and dropped. A component
@@ -118,7 +121,7 @@ them as-is.
 
 When to add a component token: when one component needs a name of its own
 that a theme or a brand will change apart from the semantic layer (a badge
-whose background will move off the accent). Otherwise the component binds the
+whose background will move off the brand color). Otherwise the component binds the
 semantic token directly, as the three examples do. Its stylesheet uses
 `var(--ads-badge-bg)` and its contract binds `badge.bg`. A component token
 exists only for its component, so one that no component stylesheet uses fails

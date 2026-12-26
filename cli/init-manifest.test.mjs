@@ -662,7 +662,7 @@ test("#119 a semantic token added after the token build is listed as a warning, 
   assert.equal(build.status, 0, build.stderr)
   const file = path.join(cwd, "tokens/json/semantics/shape.json")
   const shape = JSON.parse(readFileSync(file, "utf8"))
-  shape.radius.xl = { $type: "dimension", $value: "{radius.full}" }
+  shape.radius.xl = { $type: "dimension", $value: "{radius.9999}" }
   writeFileSync(file, `${JSON.stringify(shape, null, 2)}\n`)
 
   const findings = audit(cwd)

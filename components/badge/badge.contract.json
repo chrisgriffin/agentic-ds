@@ -34,10 +34,10 @@
     "root": {
       "base": {
         "borderRadius": {
-          "token": "radius.pill"
+          "token": "radius.full"
         },
         "background": {
-          "token": "color.bg.muted"
+          "token": "color.surface.muted"
         },
         "color": {
           "token": "color.fg.default"
@@ -60,7 +60,7 @@
           "token": "font-weight.medium"
         },
         "lineHeight": {
-          "token": "line-height.tight"
+          "token": "line-height.flat"
         }
       },
       "variants": [
@@ -69,10 +69,10 @@
             "tone": "accent"
           },
           "background": {
-            "token": "color.accent.subtle"
+            "token": "color.surface.primary.subtle"
           },
           "color": {
-            "token": "color.accent.default"
+            "token": "color.fg.primary.default"
           }
         },
         {
@@ -80,7 +80,7 @@
             "tone": "success"
           },
           "color": {
-            "token": "color.success.default"
+            "token": "color.fg.success.default"
           }
         },
         {
@@ -88,7 +88,7 @@
             "tone": "danger"
           },
           "color": {
-            "token": "color.danger.default"
+            "token": "color.fg.error.default"
           }
         }
       ]
