@@ -4,10 +4,11 @@
 // variant is checked with no edit to this file; the colors are the build
 // manifest's, the values the CSS ships.
 import assert from "node:assert/strict"
-import { readdirSync, readFileSync } from "node:fs"
+import { readFileSync } from "node:fs"
 import { test } from "node:test"
 
 import manifest from "./build-manifest.mjs"
+import { COMPONENTS, parseRules, stylesheets } from "./component-rules.mjs"
 import { COMPONENT_IDS, document, PREFIX } from "./source.mjs"
 
 const MIN = 4.5
@@ -15,51 +16,6 @@ const PAGE = "--ads-color-bg-default"
 // The brand color, by any of its roles: used as text, it is checked on the
 // page too, where an outline or ghost control sets it.
 const BRAND = /^--ads-color-(fg|surface|border)-primary-/
-const COMPONENTS = new URL("../../components/", import.meta.url)
-
-// A component stylesheet as rules: a top-level `.class`, and its nested
-// `&:state` blocks. Anything else throws, so a selector this reader does not
-// model fails loudly instead of leaving its pairs unchecked.
-function parseRules(css) {
-  const rules = []
-  const stack = []
-  let text = ""
-  const declare = () => {
-    const decl = text.trim()
-    text = ""
-    if (!decl) return
-    const at = decl.indexOf(":")
-    const rule = stack.at(-1)
-    if (!rule || at < 0) throw new Error(`contrast: cannot read "${decl}"`)
-    rule.decls[decl.slice(0, at).trim()] = decl.slice(at + 1).trim()
-  }
-  for (const ch of css.replace(/\/\*[\s\S]*?\*\//g, "")) {
-    if (ch === "{") {
-      const selector = text.trim()
-      text = ""
-      const parent = stack.at(-1)
-      const decls = {}
-      // A nested list (`&:hover, &:active`) is one rule per state, sharing
-      // its declarations.
-      const group = (parent ? selector.split(",") : [selector]).map(s => {
-        const top = !parent && /^\.([\w-]+)$/.exec(s.trim())
-        const nested = parent && !parent.state && /^&:([\w-]+)$/.exec(s.trim())
-        if (!top && !nested)
-          throw new Error(`contrast: cannot model selector "${selector}"`)
-        return top
-          ? { cls: top[1], state: null, decls }
-          : { cls: parent.cls, state: nested[1], decls }
-      })
-      rules.push(...group)
-      stack.push(group[0])
-    } else if (ch === ";") declare()
-    else if (ch === "}") {
-      declare()
-      stack.pop()
-    } else text += ch
-  }
-  return rules
-}
 
 // A component token (#120) as the semantic token it aliases, so the brand
 // check below sees `--ads-link-fg` as the brand color it is.
@@ -147,10 +103,6 @@ const ratio = (a, b) => {
   const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x)
   return (hi + 0.05) / (lo + 0.05)
 }
-
-const stylesheets = readdirSync(COMPONENTS, { recursive: true })
-  .filter(f => f.endsWith(".module.css"))
-  .sort()
 
 test("#60 every component text pair reaches 4.5:1 in both themes", () => {
   const failures = []

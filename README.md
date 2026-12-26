@@ -166,16 +166,19 @@ Three examples under `components/`, each a directory of the same seven files:
 | Component | What it shows                                                                                    |
 | --------- | ------------------------------------------------------------------------------------------------ |
 | `badge`   | The minimal component, the one to copy.                                                          |
-| `button`  | Enum props with defaults, an icon slot, and a design-only `state` axis the code must not carry.  |
+| `button`  | Enum props with defaults, an icon slot, and a design-only `state` axis: tokens bound per state.  |
 | `card`    | Composition: `Card` and `Card.Header` are two contracts in one directory, each against its file. |
 
 A **contract** (`*.contract.json`) is the source of truth for a component: its
 props, its element structure and the tokens its styles bind. `npm run
 drift:verify` runs [design-delta](https://github.com/chrisgriffin/design-delta)
 over `design-delta.json` and fails when the code or a stylesheet disagrees with
-a contract, or when a component has no contract: `design-delta.json` raises
-`coverage/uncontracted-component` to `error`, and
-`test-utils/contract-coverage.test.ts` holds it there. Styles use only
+a contract, or when a component has no contract: `design-delta.json` raises to
+`error` each rule for a prop, a token or a literal the contract does not name,
+and for a component or a state the engine could not compare, and
+`test-utils/contract-coverage.test.ts` holds them there. That test also fails on
+a token a component stylesheet binds that no contract is compared with, and
+`tokens/scripts/focus-ring.test.mjs` on a focusable element with no focus ring. Styles use only
 `--ads-*` custom properties; Stylelint refuses a literal where a token belongs.
 
 ### Comparing with Figma
