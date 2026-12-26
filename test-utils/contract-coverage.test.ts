@@ -281,11 +281,6 @@ const DRIFT: [string, string, Edit][] = [
     css(`padding-block: ${probeVar(1)}`, "padding-block: 5px"),
   ],
   [
-    "a class the stylesheet does not have",
-    "styles/element-unmapped",
-    css(".probe {", ".prode {"),
-  ],
-  [
     "a stylesheet the contract does not name",
     "styles/styling-unread",
     {
@@ -307,69 +302,99 @@ test("each drift from a contract is an error, which fails the gate, and no drift
   expect(errors.filter(e => e.startsWith(`probe${DRIFT.length} `))).toEqual([])
 }, 60_000)
 
-// The style properties a contract has a field for, read from the engine's own
-// schema, so a field it gains is checked here with no edit. Its `inset` covers
-// the four physical edges too.
-const FIELDS = Object.keys(
-  (
-    JSON.parse(
-      readFileSync(
-        join(ROOT, "node_modules/design-delta/schema/contract.schema.json"),
-        "utf8",
-      ),
-    ) as { $defs: { styleProps: { properties: object } } }
-  ).$defs.styleProps.properties,
-).map(field => field.replace(/[A-Z]/g, c => `-${c.toLowerCase()}`))
-const hasField = (property: string) =>
-  /^(top|right|bottom|left)$/.test(property) ||
-  FIELDS.some(
-    field =>
-      property === field ||
-      property.startsWith(`${field}-`) ||
-      property.endsWith(`-${field}`),
-  )
+// The CSS properties the engine reads for a contract's style fields. One it has
+// no field for (`outline-color`, `border-bottom-color`) is left out: no contract
+// could bind it.
+const EDGE = "(-(block|inline)(-(start|end))?)?"
+const PHYSICAL = "top|right|bottom|left"
+const READ = new RegExp(
+  `^(${[
+    `(padding|margin)(${EDGE}|-(${PHYSICAL}))`,
+    `inset${EDGE}|${PHYSICAL}`,
+    `border(${EDGE}-width|(-(start|end)-(start|end))?-radius|-color)?`,
+    "background(-color)?|color|((row|column)-)?gap|max-width",
+    "font(-(family|size|weight))?|line-height",
+  ].join("|")})$`,
+)
+// The states it can bind, each under `when: { state }`. A rule for any other
+// (`:focus-within`) is left out the same way.
+const STATES = /^&:(hover|active|focus|focus-visible|disabled|checked)$/
+
+/** `css` with no comments, and a nested rule per selector of a list. */
+const oneRulePerState = (css: string) =>
+  css
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/(&:[^{};]+)\{([^{}]*)\}/g, (_, selectors: string, body: string) =>
+      selectors
+        .split(",")
+        .map(selector => selector.trim())
+        .map(selector =>
+          STATES.test(selector) ? `${selector} {${body}}` : `${selector} {}`,
+        )
+        .join("\n"),
+    )
 
 /**
- * Each token a component stylesheet in `project` binds, for a property a
- * contract has a field for, that the engine never compares: every one is
- * swapped for a name no token has, and a compared one comes back in a finding.
+ * What the engine passes over in `project`: each token a component stylesheet
+ * binds where a contract could, that is never compared (every one is swapped
+ * for a name no token has, and a compared one comes back in a finding), and
+ * each element a contract gives styles that has no class to compare them with.
  */
 const unread = () => {
   const swapped = new Map<string, string>()
+  const styled = new Set<string>()
   const root = join(project, "components")
   for (const file of readdirSync(root, { recursive: true, encoding: "utf8" })) {
+    if (file.endsWith(".contract.json")) {
+      const { id, styles = {} } = JSON.parse(
+        readFileSync(join(root, file), "utf8"),
+      ) as { id: string; styles?: object }
+      for (const element of Object.keys(styles)) styled.add(`${id}.${element}`)
+    }
     if (!file.endsWith(".module.css")) continue
     const source = readFileSync(join(root, file), "utf8")
     writeFileSync(
       join(root, file),
-      source
-        .replace(/\/\*[\s\S]*?\*\//g, "")
-        .replace(
-          /([\w-]+)(\s*:\s*)([^;{}]+)/g,
-          (declaration, property: string, colon: string, value: string) =>
-            hasField(property)
-              ? property +
-                colon +
-                value.replace(/--[\w-]+/g, name => {
-                  const swap = `${cssVarPrefix}unread-${swapped.size}`
-                  swapped.set(swap, `${file}: ${property}: ${name}`)
-                  return swap
-                })
-              : declaration,
-        ),
+      oneRulePerState(source).replace(
+        /([\w-]+)(\s*:\s*)([^;{}]+)/g,
+        (declaration, property: string, colon: string, value: string) =>
+          READ.test(property)
+            ? property +
+              colon +
+              value.replace(/--[\w-]+/g, name => {
+                const swap = `${cssVarPrefix}unread-${swapped.size}`
+                swapped.set(swap, `${file}: ${property}: ${name}`)
+                return swap
+              })
+            : declaration,
+      ),
     )
   }
-  for (const { data } of auditProject())
+  const findings = auditProject()
+  for (const { data } of findings)
     for (const name of [
       ...(data?.mismatches ?? []).map(slot => slot.foundVar),
       ...(data?.vars ?? []),
     ])
       swapped.delete(name)
-  return [...swapped.values()]
+  return [
+    ...swapped.values(),
+    ...findings
+      .filter(f => f.ruleId === "styles/element-unmapped")
+      .filter(f => styled.has(f.entity))
+      .map(f => `${f.entity}: no class`),
+  ]
 }
 
-// The last four are what the engine passes over in silence, which only this
-// finds: the components' own bindings must not be among them.
+/** A second element with no class of its own, `styles` opening as given. */
+const label = (styles: string): Edit => ({
+  file: "contract.json",
+  from: '"content":{"$prop":"children"}}},"styles":{',
+  to: `"children":["label"]},"label":{"type":"text","element":"span"}},${styles}`,
+})
+
+// The engine passes over probes 1 to 6 in silence, or as a note, and only this
+// finds them: the components' own bindings must not be among them.
 test("#141 #142 the engine compares every token a component stylesheet binds", () => {
   const step1 = `padding-block: ${probeVar(1)}`
   writeProbes([
@@ -381,6 +406,19 @@ test("#141 #142 the engine compares every token a component stylesheet binds", (
     css(step1, `padding-block: calc(${probeVar(1)} * 2)`),
     css("&:hover", `&:active { gap: ${probeVar(1)}; }\n\n  &:hover`),
     css(".lg {", `.rogue { top: ${probeVar(1)}; }\n\n.lg {`),
+    css("&:hover {", "&:hover, &:active {"),
+    label('"styles":{"label":{"base":{"gap":{"token":"probe.s1"}}},'),
+    // What no contract could bind, or need not: none of these is reported.
+    label('"styles":{'),
+    css(
+      ".lg {",
+      `.probe {
+  &:focus-visible { outline: solid; outline-color: ${probeVar(1)}; }
+  &:focus-within { padding-block: ${probeVar(3)}; }
+}
+
+.lg {`,
+    ),
   ])
   const found = unread()
   const ofProbe = (entry: string) => /^probe\d/.test(entry)
@@ -390,6 +428,8 @@ test("#141 #142 the engine compares every token a component stylesheet binds", (
     `probe2/probe2.module.css: padding-block: ${cssVarPrefix}probe-s1`,
     `probe3/probe3.module.css: gap: ${cssVarPrefix}probe-s1`,
     `probe4/probe4.module.css: top: ${cssVarPrefix}probe-s1`,
+    `probe5/probe5.module.css: padding-block: ${cssVarPrefix}probe-s2`,
+    "probe6.label: no class",
   ])
   expect(
     found.filter(entry => !ofProbe(entry)),

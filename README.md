@@ -175,7 +175,7 @@ drift:verify` runs [design-delta](https://github.com/chrisgriffin/design-delta)
 over `design-delta.json` and fails when the code or a stylesheet disagrees with
 a contract, or when a component has no contract: `design-delta.json` raises to
 `error` each rule for a prop, a token or a literal the contract does not name,
-and for a component, an element or a state the engine could not compare, and
+and for a component or a state the engine could not compare, and
 `test-utils/contract-coverage.test.ts` holds them there. That test also fails on
 a token a component stylesheet binds that no contract is compared with, and
 `tokens/scripts/focus-ring.test.mjs` on a focusable element with no focus ring. Styles use only

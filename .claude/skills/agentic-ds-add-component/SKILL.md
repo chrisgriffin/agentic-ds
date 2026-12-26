@@ -35,8 +35,8 @@ Finish `<name>.contract.json` before the code:
 - `props`: every prop with its type; an enum lists its `values` and `default`.
   An axis that exists only in the design (a hover state drawn as a variant)
   is marked `"code": "none"` and never becomes a prop. Name a state's value for
-  its pseudo-class (`hover`, `active`, `focus-visible`, `disabled`), so the gate
-  can find its rule.
+  its pseudo-class (`hover`, `active`, `focus`, `focus-visible`, `disabled`,
+  `checked`: the ones a contract can bind), so the gate can find its rule.
 - `anatomy`: each element, its `element` and the `codeClass` its stylesheet
   uses.
 - `styles`: every visual property bound to a semantic token by its dot id
@@ -59,7 +59,7 @@ Finish `<name>.contract.json` before the code:
   shorthand of several values as its longhands (`padding-block` and
   `padding-inline`, `border-width` and `border-color`): the gate compares one
   token at a time. A focusable element has a `&:focus-visible` rule with an
-  outline from tokens. Write only
+  outline in a color token. Write only
   top-level `.class` rules and their nested `&:state` blocks:
   `tokens/scripts/contrast.test.mjs` reads text pairs from that shape and
   throws on any other selector.

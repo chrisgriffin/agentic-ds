@@ -6,6 +6,7 @@ import assert from "node:assert/strict"
 import { readdirSync, readFileSync } from "node:fs"
 import { test } from "node:test"
 
+import manifest from "./build-manifest.mjs"
 import { COMPONENTS, parseRules } from "./component-rules.mjs"
 
 const FOCUSABLE = new Set([
@@ -17,29 +18,85 @@ const FOCUSABLE = new Set([
   "textarea",
 ])
 
-const DRAWN = /\b(auto|solid|dashed|dotted|double)\b/
+// Every color token, a component's own (#120) included.
+const COLORS = new Set(Object.keys(manifest.themes.light))
 
-/** The names of `contract`'s focusable elements `css` gives no focus ring. */
+const OUTLINE = ["outline", "outline-style", "outline-color", "outline-width"]
+
+/** True when `decls` draw a ring, false when they take one away, else null. */
+function ring(decls) {
+  const set = OUTLINE.map(name => decls[name]).filter(Boolean)
+  if (!set.length) return null
+  const literal = set.join(" ").replace(/var\([^()]*\)/g, "")
+  if (/\b(none|hidden|transparent)\b|(^|\s)0/.test(literal)) return false
+  const names = set.join(" ").match(/--[\w-]+/g) ?? []
+  const styled = /\b(auto|solid|dashed|dotted|double)\b/.test(literal)
+  return (styled && names.some(name => COLORS.has(name))) || null
+}
+
+/** The trees a component renders: its anatomy, and each `$variants` override. */
+function trees({ anatomy = {} }) {
+  // A key that is not a node: `_comment`, `$variants`, a variant's `when`.
+  const nodes = map =>
+    Object.entries(map).filter(([key]) => !/^[_$]|^when$/.test(key))
+  const base = Object.fromEntries(nodes(anatomy))
+  return [
+    base,
+    ...Object.values(anatomy.$variants ?? {}).map(override => ({
+      ...base,
+      ...Object.fromEntries(
+        nodes(override).map(([name, node]) => [
+          name,
+          { ...base[name], ...node },
+        ]),
+      ),
+    })),
+  ]
+}
+
+/**
+ * What `css` leaves with no focus ring: each focusable element of `contract`,
+ * and each class whose own state takes the ring away, as `.class`.
+ */
 function withoutRing(contract, css) {
-  const ringed = new Set()
-  for (const { cls, state, decls } of parseRules(css)) {
-    const {
-      outline = "",
-      "outline-style": style = outline,
-      "outline-color": color = outline,
-    } = decls
-    if (!color.includes("var(") || !DRAWN.test(style)) continue
-    // A wrapper that shows its field's focus rings every element inside it.
-    if (state === "focus-within") return []
-    if (state === "focus-visible") ringed.add(cls)
+  const rules = parseRules(css)
+  const classes = [...new Set(rules.map(rule => rule.cls))]
+  const own = new Map()
+  const within = new Map()
+  // In source order, so of two rules on one class the later one stands.
+  for (const { cls, state, decls } of rules) {
+    const drawn = ring(decls)
+    if (!state || drawn === null) continue
+    if (state === "focus-within") within.set(cls, drawn)
+    else if (state === "focus-visible" || !drawn) own.set(cls, drawn)
   }
-  return Object.entries(contract.anatomy ?? {})
-    .filter(
-      ([, node]) =>
-        FOCUSABLE.has(node.element) || node.attributes?.tabindex === "0",
+  // The class the engine maps an element to.
+  const classOf = (name, node) =>
+    node.codeClass ??
+    (name === "root" && classes.length === 1 ? classes[0] : name)
+
+  const missing = new Set()
+  const elements = new Set()
+  for (const tree of trees(contract)) {
+    const visit = (name, ringed) => {
+      const node = tree[name]
+      const cls = classOf(name, node)
+      elements.add(cls)
+      const reached =
+        FOCUSABLE.has(node.element) || node.attributes?.tabindex === "0"
+      if (reached && !ringed && !own.get(cls)) missing.add(name)
+      for (const child of node.children ?? [])
+        visit(child, ringed || within.get(cls) === true)
+    }
+    const nested = new Set(
+      Object.values(tree).flatMap(node => node.children ?? []),
     )
-    .filter(([name, node]) => !ringed.has(node.codeClass ?? name))
-    .map(([name]) => name)
+    for (const name of Object.keys(tree))
+      if (!nested.has(name)) visit(name, false)
+  }
+  for (const [cls, drawn] of own)
+    if (!drawn && !elements.has(cls)) missing.add(`.${cls}`)
+  return [...missing]
 }
 
 test("#143 every focusable element of a component has a focus ring", () => {
@@ -49,9 +106,11 @@ test("#143 every focusable element of a component has a focus ring", () => {
       const contract = JSON.parse(
         readFileSync(new URL(file, COMPONENTS), "utf8"),
       )
-      const { styles } = contract.sources.code
-      const css = styles
-        ? readFileSync(new URL(`../${styles}`, COMPONENTS), "utf8")
+      // A contract with no code yet is a plan, not a component.
+      const code = contract.sources?.code
+      if (!code) return []
+      const css = code.styles
+        ? readFileSync(new URL(`../${code.styles}`, COMPONENTS), "utf8")
         : ""
       return withoutRing(contract, css).map(name => `${file}: ${name}`)
     })
@@ -62,35 +121,77 @@ test("#143 every focusable element of a component has a focus ring", () => {
   )
 })
 
-test("#143 a ring removed, set to none, or on another class is missing", () => {
+const COLOR = "var(--ads-color-focus-ring-color)"
+const RING = `&:focus-visible { outline: 2px solid ${COLOR}; }`
+const NONE = "&:focus-visible { outline: none; }"
+
+for (const [title, css, missing] of [
+  ["a ring on each", `.button { ${RING} } .tab { ${RING} }`, []],
+  [
+    "a ring in longhands",
+    `.button { &:focus-visible { outline-width: 2px; outline-style: solid; outline-color: ${COLOR}; } } .tab { ${RING} }`,
+    [],
+  ],
+  ["no ring", `.button { color: var(--fg); } .tab { ${RING} }`, ["root"]],
+  ["a ring on another class", `.icon { ${RING} }`, ["root", "tab"]],
+  ["a ring set to none", `.button { ${NONE} } .tab { ${RING} }`, ["root"]],
+  [
+    "a ring with no style, which draws nothing",
+    `.button { &:focus-visible { outline-color: ${COLOR}; } } .tab { ${RING} }`,
+    ["root"],
+  ],
+  [
+    "a transparent ring with a token's width",
+    `.button { &:focus-visible { outline: var(--ads-border-width-medium) solid transparent; } } .tab { ${RING} }`,
+    ["root"],
+  ],
+  [
+    "a ring whose only token is its width",
+    `.button { &:focus-visible { outline: var(--ads-border-width-medium) solid; } } .tab { ${RING} }`,
+    ["root"],
+  ],
+  [
+    "a variant that takes the ring away",
+    `.button { ${RING} } .tab { ${RING} } .ghost { ${NONE} }`,
+    [".ghost"],
+  ],
+  [
+    "a later rule that takes it away",
+    `.button { ${RING} &:hover { outline: none; } } .tab { ${RING} }`,
+    ["root"],
+  ],
+  [
+    ":focus cleared before :focus-visible draws",
+    `.button { &:focus { outline: none; } ${RING} } .tab { ${RING} }`,
+    [],
+  ],
+  [
+    "a :focus-within ring on a wrapper covers what it holds, and only that",
+    `.field { &:focus-within { outline: 2px solid ${COLOR}; } }`,
+    ["root"],
+  ],
+])
+  test(`#143 focus ring: ${title}`, () => {
+    const contract = {
+      anatomy: {
+        _comment: "a comment",
+        root: { element: "button", codeClass: "button" },
+        icon: { element: "span", codeClass: "icon" },
+        field: { element: "div", codeClass: "field", children: ["tab"] },
+        tab: { element: "div", attributes: { tabindex: "0" } },
+      },
+    }
+    assert.deepEqual(withoutRing(contract, css), missing)
+  })
+
+test("#143 focus ring: every tree a component renders, by the class each maps to", () => {
   const contract = {
     anatomy: {
-      root: { element: "button", codeClass: "button" },
-      icon: { element: "span", codeClass: "icon" },
-      tab: { element: "div", attributes: { tabindex: "0" } },
+      root: { element: "div" },
+      $variants: { asLink: { when: "href is set", root: { element: "a" } } },
     },
   }
-  const ring = "&:focus-visible { outline: 2px solid var(--ring); }"
-  const rings = css => withoutRing(contract, css)
-  assert.deepEqual(rings(`.button { ${ring} } .tab { ${ring} }`), [])
-  assert.deepEqual(rings(`.button { color: var(--fg); } .tab { ${ring} }`), [
-    "root",
-  ])
-  assert.deepEqual(rings(`.icon { ${ring} }`), ["root", "tab"])
-  assert.deepEqual(
-    rings(`.button { &:focus-visible { outline: none; } } .tab { ${ring} }`),
-    ["root"],
-  )
-  // A color with no style draws nothing: `outline-style` starts as `none`.
-  assert.deepEqual(
-    rings(".tab { &:focus-within { outline-color: var(--ring); } }"),
-    ["root", "tab"],
-  )
-  assert.deepEqual(
-    rings(
-      ".tab { &:focus-within { outline-style: solid; outline-color: var(--ring); } }",
-    ),
-    [],
-  )
+  assert.deepEqual(withoutRing(contract, ".chip { color: red; }"), ["root"])
+  assert.deepEqual(withoutRing(contract, `.chip { ${RING} }`), [])
   assert.deepEqual(withoutRing({}, ""), [])
 })
