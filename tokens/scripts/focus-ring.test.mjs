@@ -1,7 +1,7 @@
 // The focus ring (#143), which no other check sees: axe reads the markup, a
 // contract has no field for an outline, and Stylelint only judges a value that
 // is there. Every element a contract says a keyboard can reach has a
-// `:focus-visible` rule that draws an outline from a token.
+// `:focus-visible` rule that draws an outline in a color token.
 import assert from "node:assert/strict"
 import { readdirSync, readFileSync } from "node:fs"
 import { test } from "node:test"
@@ -117,7 +117,7 @@ test("#143 every focusable element of a component has a focus ring", () => {
   assert.deepEqual(
     missing,
     [],
-    "a keyboard reaches these and nothing shows it: give each class a &:focus-visible rule with an outline from a token",
+    "a keyboard reaches these and nothing shows it: give each class a &:focus-visible rule with an outline in a color token",
   )
 })
 

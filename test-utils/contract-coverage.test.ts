@@ -123,21 +123,23 @@ const { cssVarPrefix } = (
 ).conventions
 const probeVar = (step: number) => `var(${cssVarPrefix}probe-s${step})`
 
-const probeFiles = (id: string) => ({
-  tsx: `import styles from "./${id}.module.css"
+const probeFiles = (id: string) => {
+  const name = id.replace("p", "P")
+  return {
+    tsx: `import styles from "./${id}.module.css"
 
-export interface ${id.replace("p", "P")}Props {
+export interface ${name}Props {
   children: string
   size?: "sm" | "lg"
 }
 
-export function ${id.replace("p", "P")}({ children, size = "sm" }: ${id.replace("p", "P")}Props) {
+export function ${name}({ children, size = "sm" }: ${name}Props) {
   return (
     <button className={[styles.probe, styles[size]].join(" ")}>{children}</button>
   )
 }
 `,
-  "module.css": `.probe {
+    "module.css": `.probe {
   padding-block: ${probeVar(1)};
   padding-inline: ${probeVar(2)};
 
@@ -150,52 +152,53 @@ export function ${id.replace("p", "P")}({ children, size = "sm" }: ${id.replace(
   padding-block: ${probeVar(3)};
 }
 `,
-  "contract.json": JSON.stringify({
-    id,
-    title: id.replace("p", "P"),
-    sources: {
-      code: {
-        path: `components/${id}/${id}.tsx`,
-        styles: `components/${id}/${id}.module.css`,
-      },
-    },
-    props: {
-      children: { type: "string" },
-      size: {
-        type: "enum",
-        values: ["sm", "lg"],
-        default: "sm",
-        required: false,
-      },
-      state: { type: "enum", values: ["resting", "hover"], code: "none" },
-    },
-    anatomy: {
-      root: {
-        type: "container",
-        element: "button",
-        codeClass: "probe",
-        content: { $prop: "children" },
-      },
-    },
-    styles: {
-      root: {
-        base: {
-          padding: {
-            block: { token: "probe.s1" },
-            inline: { token: "probe.s2" },
-          },
+    "contract.json": JSON.stringify({
+      id,
+      title: name,
+      sources: {
+        code: {
+          path: `components/${id}/${id}.tsx`,
+          styles: `components/${id}/${id}.module.css`,
         },
-        variants: [
-          { when: { size: "lg" }, padding: { block: { token: "probe.s3" } } },
-          {
-            when: { state: "hover" },
-            padding: { block: { token: "probe.s2" } },
-          },
-        ],
       },
-    },
-  }),
-})
+      props: {
+        children: { type: "string" },
+        size: {
+          type: "enum",
+          values: ["sm", "lg"],
+          default: "sm",
+          required: false,
+        },
+        state: { type: "enum", values: ["resting", "hover"], code: "none" },
+      },
+      anatomy: {
+        root: {
+          type: "container",
+          element: "button",
+          codeClass: "probe",
+          content: { $prop: "children" },
+        },
+      },
+      styles: {
+        root: {
+          base: {
+            padding: {
+              block: { token: "probe.s1" },
+              inline: { token: "probe.s2" },
+            },
+          },
+          variants: [
+            { when: { size: "lg" }, padding: { block: { token: "probe.s3" } } },
+            {
+              when: { state: "hover" },
+              padding: { block: { token: "probe.s2" } },
+            },
+          ],
+        },
+      },
+    }),
+  }
+}
 
 type Edit = {
   file: keyof ReturnType<typeof probeFiles>
