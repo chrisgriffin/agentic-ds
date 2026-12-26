@@ -12,6 +12,22 @@
         "importFrom": ["tokens/css/tokens.css"]
       }
     ],
+    "declaration-property-value-disallowed-list": [
+      {
+        "/^(?!content$)/": [
+          "/(^|[\\s(,*\\/+-])(?=[\\d.]*[1-9])[\\d.]+(px|r?em|r?ex|r?ch|r?cap|r?ic|r?lh|pt|pc|cm|mm|in|q|m?s)\\b/i",
+          "/(^|[\\s(,])#[\\da-f]{3,8}\\b/i",
+          "/\\b(rgba?|hsla?|hwb|(ok)?(lab|lch)|color|cubic-bezier)\\(/i",
+          "/\\b(calc|min|max|clamp)\\((?![\\s\\S]*(var\\(|%|\\dd?s?v[hw]))/i"
+        ],
+        "/^(transition|animation)/": [
+          "/(^|[\\s,])ease(-in)?(-out)?(?=[\\s,]|$)/i"
+        ]
+      },
+      {
+        "message": "Expected a token, var(--…), in place of a raw length, time, color or curve"
+      }
+    ],
     "scale-unlimited/declaration-strict-value": [
       [
         "/color$/",
@@ -21,57 +37,31 @@
         "font-size",
         "font-weight",
         "line-height",
-        "letter-spacing",
-        "word-spacing",
-        "text-indent",
         "/^border(-[a-z]+)*-radius$/",
-        "/^(margin|padding|inset)(-[a-z]+)*$/",
-        "top",
-        "right",
-        "bottom",
-        "left",
+        "/^(margin|padding)(-[a-z]+)*$/",
         "/gap$/",
-        "/^(border|outline)(-[a-z]+)*-width$/",
-        "outline-offset",
-        "/^((min|max)-)?(width|height|inline-size|block-size)$/",
-        "flex",
-        "flex-basis",
         "opacity",
         "z-index",
-        "/shadow$/",
         "/^(transition|animation)-(duration|delay|timing-function)$/"
       ],
       {
         "expandShorthand": true,
-        "ignoreFunctions": false,
         "ignoreValues": {
           "": [
             "0",
+            "0s",
+            "0ms",
             "auto",
             "inherit",
             "initial",
             "unset",
-            "revert",
             "none",
             "currentcolor",
             "transparent",
             "normal",
-            "fit-content",
-            "min-content",
-            "max-content",
-            "/^-?[\\d.]+(vh|vw|svh|dvh|%)$/",
-            "/^calc\\((var\\(--[\\w-]+\\)|[\\d.]+(vh|vw|svh|dvh|%)?|[-+*\\/() ])+\\)$/"
+            "/^-?[\\d.]+(vh|vw|svh|dvh|%)$/"
           ],
-          "flex": [
-            "inherit",
-            "initial",
-            "unset",
-            "revert",
-            "none",
-            "auto",
-            "/^[\\d.]+( [\\d.]+)?( (auto|[\\d.]+%?|var\\(--[\\w-]+\\)))?$/"
-          ],
-          "opacity": ["inherit", "initial", "unset", "revert", "0", "1"]
+          "opacity": ["0", "1", "inherit", "initial", "unset"]
         }
       }
     ],

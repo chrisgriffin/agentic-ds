@@ -29,8 +29,7 @@ const refused = async (declaration: string) => {
   return results.flatMap(result => result.warnings.map(w => w.rule))
 }
 
-const STRICT = "scale-unlimited/declaration-strict-value"
-
+// Every position of a value is read, not just a shorthand's first item.
 // #145 has the sizes, #217 the functions, `em` and the border widths.
 test.each([
   "color: rgb(255 0 0)",
@@ -42,12 +41,20 @@ test.each([
   `padding: calc(${TOKEN} + 3px)`,
   "font-size: clamp(1rem, 2vw, 3rem)",
   "width: min(100%, 300px)",
+  "color: var(--probe, #f00)",
+  "background: linear-gradient(#f00, #00f)",
+  "transform: translateY(2px)",
+  "z-index: calc(999)",
+  "font-weight: 700",
+  "line-height: 1.3",
   "font-size: 1.3em",
   "gap: 0.37em",
   "max-width: 40ch",
   "border-width: 3px",
   "border: 3px solid transparent",
   "border-top: 2px solid transparent",
+  `border-block: 3px solid ${TOKEN}`,
+  "border-inline-end: 1px solid #f00",
   "outline: 5px solid transparent",
   "outline-offset: 7px",
   "margin: -8px",
@@ -67,11 +74,13 @@ test.each([
   "text-shadow: 0 1px 2px #000",
   "transition: color 200ms",
   `transition: color ${TOKEN} cubic-bezier(0.1, 0, 0, 1)`,
+  `transition: color ${TOKEN} ${TOKEN}, opacity 200ms ${TOKEN}`,
+  `transition: color ${TOKEN} ${TOKEN}, opacity ${TOKEN} ease-out`,
   "animation: 350ms",
   "animation: spin 200ms",
   "animation-delay: 200ms",
 ])("#145 #217 Stylelint refuses %s", async declaration => {
-  expect(await refused(declaration)).toContain(STRICT)
+  expect(await refused(declaration)).not.toEqual([])
 })
 
 test.each([
@@ -86,6 +95,10 @@ test.each([
   "margin: 0 auto",
   `margin: calc(${TOKEN} * -1)`,
   `width: calc(100% - ${TOKEN})`,
+  `width: calc(\n    100% - ${TOKEN} -\n    ${TOKEN}\n  )`,
+  `width: min(100%, ${TOKEN})`,
+  `padding: max(${TOKEN}, env(safe-area-inset-top))`,
+  `color: color-mix(in srgb, ${TOKEN}, transparent 20%)`,
   "width: 100%",
   "width: fit-content",
   "height: 100dvh",
@@ -95,12 +108,18 @@ test.each([
   "border-radius: 50%",
   "flex: 1",
   "flex: 1 1 auto",
+  "flex: 0 0 50%",
+  "grid-template-columns: 1fr auto",
+  "transform: rotate(45deg)",
   `flex: 0 0 ${TOKEN}`,
   "line-height: normal",
   "opacity: 0",
   "opacity: 1",
   "z-index: auto",
   "box-shadow: none",
+  `box-shadow: 0 0 0 ${TOKEN} ${TOKEN}, 0 0 0 ${TOKEN} ${TOKEN}`,
+  "transition-delay: 0s",
+  "content: '3px #fff'",
   `transition: color ${TOKEN} ${TOKEN}`,
   `animation: spin ${TOKEN} ${TOKEN} infinite`,
   "animation: none",
@@ -109,15 +128,19 @@ test.each([
 })
 
 const eslint = new ESLint({ cwd: ROOT })
-const inline = async (style: string, file = "probe.tsx") => {
-  const [result] = await eslint.lintText(
-    `export const Probe = ({ style, size, look }) => <i style={${style}}>{size}{look}</i>\n`,
-    { filePath: join(ROOT, "components/badge", file) },
-  )
+const restricted = async (code: string, file = "probe.tsx") => {
+  const [result] = await eslint.lintText(code, {
+    filePath: join(ROOT, "components/badge", file),
+  })
   return result.messages
     .filter(m => m.ruleId === "no-restricted-syntax")
     .map(m => m.message)
 }
+const inline = (style: string, file?: string) =>
+  restricted(
+    `export const Probe = ({ style, size, look }) => <i style={${style}}>{size}{look}</i>\n`,
+    file,
+  )
 
 test.each([
   '{ padding: "3px" }',
@@ -128,6 +151,11 @@ test.each([
   `{ color: "${TOKEN.replace(")", ", red)")}" }`,
   `{ color: "${TOKEN}", margin: "4px" }`,
   '{ "--probe-size": "3px" }',
+  '{ "--probe-size": "3px" as string }',
+  '{ "--probe-size": `3px` }',
+  '{ "--probe-size": -3 }',
+  '{ "--probe-size": size ? "3px" : "4px" }',
+  '{ "--probe-color": size ? "#f00" : "rgb(1 2 3)" }',
   "{ ...look }",
   "look",
   "look as CSSProperties",
@@ -140,11 +168,24 @@ test.each([
   `{ color: "${TOKEN}" }`,
   `{ "--probe-color": "${TOKEN}" } as CSSProperties`,
   // A value only the code knows reaches the stylesheet as a custom property.
-  '{ "--probe-progress": `${size}%` } as CSSProperties',
+  '{ "--probe-progress": `${size * 100}%` } as CSSProperties',
   "style",
   `{ ...style, color: "${TOKEN}" }`,
 ])("#144 ESLint allows an inline style of %s", async style => {
   expect(await inline(style)).toEqual([])
+})
+
+test("#144 a `style` built in the component is not the caller's", async () => {
+  expect(
+    await restricted(
+      'export function Probe() { const style = { padding: "3px" }; return <i style={style} /> }',
+    ),
+  ).not.toEqual([])
+  expect(
+    await restricted(
+      'export const Probe = ({ style = { padding: "3px" } }) => <i style={style} />',
+    ),
+  ).not.toEqual([])
 })
 
 test("#144 a story or a test may lay itself out", async () => {

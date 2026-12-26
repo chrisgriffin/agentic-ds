@@ -179,8 +179,8 @@ and for a component or a state the engine could not compare, and
 `test-utils/contract-coverage.test.ts` holds them there. That test also fails on
 a token a component stylesheet binds that no contract is compared with, and
 `tokens/scripts/focus-ring.test.mjs` on a focusable element with no focus ring. Styles use only
-`--ads-*` custom properties; Stylelint refuses a literal where a token belongs, a
-size or one inside `calc()` included, and ESLint does the same for an inline
+`--ads-*` custom properties; Stylelint refuses a literal where a token belongs, in any
+property, and ESLint does the same for an inline
 `style`.
 
 ### Comparing with Figma
