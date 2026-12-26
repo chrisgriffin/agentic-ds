@@ -27,7 +27,7 @@ The contract declares the props, the element structure and the tokens the styles
 
 ### Storybook
 
-`.storybook/` runs Storybook on Vite with docs, an accessibility panel (`@storybook/addon-a11y`, which shows findings and fails nothing; the gate's accessibility checks are each component's axe test and, for text contrast, which jsdom cannot measure, `tokens/scripts/contrast.test.mjs`) and a theme toggle that sets `data-theme` on the root. `main.ts` inlines the token manifest and `design-delta audit --json` at start, so the two system pages under `.storybook/pages/` (Tokens, Design Drift) render what the build and the gate already compute. `npm run build-storybook` writes `storybook-static/`, which `deploy-pages.yml` publishes to GitHub Pages on every push to `main`.
+`.storybook/` runs Storybook on Vite with docs, an accessibility panel (`@storybook/addon-a11y`, which shows findings and fails nothing; the gate's accessibility checks are each component's axe test and, for text contrast, which jsdom cannot measure, `tokens/scripts/contrast.test.mjs`) and a theme toggle that sets `data-theme` on the root, which `docs-container.tsx` follows to draw the docs pages in the same theme. `main.ts` inlines the token manifest and `design-delta audit --json` at start, so the two system pages under `.storybook/pages/` (Tokens, Design Drift) render what the build and the gate already compute. `npm run build-storybook` writes `storybook-static/`, which `deploy-pages.yml` publishes to GitHub Pages on every push to `main`.
 
 ### The agent layer
 

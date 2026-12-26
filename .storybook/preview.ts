@@ -2,6 +2,8 @@ import type { Preview } from "@storybook/react-vite"
 import { withThemeByDataAttribute } from "@storybook/addon-themes"
 
 import "../tokens/css/tokens.css"
+import "./docs.css"
+import { DocsContainer } from "./docs-container"
 
 const preview: Preview = {
   decorators: [
@@ -14,6 +16,7 @@ const preview: Preview = {
     }),
   ],
   parameters: {
+    docs: { container: DocsContainer },
     options: {
       storySort: { order: ["Tokens", "Design Drift", "Components"] },
     },
