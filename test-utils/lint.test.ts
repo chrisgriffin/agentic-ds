@@ -79,6 +79,18 @@ test.each([
   "animation: 350ms",
   "animation: spin 200ms",
   "animation-delay: 200ms",
+  `transition: color ${TOKEN} ${TOKEN}, opacity ${TOKEN} linear`,
+  "transition-timing-function: steps(4)",
+  "transition-timing-function: step-start",
+  "transition-timing-function: linear",
+  `transition: color ${TOKEN} ${TOKEN}, opacity ${TOKEN} linear(0, 0.5, 1)`,
+  `animation: spin ${TOKEN} step-end infinite`,
+  "animation-timing-function: ease",
+  "border-width: medium",
+  "border: thin solid transparent",
+  `border-top: thick solid ${TOKEN}`,
+  "outline: medium solid transparent",
+  "outline-width: thin",
 ])("#145 #217 Stylelint refuses %s", async declaration => {
   expect(await refused(declaration)).not.toEqual([])
 })
@@ -123,6 +135,8 @@ test.each([
   `transition: color ${TOKEN} ${TOKEN}`,
   `animation: spin ${TOKEN} ${TOKEN} infinite`,
   "animation: none",
+  `background: linear-gradient(${TOKEN}, ${TOKEN})`,
+  "border-style: solid",
 ])("Stylelint allows %s", async declaration => {
   expect(await refused(declaration)).toEqual([])
 })
@@ -160,6 +174,14 @@ test.each([
   "look",
   "look as CSSProperties",
   '{ "--probe-size": size, padding: "3px" } as CSSProperties',
+  '{ color: "var(--probe-nope)" }',
+  '{ "--probe-color": "var(--probe-nope)" }',
+  '{ "--probe-color": size ? "red" : "blue" }',
+  '{ "--probe-color": size && "red" }',
+  '{ "--probe-border": `${size}px solid red` }',
+  '{ "--probe-border": `solid ${size}px` }',
+  '{ "--probe-color": `${size}red` }',
+  `{ "--probe-color": size ? "${TOKEN}" : "red" }`,
 ])("#144 ESLint refuses an inline style of %s", async style => {
   expect(await inline(style)).not.toEqual([])
 })
@@ -171,21 +193,35 @@ test.each([
   '{ "--probe-progress": `${size * 100}%` } as CSSProperties',
   "style",
   `{ ...style, color: "${TOKEN}" }`,
+  `{ "--probe-color": size ? "${TOKEN}" : "${TOKEN}" }`,
+  '{ "--probe-inset": `${size}px ${size * 2}px` }',
+  '{ "--probe-ratio": look === "wide" ? size * 2 : size }',
+  '{ "--probe-label": String(size) }',
 ])("#144 ESLint allows an inline style of %s", async style => {
   expect(await inline(style)).toEqual([])
 })
 
-test("#144 a `style` built in the component is not the caller's", async () => {
+test.each([
+  'export function Probe() { const style = { padding: "3px" }; return <i style={style} /> }',
+  'export const Probe = ({ style = { padding: "3px" } }) => <i style={style} />',
+  'const BASE = { padding: "3px" }\nexport const Probe = ({ style = BASE }) => <i style={style} />',
+  'export const Probe = ({ style }) => { style = { padding: "3px" }; return <i style={style} /> }',
+  'export const Probe = () => <i {...{ style: { padding: "3px" } }} />',
+  'const props = { "style": { padding: "3px" } }\nexport const Probe = () => <i {...props} />',
+  'export const Probe = () => createElement("i", { style: { padding: "3px" } })',
+])(
+  "#144 a `style` built in the component is not the caller's: %s",
+  async code => {
+    expect(await restricted(code)).not.toEqual([])
+  },
+)
+
+test("#144 the caller's `style` may be handed on", async () => {
   expect(
     await restricted(
-      'export function Probe() { const style = { padding: "3px" }; return <i style={style} /> }',
+      "export const Probe = ({ style, ...rest }) => <i {...rest} {...{ style }} />",
     ),
-  ).not.toEqual([])
-  expect(
-    await restricted(
-      'export const Probe = ({ style = { padding: "3px" } }) => <i style={style} />',
-    ),
-  ).not.toEqual([])
+  ).toEqual([])
 })
 
 test("#144 a story or a test may lay itself out", async () => {

@@ -1,12 +1,27 @@
+import { readFileSync } from "node:fs"
+
 import base from "@chrisgriffin/config/eslint"
 import globals from "globals"
 
 // An inline style is held to the stylesheets' rule (CLAUDE.md, invariant 1):
 // each value is a token. A value only the code knows, such as a progress bar's
 // percentage, goes in as a `--*` property the stylesheet reads, and a caller's
-// own `style` passes through.
-const TOKEN = "/^var\\(--[\\w-]+\\)$/"
-const RAW = "/^\\s*(-?[\\d.]+[a-z]*|#[\\da-f]{3,8}|[a-z-]+\\(.*\\d.*\\))\\s*$/i"
+// own `style` passes through. A token is a name the built CSS declares, the
+// list Stylelint checks names against.
+const BUILT = new URL("tokens/css/tokens.css", import.meta.url)
+let css
+try {
+  css = readFileSync(BUILT, "utf8")
+} catch {
+  throw new Error(
+    `eslint.config.mjs: ${BUILT.pathname} is missing; run npm run build:tokens`,
+  )
+}
+const NAMES = [...new Set(css.match(/--[\w-]+(?=:)/g))]
+const TOKEN = `/^var\\((${NAMES.join("|")})\\)$/`
+// In a `--*` property, code may join a unit or `%` to a value it computed.
+const SUFFIX =
+  "/^(%|px|r?em|ch|ex|[sdl]?v(h|w|min|max)|deg|g?rad|turn|m?s|fr)?[\\s,]*$/i"
 const STYLE = "JSXAttribute[name.name='style'] > JSXExpressionContainer"
 const INLINE_STYLE = [
   `${STYLE} > :not(ObjectExpression, TSAsExpression, Identifier[name='style'])`,
@@ -19,12 +34,18 @@ const INLINE_STYLE = [
       `${own}[value.type='Literal']:not([value.value=${TOKEN}])`,
       `${own}[value.type='UnaryExpression']`,
       `${own}[value.expressions.length=0]`,
-      `${own} Literal[value=${RAW}][raw=/^["']/]`,
+      `${own} > .value Literal[raw=/^["']/]:not([value=${TOKEN}]):not(BinaryExpression > Literal, CallExpression > Literal, MemberExpression > Literal)`,
+      `${own} > .value TemplateElement:first-child[value.raw=/[^\\s,]/]`,
+      `${own} > .value TemplateElement:not(:first-child):not([value.raw=${SUFFIX}])`,
     ]
   }),
-  // So `style` can only be the caller's.
+  // So `style` can only be the caller's: never declared, defaulted or
+  // reassigned here, nor handed on as an object's `style`.
   "VariableDeclarator[id.name='style']",
-  "AssignmentPattern[left.name='style'] > ObjectExpression > Property",
+  "AssignmentPattern[left.name='style']",
+  "AssignmentExpression[left.name='style']",
+  "ObjectExpression > Property[key.name='style']:not([value.name='style'])",
+  "ObjectExpression > Property[key.value='style']",
 ].map(selector => ({
   selector,
   message:

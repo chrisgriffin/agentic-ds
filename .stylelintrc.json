@@ -17,11 +17,14 @@
         "/^(?!content$)/": [
           "/(^|[\\s(,*\\/+-])(?=[\\d.]*[1-9])[\\d.]+(px|r?em|r?ex|r?ch|r?cap|r?ic|r?lh|pt|pc|cm|mm|in|q|m?s)\\b/i",
           "/(^|[\\s(,])#[\\da-f]{3,8}\\b/i",
-          "/\\b(rgba?|hsla?|hwb|(ok)?(lab|lch)|color|cubic-bezier)\\(/i",
+          "/\\b(rgba?|hsla?|hwb|(ok)?(lab|lch)|color|cubic-bezier|steps|linear)\\(/i",
           "/\\b(calc|min|max|clamp)\\((?![\\s\\S]*(var\\(|%|\\dd?s?v[hw]))/i"
         ],
         "/^(transition|animation)/": [
-          "/(^|[\\s,])ease(-in)?(-out)?(?=[\\s,]|$)/i"
+          "/(^|[\\s,])(ease(-in)?(-out)?|linear|step-start|step-end)(?=[\\s,]|$)/i"
+        ],
+        "/^(border|outline|column-rule)/": [
+          "/(^|[\\s,])(thin|medium|thick)(?=[\\s,]|$)/i"
         ]
       },
       {
