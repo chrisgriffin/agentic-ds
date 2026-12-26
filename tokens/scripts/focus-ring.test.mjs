@@ -23,12 +23,23 @@ const COLORS = new Set(Object.keys(manifest.themes.light))
 
 const OUTLINE = ["outline", "outline-style", "outline-color", "outline-width"]
 
+/** True when a word of `literal` is a length of zero: `0`, `0px`, `.0rem`. */
+const zeroWidth = literal =>
+  literal
+    .split(/\s+/)
+    .some(
+      word =>
+        /^[+-]?(\d+\.?\d*|\.\d+)([a-z]+)?$/i.test(word) &&
+        parseFloat(word) === 0,
+    )
+
 /** True when `decls` draw a ring, false when they take one away, else null. */
 function ring(decls) {
   const set = OUTLINE.map(name => decls[name]).filter(Boolean)
   if (!set.length) return null
   const literal = set.join(" ").replace(/var\([^()]*\)/g, "")
-  if (/\b(none|hidden|transparent)\b|(^|\s)0/.test(literal)) return false
+  if (/\b(none|hidden|transparent)\b/.test(literal) || zeroWidth(literal))
+    return false
   const names = set.join(" ").match(/--[\w-]+/g) ?? []
   const styled = /\b(auto|solid|dashed|dotted|double)\b/.test(literal)
   return (styled && names.some(name => COLORS.has(name))) || null
@@ -131,6 +142,16 @@ for (const [title, css, missing] of [
     "a ring in longhands",
     `.button { &:focus-visible { outline-width: 2px; outline-style: solid; outline-color: ${COLOR}; } } .tab { ${RING} }`,
     [],
+  ],
+  [
+    "a ring whose width has a leading zero",
+    `.button { &:focus-visible { outline: 0.125rem solid ${COLOR}; } } .tab { &:focus-visible { outline: .5em solid ${COLOR}; } }`,
+    [],
+  ],
+  [
+    "a ring of zero width, in each form",
+    `.button { &:focus-visible { outline: 0 solid ${COLOR}; } } .tab { &:focus-visible { outline: 0.0rem solid ${COLOR}; } } .ghost { &:focus-visible { outline-width: 0px; } }`,
+    ["root", "tab", ".ghost"],
   ],
   ["no ring", `.button { color: var(--fg); } .tab { ${RING} }`, ["root"]],
   ["a ring on another class", `.icon { ${RING} }`, ["root", "tab"]],
