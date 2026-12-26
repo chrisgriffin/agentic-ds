@@ -11,6 +11,8 @@ storybook-static/
 .design-delta/snapshots/raw/
 .design-delta/reports/
 .design-delta/state.json
+# The temporary file the edit hook writes its baseline through (#208).
+.design-delta/hook-baseline.json.*.tmp
 
 # npm test's coverage reports (#177).
 coverage/

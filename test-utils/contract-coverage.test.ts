@@ -106,36 +106,67 @@ test("an unused component token fails the gate", () => {
   )
 }, 60_000)
 
-// The hook finds its baseline and the project from the folder it runs in, and a
-// session can be in any folder of the project, so settings.json moves to the
-// root first (#206). The empty baseline is a checkout whose drift is all new.
-test("#206 the edit hook checks the project from any folder in it", () => {
-  cpSync(join(ROOT, ".claude"), join(project, ".claude"), { recursive: true })
-  symlinkSync(join(ROOT, "node_modules"), join(project, "node_modules"))
-  mkdirSync(join(project, ".design-delta"))
-  writeFileSync(join(project, ".design-delta", "hook-baseline.json"), "[]\n")
-  const settings = JSON.parse(
-    readFileSync(join(project, ".claude", "settings.json"), "utf8"),
-  ) as { hooks: { PostToolUse: { hooks: { command: string }[] }[] } }
-  const command = settings.hooks.PostToolUse.flatMap(entry => entry.hooks).find(
-    hook => hook.command.includes("design-delta-verify.mjs"),
-  )?.command
+// The first edit of a fresh checkout, with the baseline it commits. A session
+// can be in any folder of the project, and node must find the hook from there,
+// so settings.json moves to the root first (#206, #208). The component with no
+// contract stands for the edit's drift and for drift already in the tree:
+// both block. The hook leaves the baseline as committed, so git stays clean.
+test.each([
+  ["the project root", "."],
+  ["a subfolder", "components"],
+])(
+  "#208 the edit hook blocks a fresh checkout's drift from %s",
+  (_, folder) => {
+    const baseline = join(".design-delta", "hook-baseline.json")
+    cpSync(join(ROOT, ".claude"), join(project, ".claude"), { recursive: true })
+    cpSync(join(ROOT, baseline), join(project, baseline))
+    symlinkSync(join(ROOT, "node_modules"), join(project, "node_modules"))
+    const settings = JSON.parse(
+      readFileSync(join(project, ".claude", "settings.json"), "utf8"),
+    ) as { hooks: { PostToolUse: { hooks: { command: string }[] }[] } }
+    const command = settings.hooks.PostToolUse.flatMap(
+      entry => entry.hooks,
+    ).find(hook => hook.command.includes("design-delta-verify.mjs"))?.command
+    const editHook = () =>
+      spawnSync("sh", ["-c", command ?? ""], {
+        cwd: join(project, folder),
+        encoding: "utf8",
+        env: { ...process.env, CLAUDE_PROJECT_DIR: project },
+      })
 
-  const hook = spawnSync("sh", ["-c", command ?? ""], {
-    cwd: join(project, "components"),
-    encoding: "utf8",
-    env: { ...process.env, CLAUDE_PROJECT_DIR: project },
-  })
-  expect(hook.status, hook.stdout + hook.stderr).toBe(2)
-  expect(hook.stderr).toContain(`${RULE}  ${FIXTURE}`)
-}, 60_000)
+    const bad = editHook()
+    expect(bad.status, bad.stdout + bad.stderr).toBe(2)
+    expect(bad.stderr).toContain(`${RULE}  ${FIXTURE}`)
 
-// A missing baseline makes the hook record the first edit's own drift as it,
-// so that drift never blocks; the committed empty one blocks it from the first
-// edit of a fresh clone (#206). CI's checkout is one, so an ignored file fails.
+    rmSync(join(project, "components", "no-contract"), { recursive: true })
+    const clean = editHook()
+    expect(clean.status, clean.stdout + clean.stderr).toBe(0)
+    expect(readFileSync(join(project, baseline), "utf8")).toBe(
+      readFileSync(join(ROOT, baseline), "utf8"),
+    )
+  },
+  60_000,
+)
+
+// With no baseline the hook records the drift already in the tree and lets it
+// through; the committed empty one blocks it from the first edit of a fresh
+// clone (#206, #208). CI's checkout is one, so an ignored file fails.
 test("#206 the edit hook's baseline is committed and empty", () => {
   const baseline = join(ROOT, ".design-delta", "hook-baseline.json")
   expect(JSON.parse(readFileSync(baseline, "utf8"))).toEqual([])
+})
+
+// The hook writes its baseline through a temporary file it renames, so one it
+// was stopped before renaming must not show in a session's tree (#208).
+test("#208 git ignores the edit hook's temporary file", () => {
+  spawnSync("git", ["init", "-q"], { cwd: project })
+  cpSync(join(ROOT, ".gitignore"), join(project, ".gitignore"))
+  const ignored = spawnSync(
+    "git",
+    ["check-ignore", "-q", ".design-delta/hook-baseline.json.123.tmp"],
+    { cwd: project },
+  )
+  expect(ignored.status).toBe(0)
 })
 
 // The gate tests in this folder enforce the template's invariants, so

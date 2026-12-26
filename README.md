@@ -236,7 +236,7 @@ How the repo fits together, in prose: [docs/architecture.md](docs/architecture.m
 how a change becomes a release: [docs/releasing.md](docs/releasing.md).
 
 The design-delta engine comes from the public npm registry on a caret range
-(`^0.32.0`), so installing the engine needs no git access or credentials and `npm ci`
+(`^0.32.1`), so installing the engine needs no git access or credentials and `npm ci`
 gets exactly the engine the lockfile records. Move to a new minor on purpose,
 with the npm 10 that CI's Node 22 runs:
 `npx npm@10 install design-delta@^<version>`, then `npm run verify`, and read
@@ -258,8 +258,9 @@ edit (Prettier, ESLint, and Stylelint on CSS), and `design-delta-verify.mjs`, wh
 agent sees drift before it finishes. Only drift missing from
 `.design-delta/hook-baseline.json` blocks an edit. That file is committed as
 `[]`, since a clean checkout has no drift, so every finding blocks from the
-first edit in a fresh clone; were it missing, the hook would record the first
-edit's own drift as the baseline. `npm run verify` still fails on all of it. `.claude/skills/design-delta/` is the
+first edit in a fresh clone; were it missing, the hook would record drift
+already in the tree and let it through. With it there, the hook's own
+`--before-edit` entry has nothing to record, so it is not wired. `npm run verify` still fails on all of it. `.claude/skills/design-delta/` is the
 dock's router stub, and each `design-delta-*` folder beside it a stub for
 one of the installed engine's own skills, except `design-delta-verify/`,
 which carries its own instructions. The dock also writes the section of
