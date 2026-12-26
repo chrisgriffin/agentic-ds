@@ -50,8 +50,9 @@ Finish `<name>.contract.json` before the code:
 ## 4. Build to the contract
 
 - `<name>.tsx`: the props the contract declares, no more; the root element and
-  class its anatomy names. Extend the matching `HTMLAttributes` and pass
-  `className` and the rest through, as Badge does.
+  class its anatomy names. Extend `ComponentPropsWithRef<"…">` for that
+  element and pass `className` and the rest, the `ref` among them, through, as
+  Badge does.
 - No inline `style` but a token, or a `--*` property holding a value only the
   code knows: ESLint refuses the rest.
 - `<name>.module.css`: every color, size, space, font, radius and motion value is a

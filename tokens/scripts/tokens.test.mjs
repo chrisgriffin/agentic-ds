@@ -37,6 +37,23 @@ test("both themes are present and differ", () => {
   assert.match(dark, /--ads-color-bg-default: rgb\(5% 5% 5%\)/)
 })
 
+// #148: a role's tint is paler in light than in dark. contrast.test.mjs holds
+// the role's text on it.
+test("#148 each role has a subtle surface that follows the theme", async () => {
+  const { default: manifest } = await import("./build-manifest.mjs")
+  const lightness = value =>
+    value.match(/[\d.]+(?=%)/g).reduce((sum, part) => sum + Number(part), 0) / 3
+  for (const role of ["primary", "error", "success"]) {
+    const name = `--ads-color-surface-${role}-subtle`
+    const { light, dark } = manifest.themes
+    assert.ok(light[name], `${name} is declared`)
+    assert.ok(
+      lightness(light[name]) > lightness(dark[name]),
+      `${name} follows the theme`,
+    )
+  }
+})
+
 test("the manifest resolves every semantic token to a literal", async () => {
   const { default: manifest } = await import("./build-manifest.mjs")
   assert.ok(manifest.semantic.length > 30)

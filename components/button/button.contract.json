@@ -28,10 +28,10 @@
     },
     "state": {
       "type": "enum",
-      "values": ["resting", "hover", "active", "focus-visible"],
+      "values": ["resting", "hover", "active", "focus-visible", "disabled"],
       "default": "resting",
       "code": "none",
-      "_comment": "Design-only interaction axis: code realizes each value as the pseudo-class of that name, never a prop. `code: none` asserts code must NOT carry it."
+      "_comment": "Design-only interaction axis: code realizes each value as the pseudo-class of that name, never as a `state` prop, which `code: none` asserts. `disabled` is on when the native `disabled` attribute is set, which Button passes through."
     },
     "iconBefore": {
       "type": "slot",
@@ -162,6 +162,22 @@
         },
         {
           "when": {
+            "state": "disabled"
+          },
+          "background": {
+            "token": "color.surface.muted"
+          },
+          "color": {
+            "token": "color.fg.muted"
+          },
+          "border": {
+            "color": {
+              "token": "color.border.default"
+            }
+          }
+        },
+        {
+          "when": {
             "variant": "outline",
             "state": "hover"
           },
@@ -177,6 +193,13 @@
           "background": {
             "token": "color.surface.primary.subtle"
           }
+        },
+        {
+          "when": {
+            "variant": "outline",
+            "state": "disabled"
+          },
+          "background": "raw(transparent)"
         }
       ]
     }
