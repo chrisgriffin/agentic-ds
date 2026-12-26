@@ -4,7 +4,7 @@
 - [x] T002 Bump `package.json` and `package-lock.json` with npm 10
 - [x] T003 Run `design-delta dock`, format its files, wire both hook entries
 - [x] T004 Remove the committed baseline and the test that holds it; ignore the file
-- [ ] T005 Make a project with the create command; it passes its gate and blocks its first bad edit
+- [x] T005 Make a project with the create command; it passes its gate and blocks its first bad edit
 
 ## Surfaces
 
