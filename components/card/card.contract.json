@@ -38,7 +38,7 @@
           "token": "radius.lg"
         },
         "background": {
-          "token": "color.bg.surface-raised"
+          "token": "color.surface.elevation.1.default"
         },
         "color": {
           "token": "color.fg.default"
@@ -50,7 +50,7 @@
         },
         "border": {
           "width": {
-            "token": "border.default"
+            "token": "border-width.thin"
           },
           "color": {
             "token": "color.border.default"

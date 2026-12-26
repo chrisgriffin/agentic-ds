@@ -21,7 +21,7 @@ component (step 3b).
    semantic token (step 3).
 3. Add a component token (step 3b) only when one component needs a name of
    its own that a theme or a brand will change apart from the semantic layer
-   (a badge whose background will move off the accent). Otherwise the
+   (a badge whose background will move off the brand color). Otherwise the
    component binds the semantic token directly. It still needs the semantic
    token it aliases, so take sections 2 and 3 first if that one is missing.
 
@@ -30,27 +30,30 @@ component (step 3b).
 In `tokens/json/primitives/<group>.json`, in the shape its neighbors use: a
 `$type` and a `$value`. A color is written in sRGB components, as every color
 there is (`terrazzo.config.mjs` refuses another color space). A step added to
-a ramp keeps the ramp's step names.
+a ramp keeps the ramp's step names. A primitive is named for its value, never
+its job: a dimension by its pixels (`spacing.24`), a curve by its shape
+(`easing.out`).
 
 ## 3. Add the semantic token
 
 In `tokens/json/semantics/<group>.json`, named for its purpose, not its value
-(`inset.lg`, not `space.24`), in kebab-case segments. Its `$value` aliases the
-primitive: `"{space.6}"`.
+(`inset.lg`, not `spacing.24`), in kebab-case segments. Its `$value` aliases the
+primitive: `"{spacing.24}"`.
 
 A semantic color needs both themes: `$extensions.mode.light` and
 `$extensions.mode.dark`, each an alias, with `$value` the same alias as
 `light` (the CSS is built from `$value`, the Storybook Tokens page reads the
 modes). The build refuses a semantic color missing either mode.
 
-An id cannot be in two tiers: `tokens/scripts/source.mjs` throws, naming it.
+An id cannot be in two tiers, or in two files of one tier:
+`tokens/scripts/source.mjs` throws, naming it.
 
 ## 3b. Add a component token (optional)
 
 In `tokens/json/components/<component>.json`, one file per component, every
 id in it starting with the component's name (`badge.bg` in the badge's file), and
-that name never a primitive or semantic group (`color`, `space`). Its `$value`
-is exactly one alias of a semantic token, `"{color.accent.default}"`, and
+that name never a primitive or semantic group (`color`, `spacing`). Its `$value`
+is exactly one alias of a semantic token, `"{color.surface.primary.default}"`, and
 nothing else: no literal, no primitive, no other component token, no
 `$extensions.mode` (the build gives it the semantic token's modes, so it
 follows the theme wherever `data-theme` is set). `tokens/scripts/source.mjs`

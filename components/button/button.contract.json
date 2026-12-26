@@ -56,10 +56,10 @@
           "token": "radius.md"
         },
         "background": {
-          "token": "color.accent.default"
+          "token": "color.surface.primary.default"
         },
         "color": {
-          "token": "color.fg.on-accent"
+          "token": "color.fg.on-primary"
         },
         "padding": {
           "block": {
@@ -71,7 +71,7 @@
         },
         "border": {
           "width": {
-            "token": "border.default"
+            "token": "border-width.thin"
           },
           "color": "raw(transparent)"
         },
@@ -85,7 +85,7 @@
           "token": "font-weight.semibold"
         },
         "lineHeight": {
-          "token": "line-height.tight"
+          "token": "line-height.flat"
         },
         "gap": {
           "token": "inline.sm"
@@ -130,11 +130,11 @@
           },
           "background": "raw(transparent)",
           "color": {
-            "token": "color.accent.default"
+            "token": "color.fg.primary.default"
           },
           "border": {
             "color": {
-              "token": "color.accent.default"
+              "token": "color.border.primary.default"
             }
           }
         }

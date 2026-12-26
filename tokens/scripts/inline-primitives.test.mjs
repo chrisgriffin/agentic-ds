@@ -8,14 +8,14 @@ import { inlinePrimitives } from "./inline-primitives.mjs"
 const css = `:root {
   --ads-primitive-blue-500: rgb(0% 40% 100%);
   --ads-primitive-space-4: 1rem;
-  --ads-color-fg-accent: var(--ads-primitive-blue-500);
+  --ads-color-fg-primary: var(--ads-primitive-blue-500);
   --ads-space-md: var(--ads-primitive-space-4);
 }
 `
 
 test("a primitive reference becomes the primitive's value", () => {
   const out = inlinePrimitives(css)
-  assert.match(out, /--ads-color-fg-accent: rgb\(0% 40% 100%\);/)
+  assert.match(out, /--ads-color-fg-primary: rgb\(0% 40% 100%\);/)
   assert.match(out, /--ads-space-md: 1rem;/)
   assert.doesNotMatch(out, /var\(/)
 })

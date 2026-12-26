@@ -33,8 +33,8 @@ test("only semantic and component --ads-* custom properties ship, with no var() 
 test("both themes are present and differ", () => {
   const dark = css.split('[data-theme="dark"]')[1]
   assert.ok(dark, 'a [data-theme="dark"] block')
-  assert.match(css, /--ads-color-bg-canvas: rgb\(100% 100% 100%\)/)
-  assert.match(dark, /--ads-color-bg-canvas: rgb\(5% 5% 5%\)/)
+  assert.match(css, /--ads-color-bg-default: rgb\(100% 100% 100%\)/)
+  assert.match(dark, /--ads-color-bg-default: rgb\(5% 5% 5%\)/)
 })
 
 test("the manifest resolves every semantic token to a literal", async () => {
@@ -48,8 +48,8 @@ test("the manifest resolves every semantic token to a literal", async () => {
       assert.doesNotMatch(v, /[{}]|var\(/, name)
   }
   assert.notEqual(
-    manifest.themes.light["--ads-color-bg-canvas"],
-    manifest.themes.dark["--ads-color-bg-canvas"],
+    manifest.themes.light["--ads-color-bg-default"],
+    manifest.themes.dark["--ads-color-bg-default"],
   )
   assert.ok(manifest.primitivePalette.length > 20)
 })

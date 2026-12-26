@@ -85,7 +85,7 @@ test("an unknown component is an error that lists the known ones", async () => {
 
 test("get_theme_tokens gives a color a value per theme, and the rest one value", async () => {
   const { tokens, isError } = await call("get_theme_tokens", {
-    prefix: "--ads-color-accent-default",
+    prefix: "--ads-color-surface-primary-default",
   })
   assert.equal(isError, false)
   assert.equal(tokens.length, 1)

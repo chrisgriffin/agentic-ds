@@ -45,7 +45,10 @@ const TOOLS = [
     inputSchema: {
       type: "object",
       properties: {
-        prefix: { type: "string", description: "e.g. --ads-color-accent" },
+        prefix: {
+          type: "string",
+          description: "e.g. --ads-color-surface-primary",
+        },
       },
     },
   },

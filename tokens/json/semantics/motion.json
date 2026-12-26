@@ -16,15 +16,15 @@
   "easing": {
     "standard": {
       "$type": "cubicBezier",
-      "$value": "{curve.standard}"
+      "$value": "{easing.in-out-strong}"
     },
-    "enter": {
+    "entrance": {
       "$type": "cubicBezier",
-      "$value": "{curve.enter}"
+      "$value": "{easing.out}"
     },
     "exit": {
       "$type": "cubicBezier",
-      "$value": "{curve.exit}"
+      "$value": "{easing.in}"
     }
   }
 }

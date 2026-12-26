@@ -1,6 +1,7 @@
-// The token source, read once for the CSS build and the manifest: one JSON
-// file per group under tokens/json/{primitives,semantics,components}/,
-// deep-merged into the single DTCG document Terrazzo parses. Primitives are
+// The token source, read once for the CSS build and the manifest: the JSON
+// files under tokens/json/{primitives,semantics,components}/, in any folders
+// below each tier, deep-merged into the single DTCG document Terrazzo parses.
+// Two files that define one token throw, naming both (#210). Primitives are
 // the values a component never uses directly (a literal, or an alias of
 // another primitive, resolved at build); semantics alias them and ship as
 // CSS. Components is optional (#120): each token belongs to one component,
@@ -17,13 +18,27 @@ export const PREFIX = "ads"
 const JSON_DIR = fileURLToPath(new URL("../json/", import.meta.url))
 const ALIAS = /^\{([^{}]+)\}$/
 
-function readTier(dir) {
-  const merged = {}
-  for (const file of readdirSync(dir)
+// One tier's files merged into a tree, each passed to `check` first, and the
+// file each token id comes from.
+function readTier(jsonDir, tier, check = () => {}) {
+  const dir = path.join(jsonDir, tier)
+  const tree = {}
+  const files = new Map()
+  for (const file of readdirSync(dir, { recursive: true })
     .filter(f => f.endsWith(".json"))
-    .sort())
-    merge(merged, JSON.parse(readFileSync(path.join(dir, file), "utf8")))
-  return merged
+    .sort()) {
+    const from = JSON.parse(readFileSync(path.join(dir, file), "utf8"))
+    check(from, file)
+    for (const [id] of tokenEntries(from)) {
+      if (files.has(id))
+        throw new Error(
+          `tokens: ${id} is defined in two files, ${files.get(id)} and ${tier}/${file}`,
+        )
+      files.set(id, `${tier}/${file}`)
+    }
+    merge(tree, from)
+  }
+  return { tree, files }
 }
 
 function merge(into, from) {
@@ -41,34 +56,40 @@ function merge(into, from) {
   return into
 }
 
-/** Each token in a tree, as [dot-path id, token]. */
+/**
+ * Each token in a tree, as [dot-path id, token]. A token that holds another
+ * throws: the one inside would never be found (#210).
+ */
 function tokenEntries(node, trail = [], out = []) {
-  if (node && typeof node === "object" && "$value" in node)
-    out.push([trail.join("."), node])
-  else if (node && typeof node === "object")
+  if (node && typeof node === "object" && "$value" in node) {
+    const id = trail.join(".")
+    const inside = Object.keys(node).find(k => !k.startsWith("$"))
+    if (inside)
+      throw new Error(
+        `tokens: ${id} is a token and holds another, "${inside}"; a token holds no other token`,
+      )
+    out.push([id, node])
+  } else if (node && typeof node === "object")
     for (const [k, v] of Object.entries(node))
       if (!k.startsWith("$")) tokenEntries(v, [...trail, k], out)
   return out
 }
 
-const ids = tree => new Set(tokenEntries(tree).map(([id]) => id))
-
 function assertDisjoint(a, aName, b, bName) {
-  for (const id of b)
+  for (const [id, file] of b)
     if (a.has(id))
-      throw new Error(`tokens: ${id} is both a ${aName} and a ${bName} token`)
+      throw new Error(
+        `tokens: ${id} is both a ${aName} and a ${bName} token, in ${a.get(id)} and ${file}`,
+      )
 }
 
 // The component tier, one file per component: every top-level key in
 // `badge.json` is `badge`, so each id starts with its component's name.
-function readComponents(dir, groups) {
-  const merged = {}
-  if (!existsSync(dir)) return merged
-  for (const file of readdirSync(dir)
-    .filter(f => f.endsWith(".json"))
-    .sort()) {
-    const name = file.slice(0, -".json".length)
-    const tree = JSON.parse(readFileSync(path.join(dir, file), "utf8"))
+function readComponents(jsonDir, groups) {
+  if (!existsSync(path.join(jsonDir, "components")))
+    return { tree: {}, files: new Map() }
+  return readTier(jsonDir, "components", (tree, file) => {
+    const name = path.basename(file, ".json")
     for (const key of Object.keys(tree).filter(k => !k.startsWith("$")))
       if (key !== name)
         throw new Error(
@@ -78,35 +99,30 @@ function readComponents(dir, groups) {
       throw new Error(
         `tokens: components/${file} uses "${name}", a primitive or semantic group; a component token's id starts with its component's name, never a group of another tier`,
       )
-    merge(merged, tree)
-  }
-  return merged
+  })
 }
 
 /** The three tiers under `jsonDir`, checked and merged into one document. */
 export function loadSource(jsonDir = JSON_DIR) {
-  const primitives = readTier(path.join(jsonDir, "primitives"))
-  const semantics = readTier(path.join(jsonDir, "semantics"))
+  const primitives = readTier(jsonDir, "primitives")
+  const semantics = readTier(jsonDir, "semantics")
   const components = readComponents(
-    path.join(jsonDir, "components"),
-    new Set([...Object.keys(primitives), ...Object.keys(semantics)]),
+    jsonDir,
+    new Set([...Object.keys(primitives.tree), ...Object.keys(semantics.tree)]),
   )
 
-  const primitiveIds = ids(primitives)
-  const semanticIds = ids(semantics)
-  const componentIds = ids(components)
-  assertDisjoint(primitiveIds, "primitive", semanticIds, "semantic")
-  assertDisjoint(primitiveIds, "primitive", componentIds, "component")
-  assertDisjoint(semanticIds, "semantic", componentIds, "component")
-  const semanticTokens = new Map(tokenEntries(semantics))
-  const built = structuredClone(components)
+  assertDisjoint(primitives.files, "primitive", semantics.files, "semantic")
+  assertDisjoint(primitives.files, "primitive", components.files, "component")
+  assertDisjoint(semantics.files, "semantic", components.files, "component")
+  const semanticTokens = new Map(tokenEntries(semantics.tree))
+  const built = structuredClone(components.tree)
   for (const [id, token] of tokenEntries(built)) {
     const target = ALIAS.exec(String(token.$value))?.[1]
     if (!target || typeof token.$value !== "string")
       throw new Error(
-        `tokens: component token ${id} must be one alias of a semantic token, like "{color.accent.default}"; its $value is ${JSON.stringify(token.$value)}`,
+        `tokens: component token ${id} must be one alias of a semantic token, like "{color.surface.primary.default}"; its $value is ${JSON.stringify(token.$value)}`,
       )
-    if (!semanticIds.has(target))
+    if (!semanticTokens.has(target))
       throw new Error(
         `tokens: component token ${id} aliases {${target}}, which is not a semantic token; a component token aliases a semantic token, never a primitive or another component token`,
       )
@@ -124,14 +140,16 @@ export function loadSource(jsonDir = JSON_DIR) {
       }
   }
 
+  const document = merge(
+    merge(structuredClone(primitives.tree), structuredClone(semantics.tree)),
+    built,
+  )
+  tokenEntries(document) // Throws when tiers nest one token under another.
   return {
-    semantics,
-    PRIMITIVE_IDS: primitiveIds,
-    COMPONENT_IDS: componentIds,
-    document: merge(
-      merge(structuredClone(primitives), structuredClone(semantics)),
-      built,
-    ),
+    semantics: semantics.tree,
+    PRIMITIVE_IDS: new Set(primitives.files.keys()),
+    COMPONENT_IDS: new Set(components.files.keys()),
+    document,
   }
 }
 

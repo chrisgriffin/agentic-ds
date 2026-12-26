@@ -11,7 +11,10 @@ import manifest from "./build-manifest.mjs"
 import { COMPONENT_IDS, document, PREFIX } from "./source.mjs"
 
 const MIN = 4.5
-const CANVAS = "--ads-color-bg-canvas"
+const PAGE = "--ads-color-bg-default"
+// The brand color, by any of its roles: used as text, it is checked on the
+// page too, where an outline or ghost control sets it.
+const BRAND = /^--ads-color-(fg|surface|border)-primary-/
 const COMPONENTS = new URL("../../components/", import.meta.url)
 
 // A component stylesheet as rules: a top-level `.class`, and its nested
@@ -58,8 +61,8 @@ function parseRules(css) {
   return rules
 }
 
-// A component token (#120) as the semantic token it aliases, so the accent
-// check below sees `--ads-link-fg` as the accent it is.
+// A component token (#120) as the semantic token it aliases, so the brand
+// check below sees `--ads-link-fg` as the brand color it is.
 const varName = id => `--${PREFIX}-${id.replaceAll(".", "-")}`
 const SEMANTIC_OF = new Map(
   [...COMPONENT_IDS].map(id => [
@@ -74,7 +77,7 @@ const SEMANTIC_OF = new Map(
 )
 
 const token = value => {
-  if (value === "transparent") return CANVAS
+  if (value === "transparent") return PAGE
   const m = /^var\((--[\w-]+)\)$/.exec(value)
   if (!m) throw new Error(`contrast: cannot resolve "${value}"`)
   return m[1]
@@ -85,7 +88,7 @@ const token = value => {
 // followed as the browser does for these selectors: root, then modifier,
 // then the root's `:state` (one class plus a pseudo-class outranks a lone
 // modifier), then the modifier's `:state`. Text with no background of its own
-// sits on the canvas, and an accent token used as text, or a component token
+// sits on the page, and a brand token used as text, or a component token
 // aliasing one, is also checked there.
 function textPairs(css, semanticOf = SEMANTIC_OF) {
   const rules = parseRules(css)
@@ -124,9 +127,8 @@ function textPairs(css, semanticOf = SEMANTIC_OF) {
       }
       if (!fg) continue
       const where = `.${root}${mod ? `.${mod}` : ""}${state ? `:${state}` : ""}`
-      add(fg, bg ?? CANVAS, where)
-      if ((semanticOf.get(fg) ?? fg).startsWith("--ads-color-accent-"))
-        add(fg, CANVAS, where)
+      add(fg, bg ?? PAGE, where)
+      if (BRAND.test(semanticOf.get(fg) ?? fg)) add(fg, PAGE, where)
     }
   return [...pairs.values()]
 }
@@ -174,31 +176,31 @@ test("#60 every component text pair reaches 4.5:1 in both themes", () => {
 test("#60 the pair reader follows the cascade a browser does", () => {
   const css = `
     .root {
-      background: var(--ads-color-accent-default);
-      color: var(--ads-color-fg-on-accent);
-      &:active { background: var(--ads-color-accent-active); }
+      background: var(--ads-color-surface-primary-default);
+      color: var(--ads-color-fg-on-primary);
+      &:active { background: var(--ads-color-surface-primary-active); }
     }
     .ghost {
       background: transparent;
-      color: var(--ads-color-accent-default);
+      color: var(--ads-color-fg-primary-default);
     }
   `
   const pairs = textPairs(css).map(p => `${p.where} ${p.fg} on ${p.bg}`)
   assert.deepEqual(pairs, [
-    ".root --ads-color-fg-on-accent on --ads-color-accent-default",
-    ".root:active --ads-color-fg-on-accent on --ads-color-accent-active",
-    ".root.ghost --ads-color-accent-default on --ads-color-bg-canvas",
-    ".root.ghost:active --ads-color-accent-default on --ads-color-accent-active",
+    ".root --ads-color-fg-on-primary on --ads-color-surface-primary-default",
+    ".root:active --ads-color-fg-on-primary on --ads-color-surface-primary-active",
+    ".root.ghost --ads-color-fg-primary-default on --ads-color-bg-default",
+    ".root.ghost:active --ads-color-fg-primary-default on --ads-color-surface-primary-active",
   ])
   const listed = css.replace(
     /background: transparent;/,
-    "$&\n&:hover, &:active { background: var(--ads-color-accent-subtle); }",
+    "$&\n&:hover, &:active { background: var(--ads-color-surface-primary-subtle); }",
   )
   assert.deepEqual(
     textPairs(listed)
       .filter(p => p.where.startsWith(".root.ghost:"))
       .map(p => `${p.where} ${p.bg}`),
-    [".root.ghost:active --ads-color-accent-subtle"],
+    [".root.ghost:active --ads-color-surface-primary-subtle"],
   )
   // A class or state repeated in a later block is merged in, not dropped:
   // a second modifier block, a second root block and a second state block.
@@ -210,24 +212,24 @@ test("#60 the pair reader follows the cascade a browser does", () => {
   assert.deepEqual(
     textPairs(repeated).map(p => `${p.where} ${p.fg} on ${p.bg}`),
     [
-      ".root --ads-color-fg-default on --ads-color-accent-default",
-      ".root:active --ads-color-fg-subtle on --ads-color-accent-active",
-      ".root.ghost --ads-color-fg-muted on --ads-color-bg-canvas",
+      ".root --ads-color-fg-default on --ads-color-surface-primary-default",
+      ".root:active --ads-color-fg-subtle on --ads-color-surface-primary-active",
+      ".root.ghost --ads-color-fg-muted on --ads-color-bg-default",
     ],
   )
-  // A component token aliasing an accent is checked on the canvas too.
+  // A component token aliasing the brand color is checked on the page too.
   const component = `.root {
-    background: var(--ads-color-accent-subtle);
+    background: var(--ads-color-surface-primary-subtle);
     color: var(--ads-link-fg);
   }`
   assert.deepEqual(
     textPairs(
       component,
-      new Map([["--ads-link-fg", "--ads-color-accent-default"]]),
+      new Map([["--ads-link-fg", "--ads-color-fg-primary-default"]]),
     ).map(p => `${p.fg} on ${p.bg}`),
     [
-      "--ads-link-fg on --ads-color-accent-subtle",
-      "--ads-link-fg on --ads-color-bg-canvas",
+      "--ads-link-fg on --ads-color-surface-primary-subtle",
+      "--ads-link-fg on --ads-color-bg-default",
     ],
   )
   assert.throws(() => textPairs(".a .b { color: red; }"), /cannot model/)

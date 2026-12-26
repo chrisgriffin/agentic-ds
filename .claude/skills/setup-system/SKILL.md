@@ -46,7 +46,7 @@ and ask only what is left.
 3. How do other projects get it: never published, npm, GitHub Packages, or
    copied in?
 4. Which font families: body, and mono if any? Google Fonts or self-hosted?
-5. The brand's accent color, as a hex value, or a whole ramp if they have one.
+5. The brand's main color, as a hex value, or a whole ramp if they have one.
 6. Keep the `button` example? Keep the `card` example? (`badge` always stays:
    `npm run scaffold` copies it.)
 7. For each record in `docs/adr/`: keep it, or drop it? Say in a line what
@@ -101,30 +101,31 @@ Fonts:
   which, fetch the link's URL: a 400 means the range is refused. For
   self-hosted fonts, remove the link and tell the owner where the files go.
 
-Accent:
+Brand color:
 
 A semantic color sets its light value twice, in `$value` (which the CSS's
 `:root` is built from) and in `$extensions.mode.light` (which the Storybook
 Tokens page reads); change the two together, always.
 
-1. Rename the accent ramp (the template's is `color.blue`) after the new hue,
+1. Rename the brand ramp (the template's is `color.blue`) after the new hue,
    in `tokens/json/primitives/color.json`, and update every alias to it in
    `tokens/json/semantics/color.json`. Keep its step names.
-2. From a single hex, put it at the step `color.accent.default`'s `$value`
-   aliases, then build the lighter and darker steps
-   around it. A ramp the owner gives replaces the steps as given.
+2. From a single hex, put it at the step `color.surface.primary.default`'s
+   `$value` aliases (`color.fg.primary.default` and
+   `color.border.primary.default` alias the same step), then build the lighter
+   and darker steps around it. A ramp the owner gives replaces the steps as given.
 3. Find the pairs to check in the component stylesheets: each rule that sets
-   a `color` token over a `background` token, and each accent token used as
-   text on the canvas. Text must reach 4.5:1 against what it sits on, in both
-   themes. Check every pair, not only the accent's: the success and danger
+   a `color` token over a `background` token, and each `primary` token used
+   as text on the page. Text must reach 4.5:1 against what it sits on, in both
+   themes. Check every pair, not only the brand color's: the success and danger
    badges too. `node --test tokens/scripts/contrast.test.mjs` finds and checks
    them all, naming each pair that falls short, its theme and its ratio.
 4. Where a pair falls short, change which step its semantic token aliases in
    that theme, adjust a step's value, or add a step to a short ramp. Never
    lower the bar or switch a check off. In the dark theme, expect a conflict:
-   no accent step carries white `fg.on-accent` text at 4.5:1 and also reads
-   as `accent.default` text on the near-black canvas. The usual way out is to
-   alias dark `fg.on-accent` to a dark neutral step, as the template does. Tell the owner which pairs
+   no brand step carries white `fg.on-primary` text at 4.5:1 and also reads
+   as `fg.primary.default` text on the near-black page. The usual way out is to
+   alias dark `fg.on-primary` to a dark neutral step, as the template does. Tell the owner which pairs
    conflicted and what you chose, and let them change it.
 5. Run `npm run build:tokens`. Never edit the built CSS by hand.
 
