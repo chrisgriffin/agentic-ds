@@ -44,8 +44,9 @@ account or token.
 npm holds as `create-agentic-ds`; with npm, flags go after a `--`, as in
 `npm create agentic-ds -- --prefix my --owner my-username`.
 `npx github:chrisgriffin/agentic-ds` runs the default branch's copy instead,
-and takes the flags as they are. Either way the template it copies in is the
-default branch's.
+and takes the flags as they are; npm 12 needs `npx --allow-git=root` for that
+one, because it fetches nothing from git unless told to. Either way the
+template it copies in is the default branch's.
 
 In a copy you made by hand, run the init script yourself:
 

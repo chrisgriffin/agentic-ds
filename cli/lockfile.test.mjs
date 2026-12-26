@@ -108,3 +108,17 @@ test("no package in package-lock.json resolves inside an advisory #133 cleared",
   }
   assert.deepEqual(affected, [])
 })
+
+// npm 12 refuses a dependency fetched from git unless the project allows it,
+// so `npm ci` failed here and in every system made from the template. `root`
+// allows only the ones the project itself names.
+test("#224 .npmrc allows the git dependencies package.json names, and no others", () => {
+  const fromGit = Object.entries(lock.packages)
+    .filter(([, entry]) => entry.resolved?.startsWith("git+"))
+    .map(([key]) => key.replace("node_modules/", ""))
+  assert.ok(fromGit.length > 0, "no git dependency: drop allow-git")
+  for (const name of fromGit)
+    assert.ok(name in lock.packages[""].devDependencies, name)
+  const npmrc = readFileSync(new URL("../.npmrc", import.meta.url), "utf8")
+  assert.match(npmrc, /^allow-git=root$/m)
+})
