@@ -12,11 +12,11 @@ Move the design-delta engine from 0.32.1 to 0.33.0, regenerate the edit hook `do
 
 ## Success criteria
 
-1. [ ] **Runnable:** `npx design-delta --version | grep -qx 0.33.0 && npm run drift:verify` exits 0. It exits 1 on `develop`, which has 0.32.1.
-2. [ ] The PR says which findings and score moved from 0.32.1 (0 errors, 27 warnings, 0 review, 96) and why. No exemption, baseline entry, severity or gate flag changed.
-3. [ ] The files `design-delta dock` writes match 0.33.0, and the edit hook still blocks and names drift from the project root and from a subfolder in a fresh checkout.
-4. [ ] A project made by the create command has 0.33.0 and the empty baseline, and passes its own gate. No doc or template file names 0.32.1 as current.
-5. [ ] #140, #141, #142, #143, #144 and #150 each carry a comment saying whether they still reproduce on 0.33.0.
+1. [x] **Runnable:** `npx design-delta --version | grep -qx 0.33.0 && npm run drift:verify` exits 0. It exits 1 on `develop`, which has 0.32.1.
+2. [x] The PR says which findings and score moved from 0.32.1 (0 errors, 27 warnings, 0 review, 96) and why. No exemption, baseline entry, severity or gate flag changed.
+3. [x] The files `design-delta dock` writes match 0.33.0, and the edit hook still blocks and names drift from the project root and from a subfolder in a fresh checkout.
+4. [x] A project made by the create command has 0.33.0 and the empty baseline, and passes its own gate. No doc or template file names 0.32.1 as current.
+5. [x] #140, #141, #142, #143, #144 and #150 each carry a comment saying whether they still reproduce on 0.33.0.
 
 ## Out of scope
 
