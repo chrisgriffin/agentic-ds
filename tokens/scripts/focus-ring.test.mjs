@@ -17,12 +17,18 @@ const FOCUSABLE = new Set([
   "textarea",
 ])
 
+const DRAWN = /\b(auto|solid|dashed|dotted|double)\b/
+
 /** The names of `contract`'s focusable elements `css` gives no focus ring. */
 function withoutRing(contract, css) {
   const ringed = new Set()
   for (const { cls, state, decls } of parseRules(css)) {
-    const outline = decls["outline-color"] ?? decls.outline ?? ""
-    if (!outline.includes("var(")) continue
+    const {
+      outline = "",
+      "outline-style": style = outline,
+      "outline-color": color = outline,
+    } = decls
+    if (!color.includes("var(") || !DRAWN.test(style)) continue
     // A wrapper that shows its field's focus rings every element inside it.
     if (state === "focus-within") return []
     if (state === "focus-visible") ringed.add(cls)
@@ -75,8 +81,15 @@ test("#143 a ring removed, set to none, or on another class is missing", () => {
     rings(`.button { &:focus-visible { outline: none; } } .tab { ${ring} }`),
     ["root"],
   )
+  // A color with no style draws nothing: `outline-style` starts as `none`.
   assert.deepEqual(
     rings(".tab { &:focus-within { outline-color: var(--ring); } }"),
+    ["root", "tab"],
+  )
+  assert.deepEqual(
+    rings(
+      ".tab { &:focus-within { outline-style: solid; outline-color: var(--ring); } }",
+    ),
     [],
   )
   assert.deepEqual(withoutRing({}, ""), [])
