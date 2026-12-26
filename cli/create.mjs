@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Sets up a named design system from this template in the folder it is run
 // in: `npm create agentic-ds` from a release on npm, where this package is
-// create-agentic-ds, or `npx github:chrisgriffin/agentic-ds` from
-// the default branch. It clones the template,
+// create-agentic-ds, or `npx github:chrisgriffin/agentic-ds` (on
+// npm 12, with --allow-git=root) from the default branch. It clones the template,
 // copies it into the folder and hands over to the copy's own scripts/init.mjs,
 // which rewrites the values, installs and runs the gate.
 import { execFileSync, spawnSync } from "node:child_process"
@@ -16,6 +16,7 @@ import {
   realpathSync,
   rmSync,
   statSync,
+  writeFileSync,
 } from "node:fs"
 import { homedir, tmpdir } from "node:os"
 import path from "node:path"
@@ -335,12 +336,22 @@ const there = rel => {
 }
 const replaced = hadFiles ? files("").filter(there) : []
 
+// A repository's own .npmrc may name the registry its installs need, so it is
+// added to rather than replaced; of a key set twice, npm takes the last (#224).
+const npmrc = path.join(target, ".npmrc")
+const ownNpmrc = replaced.includes(".npmrc") && readFileSync(npmrc, "utf8")
+
 const copied = pending("Folder", tilde(target))
 try {
   // A filter keeps Node on its JavaScript copy: the native one Node 22 takes
   // without it aborts the process, uncatchably, when a file stands where the
   // copy makes a folder.
   cpSync(staging, target, { recursive: true, filter: () => true })
+  if (ownNpmrc)
+    writeFileSync(
+      npmrc,
+      `${ownNpmrc.trimEnd()}\n${readFileSync(npmrc, "utf8")}`,
+    )
 } catch (error) {
   // An empty or new target is put back as it was, with any folder made on the
   // way to it; in a repository, git holds everything that was there.
