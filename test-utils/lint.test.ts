@@ -182,6 +182,16 @@ test.each([
   '{ "--probe-border": `solid ${size}px` }',
   '{ "--probe-color": `${size}red` }',
   `{ "--probe-color": size ? "${TOKEN}" : "red" }`,
+  // A raw string is refused in every form that can reach the value.
+  '{ "--probe-border": size + "px solid red" }',
+  '{ "--probe-border": "red" + size }',
+  '{ "--probe-border": size + "px" + " solid red" }',
+  '{ "--probe-color": "red".trim() }',
+  '{ "--probe-color": String("red") }',
+  '{ "--probe-color": `${"red"}` }',
+  '{ "--probe-color": ["red"][0] }',
+  '{ "--probe-color": size.toString().concat(" solid red") }',
+  '{ "--probe-color": "red"[0] }',
 ])("#144 ESLint refuses an inline style of %s", async style => {
   expect(await inline(style)).not.toEqual([])
 })
@@ -197,6 +207,10 @@ test.each([
   '{ "--probe-inset": `${size}px ${size * 2}px` }',
   '{ "--probe-ratio": look === "wide" ? size * 2 : size }',
   '{ "--probe-label": String(size) }',
+  '{ "--probe-size": size + "px" }',
+  '{ "--probe-ratio": look !== "wide" ? size : size * 2 }',
+  '{ "--probe-size": `${look === "wide" ? size * 2 : size}px` }',
+  '{ "--probe-size": look["wide"] }',
 ])("#144 ESLint allows an inline style of %s", async style => {
   expect(await inline(style)).toEqual([])
 })

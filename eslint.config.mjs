@@ -22,6 +22,13 @@ const TOKEN = `/^var\\((${NAMES.join("|")})\\)$/`
 // In a `--*` property, code may join a unit or `%` to a value it computed.
 const SUFFIX =
   "/^(%|px|r?em|ch|ex|[sdl]?v(h|w|min|max)|deg|g?rad|turn|m?s|fr)?[\\s,]*$/i"
+// A string in a `--*` value's expression passes only where it cannot reach
+// the value: compared, read as a key, or a unit or `%` joined after a value.
+const OPERAND = [
+  "BinaryExpression[operator=/^([!=]==?|[<>]=?|in|instanceof)$/] > Literal",
+  `BinaryExpression[operator='+'][left.type!='Literal'] > Literal[value=${SUFFIX}]`,
+  "MemberExpression[computed=true][object.type!='Literal'] > Literal",
+].join(", ")
 const STYLE = "JSXAttribute[name.name='style'] > JSXExpressionContainer"
 const INLINE_STYLE = [
   `${STYLE} > :not(ObjectExpression, TSAsExpression, Identifier[name='style'])`,
@@ -34,7 +41,7 @@ const INLINE_STYLE = [
       `${own}[value.type='Literal']:not([value.value=${TOKEN}])`,
       `${own}[value.type='UnaryExpression']`,
       `${own}[value.expressions.length=0]`,
-      `${own} > .value Literal[raw=/^["']/]:not([value=${TOKEN}]):not(BinaryExpression > Literal, CallExpression > Literal, MemberExpression > Literal)`,
+      `${own} > .value Literal[raw=/^["']/]:not([value=${TOKEN}]):not(${OPERAND})`,
       `${own} > .value TemplateElement:first-child[value.raw=/[^\\s,]/]`,
       `${own} > .value TemplateElement:not(:first-child):not([value.raw=${SUFFIX}])`,
     ]
