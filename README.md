@@ -236,7 +236,7 @@ How the repo fits together, in prose: [docs/architecture.md](docs/architecture.m
 how a change becomes a release: [docs/releasing.md](docs/releasing.md).
 
 The design-delta engine comes from the public npm registry on a caret range
-(`^0.32.0`), so installing the engine needs no git access or credentials and `npm ci`
+(`^0.32.1`), so installing the engine needs no git access or credentials and `npm ci`
 gets exactly the engine the lockfile records. Move to a new minor on purpose,
 with the npm 10 that CI's Node 22 runs:
 `npx npm@10 install design-delta@^<version>`, then `npm run verify`, and read
@@ -255,11 +255,11 @@ holds every `.css` file to the token tier (a color, size or font that is not a
 `.claude/settings.json` wires two hooks: `post-edit-check.sh` after every
 edit (Prettier, ESLint, and Stylelint on CSS), and `design-delta-verify.mjs`, which
 `design-delta dock` generates and which runs the gate after every edit so an
-agent sees drift before it finishes. Only drift missing from
-`.design-delta/hook-baseline.json` blocks an edit. That file is committed as
-`[]`, since a clean checkout has no drift, so every finding blocks from the
-first edit in a fresh clone; were it missing, the hook would record the first
-edit's own drift as the baseline. `npm run verify` still fails on all of it. `.claude/skills/design-delta/` is the
+agent sees drift before it finishes. That one is wired before every edit too,
+with `--before-edit`: in a fresh clone it records the drift already there in
+`.design-delta/hook-baseline.json`, which git ignores, and after the edit only
+drift missing from that file blocks. `npm run verify` still fails on all of it.
+Delete the file to record it again. `.claude/skills/design-delta/` is the
 dock's router stub, and each `design-delta-*` folder beside it a stub for
 one of the installed engine's own skills, except `design-delta-verify/`,
 which carries its own instructions. The dock also writes the section of

@@ -570,6 +570,7 @@ test("#81 the copy starts at version 0.0.0, not the template's", () => {
 const DESIGN_DELTA_OUTPUT = [
   ".design-delta/reports",
   ".design-delta/state.json",
+  ".design-delta/hook-baseline.json",
 ]
 const own = (from, name) => {
   const to = path.join(dir, name)
@@ -636,10 +637,12 @@ test("#84 an audit's own copy keeps the committed design snapshots and drops the
   writeFileSync(path.join(from, ".design-delta/snapshots/figma.json"), "{}\n")
   writeFileSync(path.join(from, ".design-delta/reports/audit.json"), "{}\n")
   writeFileSync(path.join(from, ".design-delta/state.json"), "{}\n")
+  writeFileSync(path.join(from, ".design-delta/hook-baseline.json"), "[]\n")
   const to = own(from, "snapshot-owned")
   assert.ok(existsSync(path.join(to, ".design-delta/snapshots/figma.json")))
   assert.ok(!existsSync(path.join(to, ".design-delta/reports")))
   assert.ok(!existsSync(path.join(to, ".design-delta/state.json")))
+  assert.ok(!existsSync(path.join(to, ".design-delta/hook-baseline.json")))
 })
 
 test("#35 #119 the template's audit lists only unused semantic tokens, as warnings, before and after its token build", () => {

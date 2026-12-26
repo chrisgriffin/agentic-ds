@@ -106,36 +106,84 @@ test("an unused component token fails the gate", () => {
   )
 }, 60_000)
 
-// The hook finds its baseline and the project from the folder it runs in, and a
-// session can be in any folder of the project, so settings.json moves to the
-// root first (#206). The empty baseline is a checkout whose drift is all new.
-test("#206 the edit hook checks the project from any folder in it", () => {
-  cpSync(join(ROOT, ".claude"), join(project, ".claude"), { recursive: true })
-  symlinkSync(join(ROOT, "node_modules"), join(project, "node_modules"))
-  mkdirSync(join(project, ".design-delta"))
-  writeFileSync(join(project, ".design-delta", "hook-baseline.json"), "[]\n")
-  const settings = JSON.parse(
-    readFileSync(join(project, ".claude", "settings.json"), "utf8"),
-  ) as { hooks: { PostToolUse: { hooks: { command: string }[] }[] } }
-  const command = settings.hooks.PostToolUse.flatMap(entry => entry.hooks).find(
-    hook => hook.command.includes("design-delta-verify.mjs"),
-  )?.command
+// A fresh checkout has no hook baseline: settings.json runs the hook before the
+// first edit to record one, so that edit's own drift is new against it and
+// blocks (#208). A session can be in any folder of the project (#206), and each
+// run is the command settings.json wires, from the root and from a subfolder.
+type Settings = { hooks: Record<string, { hooks: { command: string }[] }[]> }
+const BASELINE = ".design-delta/hook-baseline.json"
 
-  const hook = spawnSync("sh", ["-c", command ?? ""], {
-    cwd: join(project, "components"),
+const editHook = (event: string, folder: string) => {
+  const { hooks } = JSON.parse(
+    readFileSync(join(project, ".claude", "settings.json"), "utf8"),
+  ) as Settings
+  const command = (hooks[event] ?? [])
+    .flatMap(entry => entry.hooks)
+    .find(hook => hook.command.includes("design-delta-verify.mjs"))?.command
+  expect(command, `${event} runs the edit hook`).toBeDefined()
+  return spawnSync("sh", ["-c", command ?? ""], {
+    cwd: join(project, folder),
     encoding: "utf8",
     env: { ...process.env, CLAUDE_PROJECT_DIR: project },
   })
-  expect(hook.status, hook.stdout + hook.stderr).toBe(2)
-  expect(hook.stderr).toContain(`${RULE}  ${FIXTURE}`)
-}, 60_000)
+}
 
-// A missing baseline makes the hook record the first edit's own drift as it,
-// so that drift never blocks; the committed empty one blocks it from the first
-// edit of a fresh clone (#206). CI's checkout is one, so an ignored file fails.
-test("#206 the edit hook's baseline is committed and empty", () => {
-  const baseline = join(ROOT, ".design-delta", "hook-baseline.json")
-  expect(JSON.parse(readFileSync(baseline, "utf8"))).toEqual([])
+const FOLDERS = [
+  ["the project root", "."],
+  ["a subfolder", "components"],
+]
+
+const freshCheckout = () => {
+  rmSync(join(project, "components", "no-contract"), { recursive: true })
+  cpSync(join(ROOT, ".claude"), join(project, ".claude"), { recursive: true })
+  symlinkSync(join(ROOT, "node_modules"), join(project, "node_modules"))
+}
+
+test.each(FOLDERS)(
+  "#208 a fresh checkout's first bad edit from %s blocks",
+  (_, folder) => {
+    freshCheckout()
+    const before = editHook("PreToolUse", folder)
+    expect(before.status, before.stdout + before.stderr).toBe(0)
+
+    mkdirSync(join(project, "components", "no-contract"))
+    writeFileSync(
+      join(project, FIXTURE),
+      "export const NoContract = () => null\n",
+    )
+    const after = editHook("PostToolUse", folder)
+    expect(after.status, after.stdout + after.stderr).toBe(2)
+    expect(after.stderr).toContain(`${RULE}  ${FIXTURE}`)
+    expect(JSON.parse(readFileSync(join(project, BASELINE), "utf8"))).toEqual(
+      [],
+    )
+  },
+  60_000,
+)
+
+test.each(FOLDERS)(
+  "#208 a fresh checkout's clean first edit from %s passes",
+  (_, folder) => {
+    freshCheckout()
+    for (const event of ["PreToolUse", "PostToolUse"]) {
+      const hook = editHook(event, folder)
+      expect(hook.status, hook.stdout + hook.stderr).toBe(0)
+    }
+  },
+  60_000,
+)
+
+// The hook writes its baseline in every checkout, through a temporary file it
+// renames, so git ignores both and a session's tree stays clean (#208).
+test("#208 git ignores the edit hook's baseline", () => {
+  spawnSync("git", ["init", "-q"], { cwd: project })
+  cpSync(join(ROOT, ".gitignore"), join(project, ".gitignore"))
+  for (const file of [BASELINE, `${BASELINE}.123.tmp`]) {
+    const ignored = spawnSync("git", ["check-ignore", "-q", file], {
+      cwd: project,
+    })
+    expect(ignored.status, file).toBe(0)
+  }
 })
 
 // The gate tests in this folder enforce the template's invariants, so
