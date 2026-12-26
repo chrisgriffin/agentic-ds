@@ -173,12 +173,12 @@ const runCopy = (
         cwd: dir,
         input: `${messages.map(m => (typeof m === "string" ? m : JSON.stringify({ jsonrpc: "2.0", ...m }))).join("\n")}\n`,
         encoding: "utf8",
-        timeout: 20_000,
+        timeout: 60_000,
         maxBuffer: 64 * 1024 * 1024,
         env: {
           ...process.env,
           MCP_ROOT: dir,
-          MCP_DELTA_TIMEOUT_MS: "500",
+          MCP_DELTA_TIMEOUT_MS: String(DELTA_TIMEOUT_MS),
           ...env,
         },
       },
@@ -194,8 +194,18 @@ const runCopy = (
 }
 const resultText = answer => JSON.parse(answer.result.content[0].text)
 
-// Resolves design-delta as if from the fixture's own scripts/mcp.mjs.
+// The server's limit on design-delta, longer than any machine takes to start a
+// stand-in, so a slow start is never read as a hang (#163). Not the server's own
+// default, so a server that stopped reading the variable fails here.
+const DELTA_TIMEOUT_MS = 31_000
+
+// Resolves design-delta as if from the fixture's own scripts/mcp.mjs, and ends
+// the server's wait on it when a stand-in says it will not answer (`hang()`
+// writes the file), so a test of that wait never watches the clock (#163). It
+// ends the first wait only: a server that asked a hung child again would sit
+// out the real limit, and the run would time out (#107).
 const RESOLVE_HOOK = `
+import { existsSync } from "node:fs"
 import { registerHooks } from "node:module"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
@@ -204,6 +214,26 @@ registerHooks({
   resolve: (specifier, context, next) =>
     next(specifier, specifier === "design-delta" ? { ...context, parentURL } : context),
 })
+const { setTimeout, clearTimeout } = globalThis
+const waits = new Map()
+globalThis.setTimeout = (done, ms) => {
+  const timer = setTimeout(done, ms)
+  if (ms === ${DELTA_TIMEOUT_MS}) waits.set(timer, done)
+  return timer
+}
+globalThis.clearTimeout = timer => {
+  waits.delete(timer)
+  clearTimeout(timer)
+}
+const watch = setInterval(() => {
+  if (!existsSync(path.join(process.env.MCP_ROOT, "hung"))) return
+  clearInterval(watch)
+  for (const [timer, done] of waits) {
+    globalThis.clearTimeout(timer)
+    done()
+  }
+}, 10)
+watch.unref()
 `
 
 // The handshake a client opens with, and the tools the server answers itself.
@@ -237,14 +267,16 @@ test("without design-delta its own tools still answer, and design-delta's say wh
 
 // A stand-in design-delta server: answers the handshake with `onInit`'s source
 // (`reply` in scope), tools/list with `onList`'s (`tools` in scope) and a
-// tools/call with `onCall`'s, each run with `send` and `message` in scope.
+// tools/call with `onCall`'s, each run with `send`, `hang` and `message` in scope.
 const fakeDelta = ({
   tools = [],
   onInit = "send(reply)",
   onList = 'send({ jsonrpc: "2.0", id: message.id, result: { tools } })',
   onCall,
 }) => `
+import { writeFileSync } from "node:fs"
 import { createInterface } from "node:readline"
+const hang = () => writeFileSync("hung", "")
 const send = m => process.stdout.write(JSON.stringify(m) + "\\n")
 const tools = ${JSON.stringify(tools)}
 createInterface({ input: process.stdin }).on("line", line => {
@@ -295,7 +327,7 @@ test("a design-delta that hangs on the handshake does not stop the own tools", (
       { id: 4, method: "ping" },
       callRequest(5, "get_contract", { id: "badge" }),
     ],
-    { delta: fakeDelta({ onInit: "", onCall: "" }) },
+    { delta: fakeDelta({ onInit: "hang()", onCall: "" }) },
   )
   assert.deepEqual(
     list.result.tools.map(entry => entry.name),
@@ -315,18 +347,19 @@ test("a design-delta call that hangs is an error, and the own tools still answer
       callRequest(4, "get_rules"),
       { id: 5, method: "ping" },
     ],
-    { delta: fakeDelta({ tools: [tool("slow_tool")], onCall: "" }) },
+    { delta: fakeDelta({ tools: [tool("slow_tool")], onCall: "hang()" }) },
   )
   assert.ok(list.result.tools.some(entry => entry.name === "slow_tool"))
   assert.equal(slow.result.isError, true)
-  assert.match(resultText(slow).error, /did not answer tools\/call/)
+  assert.match(
+    resultText(slow).error,
+    /did not answer tools\/call within 31000 ms/,
+  )
   assert.equal(rules.result.isError, false)
   assert.deepEqual(ping.result, {})
 })
 
 test("#107 a hung design-delta costs one timeout, and later calls fail at once", () => {
-  const timeout = 1500
-  const started = Date.now()
   const [, , first, second, third, rules, ping] = runCopy(
     [
       ...HANDSHAKE,
@@ -336,12 +369,8 @@ test("#107 a hung design-delta costs one timeout, and later calls fail at once",
       callRequest(6, "get_rules"),
       { id: 7, method: "ping" },
     ],
-    {
-      delta: fakeDelta({ tools: [tool("slow_tool")], onCall: "" }),
-      env: { MCP_DELTA_TIMEOUT_MS: String(timeout) },
-    },
+    { delta: fakeDelta({ tools: [tool("slow_tool")], onCall: "hang()" }) },
   )
-  const elapsed = Date.now() - started
   assert.match(resultText(first).error, /did not answer tools\/call/)
   for (const later of [second, third]) {
     assert.equal(later.result.isError, true)
@@ -349,8 +378,6 @@ test("#107 a hung design-delta costs one timeout, and later calls fail at once",
   }
   assert.equal(rules.result.isError, false)
   assert.deepEqual(ping.result, {})
-  // One timeout, not three: the later calls never wait on the hung child.
-  assert.ok(elapsed < timeout * 2, `took ${elapsed} ms`)
 })
 
 test("#107 a manifest build that hangs is an error, and the server still answers after it", () => {
@@ -398,6 +425,15 @@ test("a design-delta that exits before its stdout drains still has its reply rea
     answer.result.content?.[0]?.text?.slice(0, 200),
   )
   assert.equal(answer.result.content[0].text, big)
+})
+
+test("#151 #163 a design-delta slow to start is waited for, not taken for one that hangs", () => {
+  const [, list] = runCopy(HANDSHAKE, {
+    delta: `${fakeDelta({ tools: [tool("late_tool")] })}
+const until = Date.now() + 700
+while (Date.now() < until);`,
+  })
+  assert.ok(list.result.tools.some(entry => entry.name === "late_tool"))
 })
 
 test("a design-delta tool named like an own tool is dropped, so tools/list names each tool once", () => {
@@ -573,10 +609,6 @@ test("an own tool that cannot read what it needs is an error naming why", () => 
   assert.match(resultText(tokens).error, /no token sources/)
 })
 
-// For a stand-in that answers: a timeout no loaded machine reaches, so a
-// slow start is never mistaken for a hang.
-const PATIENT = { MCP_DELTA_TIMEOUT_MS: "15000" }
-
 test("a design-delta bin given as a string is run, its stray lines are skipped, and its error answer is the call's error", () => {
   const [, list, answer] = runCopy(
     [
@@ -586,7 +618,6 @@ test("a design-delta bin given as a string is run, its stray lines are skipped, 
     ],
     {
       bin: "src/cli/main.mjs",
-      env: PATIENT,
       delta: fakeDelta({
         tools: [tool("failing_tool")],
         onInit: 'process.stdout.write("starting\\n"); send(reply)',
@@ -609,7 +640,6 @@ test("a design-delta whose tools/list has no result lends no tools", () => {
       delta: fakeDelta({
         onList: `send({ jsonrpc: "2.0", id: message.id })`,
       }),
-      env: PATIENT,
     },
   )
   assert.deepEqual(
@@ -648,7 +678,7 @@ test("a design-delta that refuses the handshake, its tools/list, or exits during
   for (const [delta, reason] of reasons) {
     const [, answer] = runCopy(
       [{ id: 1, method: "initialize", params: {} }, contract],
-      { delta, env: PATIENT },
+      { delta },
     )
     assert.equal(answer.result.isError, true)
     assert.match(resultText(answer).error, reason)
