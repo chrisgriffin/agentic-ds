@@ -255,11 +255,12 @@ holds every `.css` file to the token tier (a color, size or font that is not a
 `.claude/settings.json` wires two hooks: `post-edit-check.sh` after every
 edit (Prettier, ESLint, and Stylelint on CSS), and `design-delta-verify.mjs`, which
 `design-delta dock` generates and which runs the gate after every edit so an
-agent sees drift before it finishes. That one is wired before every edit too,
-with `--before-edit`: in a fresh clone it records the drift already there in
-`.design-delta/hook-baseline.json`, which git ignores, and after the edit only
-drift missing from that file blocks. `npm run verify` still fails on all of it,
-so fix a finding rather than deleting the file to record it. `.claude/skills/design-delta/` is the
+agent sees drift before it finishes. Only drift missing from
+`.design-delta/hook-baseline.json` blocks an edit. That file is committed as
+`[]`, since a clean checkout has no drift, so every finding blocks from the
+first edit in a fresh clone; were it missing, the hook would record drift
+already in the tree and let it through. With it there, the hook's own
+`--before-edit` entry has nothing to record, so it is not wired. `npm run verify` still fails on all of it. `.claude/skills/design-delta/` is the
 dock's router stub, and each `design-delta-*` folder beside it a stub for
 one of the installed engine's own skills, except `design-delta-verify/`,
 which carries its own instructions. The dock also writes the section of

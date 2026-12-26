@@ -6,13 +6,13 @@ storybook-static/
 .claude/settings.local.json
 .specify/
 
-# design-delta output; the snapshots ingest writes are committed, the rest is not:
-# the raw Figma responses under them, and the baseline the edit hook records in
-# each checkout, with the temporary file it is written through.
+# design-delta output; the snapshots ingest writes and the edit hook's empty
+# baseline are committed, the rest is not, the raw Figma responses under them included.
 .design-delta/snapshots/raw/
 .design-delta/reports/
 .design-delta/state.json
-.design-delta/hook-baseline.json*
+# The temporary file the edit hook writes its baseline through (#208).
+.design-delta/hook-baseline.json.*.tmp
 
 # npm test's coverage reports (#177).
 coverage/
