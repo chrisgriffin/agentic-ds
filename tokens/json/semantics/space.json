@@ -1,0 +1,64 @@
+{
+  "inset": {
+    "xs": {
+      "$type": "dimension",
+      "$value": "{spacing.4}"
+    },
+    "sm": {
+      "$type": "dimension",
+      "$value": "{spacing.8}"
+    },
+    "md": {
+      "$type": "dimension",
+      "$value": "{spacing.16}"
+    },
+    "lg": {
+      "$type": "dimension",
+      "$value": "{spacing.24}"
+    },
+    "xl": {
+      "$type": "dimension",
+      "$value": "{spacing.32}"
+    }
+  },
+  "stack": {
+    "xs": {
+      "$type": "dimension",
+      "$value": "{spacing.4}"
+    },
+    "sm": {
+      "$type": "dimension",
+      "$value": "{spacing.8}"
+    },
+    "md": {
+      "$type": "dimension",
+      "$value": "{spacing.16}"
+    },
+    "lg": {
+      "$type": "dimension",
+      "$value": "{spacing.24}"
+    },
+    "xl": {
+      "$type": "dimension",
+      "$value": "{spacing.48}"
+    }
+  },
+  "inline": {
+    "xs": {
+      "$type": "dimension",
+      "$value": "{spacing.4}"
+    },
+    "sm": {
+      "$type": "dimension",
+      "$value": "{spacing.8}"
+    },
+    "md": {
+      "$type": "dimension",
+      "$value": "{spacing.12}"
+    },
+    "lg": {
+      "$type": "dimension",
+      "$value": "{spacing.16}"
+    }
+  }
+}

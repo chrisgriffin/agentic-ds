@@ -1,0 +1,18 @@
+node_modules
+tokens/css/
+storybook-static/
+.DS_Store
+*.log
+.claude/settings.local.json
+.specify/
+
+# design-delta output; the snapshots ingest writes and the edit hook's empty
+# baseline are committed, the rest is not, the raw Figma responses under them included.
+.design-delta/snapshots/raw/
+.design-delta/reports/
+.design-delta/state.json
+# The temporary file the edit hook writes its baseline through (#208).
+.design-delta/hook-baseline.json.*.tmp
+
+# npm test's coverage reports (#177).
+coverage/
