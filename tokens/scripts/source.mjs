@@ -75,6 +75,35 @@ function tokenEntries(node, trail = [], out = []) {
   return out
 }
 
+/**
+ * The ids in `tree` of tokens whose type is `type`, in DTCG's order: the
+ * token's own `$type`, else its alias target's type, found in `lookup` (the
+ * whole document, so a semantic token aliasing a primitive is typed), else a
+ * group's `$type`.
+ */
+export function idsOfType(tree, type, lookup = tree) {
+  const typeOf = (root, id, seen) => {
+    const keys = id.split(".")
+    let node = root
+    let group = root.$type
+    for (const key of keys.slice(0, -1)) {
+      node = node?.[key]
+      group = node?.$type ?? group
+    }
+    node = node?.[keys.at(-1)]
+    if (!node || typeof node !== "object") return undefined
+    if (node.$type) return node.$type
+    const target =
+      typeof node.$value === "string" && ALIAS.exec(node.$value)?.[1]
+    if (target && !seen.has(target))
+      return typeOf(lookup, target, seen.add(id)) ?? group
+    return group
+  }
+  return tokenEntries(tree)
+    .map(([id]) => id)
+    .filter(id => typeOf(tree, id, new Set()) === type)
+}
+
 function assertDisjoint(a, aName, b, bName) {
   for (const [id, file] of b)
     if (a.has(id))
