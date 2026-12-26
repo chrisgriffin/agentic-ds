@@ -258,8 +258,8 @@ edit (Prettier, ESLint, and Stylelint on CSS), and `design-delta-verify.mjs`, wh
 agent sees drift before it finishes. That one is wired before every edit too,
 with `--before-edit`: in a fresh clone it records the drift already there in
 `.design-delta/hook-baseline.json`, which git ignores, and after the edit only
-drift missing from that file blocks. `npm run verify` still fails on all of it.
-Delete the file to record it again. `.claude/skills/design-delta/` is the
+drift missing from that file blocks. `npm run verify` still fails on all of it,
+so fix a finding rather than deleting the file to record it. `.claude/skills/design-delta/` is the
 dock's router stub, and each `design-delta-*` folder beside it a stub for
 one of the installed engine's own skills, except `design-delta-verify/`,
 which carries its own instructions. The dock also writes the section of

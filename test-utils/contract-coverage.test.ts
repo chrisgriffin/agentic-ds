@@ -133,10 +133,14 @@ const FOLDERS = [
   ["a subfolder", "components"],
 ]
 
-const freshCheckout = () => {
-  rmSync(join(project, "components", "no-contract"), { recursive: true })
+const linkHook = () => {
   cpSync(join(ROOT, ".claude"), join(project, ".claude"), { recursive: true })
   symlinkSync(join(ROOT, "node_modules"), join(project, "node_modules"))
+}
+
+const freshCheckout = () => {
+  rmSync(join(project, "components", "no-contract"), { recursive: true })
+  linkHook()
 }
 
 test.each(FOLDERS)(
@@ -172,6 +176,19 @@ test.each(FOLDERS)(
   },
   60_000,
 )
+
+// Drift that was there before the first edit is recorded, not blocked on: the
+// hook answers for the edit, and `verify` still fails on all of it (above).
+test("#208 drift from before the first edit is recorded in the baseline", () => {
+  linkHook()
+  for (const event of ["PreToolUse", "PostToolUse"]) {
+    const hook = editHook(event, ".")
+    expect(hook.status, hook.stdout + hook.stderr).toBe(0)
+  }
+  const recorded = readFileSync(join(project, BASELINE), "utf8")
+  expect(recorded).toContain(RULE)
+  expect(recorded).toContain(FIXTURE)
+}, 60_000)
 
 // The hook writes its baseline in every checkout, through a temporary file it
 // renames, so git ignores both and a session's tree stays clean (#208).
