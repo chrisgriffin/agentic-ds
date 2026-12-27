@@ -19,6 +19,7 @@ rolling `release/next` PR, and merging it cuts the release; never hand-bump
 
 ```bash
 npm run build:tokens      # tokens/json → tokens/css/tokens.css (semantic and component --ads-* only)
+npm run build:package     # components/ and the tokens → dist/, what a project installs
 npm run drift:verify      # design-delta: every contract against its code and styles
 npm run scaffold -- name  # a new component directory plus a draft contract
 npm run storybook         # the stories, the Tokens page, the Design Drift page
@@ -42,10 +43,10 @@ jsdom cannot measure contrast, so `tokens/scripts/contrast.test.mjs` holds every
 
 ## Non-negotiable invariants
 
-1. **Token-first styling.** Every color, space, font, radius and motion value in a stylesheet is a `--ads-*` custom property from `tokens/css/tokens.css`. Stylelint refuses a literal where a token belongs; do not widen its ignore list, add a token.
+1. **Token-first styling.** Every color, size, space, font, radius, shadow, layer and motion value in a stylesheet or an inline `style` is a `--ads-*` custom property from `tokens/css/tokens.css`. Stylelint (ESLint for a `style`) refuses a literal where a token belongs; do not widen its ignore list, add a token.
 2. **The contract is the source of truth.** `name.contract.json` declares a component's props, anatomy and token bindings; the code and the stylesheet conform to it, never the other way around. A component with no contract fails the gate ([`docs/testing.md`](docs/testing.md)). An axis the contract marks `code: none` is design-only and never becomes a prop.
 3. **Primitives never ship.** Primitives alias into semantics and are inlined at build; code never references a primitive, and a new value starts as a primitive aliased by a semantic token. Component tokens (`tokens/json/components/`, optional, each one alias of a semantic token, failing the gate when unused): README § Tokens.
-4. **Generated files are not edited.** `tokens/css/`, `storybook-static/`, `.design-delta/reports/` and the dock-generated hook, skills and marked section of `AGENTS.md` are overwritten by their generators.
+4. **Generated files are not edited.** `tokens/css/`, `storybook-static/`, `dist/`, `.design-delta/reports/` and the dock-generated hook, skills and marked section of `AGENTS.md` are overwritten by their generators.
 
 ## Component directory shape
 

@@ -12,6 +12,25 @@
         "importFrom": ["tokens/css/tokens.css"]
       }
     ],
+    "declaration-property-value-disallowed-list": [
+      {
+        "/^(?!content$)/": [
+          "/(^|[\\s(,*\\/+-])(?=[\\d.]*[1-9])[\\d.]+(px|r?em|r?ex|r?ch|r?cap|r?ic|r?lh|pt|pc|cm|mm|in|q|m?s)\\b/i",
+          "/(^|[\\s(,])#[\\da-f]{3,8}\\b/i",
+          "/\\b(rgba?|hsla?|hwb|(ok)?(lab|lch)|color|cubic-bezier|steps|linear)\\(/i",
+          "/\\b(calc|min|max|clamp)\\((?![\\s\\S]*(var\\(|%|\\dd?s?v[hw]))/i"
+        ],
+        "/^(transition|animation)/": [
+          "/(^|[\\s,])(ease(-in)?(-out)?|linear|step-start|step-end)(?=[\\s,]|$)/i"
+        ],
+        "/^(border|outline|column-rule)/": [
+          "/(^|[\\s,])(thin|medium|thick)(?=[\\s,]|$)/i"
+        ]
+      },
+      {
+        "message": "Expected a token, var(--…), in place of a raw length, time, color or curve"
+      }
+    ],
     "scale-unlimited/declaration-strict-value": [
       [
         "/color$/",
@@ -24,13 +43,17 @@
         "/^border(-[a-z]+)*-radius$/",
         "/^(margin|padding)(-[a-z]+)*$/",
         "/gap$/",
-        "/^(transition|animation)-(duration|timing-function)$/"
+        "opacity",
+        "z-index",
+        "/^(transition|animation)-(duration|delay|timing-function)$/"
       ],
       {
         "expandShorthand": true,
         "ignoreValues": {
           "": [
             "0",
+            "0s",
+            "0ms",
             "auto",
             "inherit",
             "initial",
@@ -39,8 +62,9 @@
             "currentcolor",
             "transparent",
             "normal",
-            "/^-?[\\d.]+(em|ex|ch|vh|vw|svh|dvh|%)$/"
-          ]
+            "/^-?[\\d.]+(vh|vw|svh|dvh|%)$/"
+          ],
+          "opacity": ["0", "1", "inherit", "initial", "unset"]
         }
       }
     ],

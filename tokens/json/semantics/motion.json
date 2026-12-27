@@ -2,15 +2,30 @@
   "duration": {
     "fast": {
       "$type": "duration",
-      "$value": "{duration.100}"
+      "$value": "{duration.100}",
+      "$extensions": {
+        "mode": {
+          "reduced": "{duration.0}"
+        }
+      }
     },
     "base": {
       "$type": "duration",
-      "$value": "{duration.200}"
+      "$value": "{duration.200}",
+      "$extensions": {
+        "mode": {
+          "reduced": "{duration.0}"
+        }
+      }
     },
     "slow": {
       "$type": "duration",
-      "$value": "{duration.300}"
+      "$value": "{duration.300}",
+      "$extensions": {
+        "mode": {
+          "reduced": "{duration.0}"
+        }
+      }
     }
   },
   "easing": {

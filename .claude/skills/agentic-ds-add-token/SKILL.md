@@ -15,7 +15,9 @@ component (step 3b).
 
 1. Read the group's two files: `tokens/json/primitives/<group>.json` and
    `tokens/json/semantics/<group>.json`, where the group is one of `color`,
-   `space`, `shape`, `typography` and `motion`.
+   `space`, `shape`, `typography` and `motion`. A kind of value none of them
+   holds (a size, an opacity, a layer) starts a group of its own: the same two
+   files, named for it.
 2. A semantic token that already says what is needed is the answer: use it,
    add nothing. A primitive with the value already there needs only the
    semantic token (step 3).
@@ -42,8 +44,12 @@ primitive: `"{spacing.24}"`.
 
 A semantic color needs both themes: `$extensions.mode.light` and
 `$extensions.mode.dark`, each an alias, with `$value` the same alias as
-`light` (the CSS is built from `$value`, the Storybook Tokens page reads the
-modes). The build refuses a semantic color missing either mode.
+`light` (`:root` is built from `$value`, each `data-theme` block and the
+Storybook Tokens page from the modes). The build refuses a semantic color missing either mode.
+
+A semantic duration needs a reduced value, `$extensions.mode.reduced`, which is
+`"{duration.0}"`: what it becomes for a person who asked for less motion. The
+build refuses one without it.
 
 An id cannot be in two tiers, or in two files of one tier:
 `tokens/scripts/source.mjs` throws, naming it.

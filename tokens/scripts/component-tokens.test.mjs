@@ -289,14 +289,15 @@ test("a component token ships as a var() of its semantic token and follows the t
     /^\s*--ads-button-bg: var\(--ads-color-surface-primary-default\);$/m,
   )
   assert.doesNotMatch(contents, /--ads-primitive-/)
-  // Redeclared under the dark selector too, so a theme set below the root
+  // Redeclared under each theme's selector too, so a theme set below the root
   // (`<section data-theme="dark">`) reaches the component token: a var() on
-  // :root alone resolves there, and descendants inherit the light value.
-  const dark = contents.split('[data-theme="dark"]')[1]
-  assert.match(
-    dark,
-    /^\s*--ads-button-bg: var\(--ads-color-surface-primary-default\);$/m,
-  )
+  // :root alone resolves there, and descendants inherit the root's value.
+  for (const prelude of ['[data-theme="dark"]', '[data-theme="light"]'])
+    assert.match(
+      contents.split(`${prelude} {`)[1].split("\n}")[0],
+      /^\s*--ads-button-bg: var\(--ads-color-surface-primary-default\);$/m,
+      prelude,
+    )
 })
 
 test("the manifest gives a component token its semantic token's value in each theme", async () => {

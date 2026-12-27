@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react"
+import { createRef } from "react"
 import { expect, test } from "vitest"
 import { expectNoViolations } from "../../test-utils/axe"
 import { variantCases } from "../../test-utils/variants"
@@ -9,6 +10,12 @@ test("renders its label and tone class", () => {
   render(<Badge tone="accent">New</Badge>)
   const badge = screen.getByText("New")
   expect(badge).toHaveClass("badge", "accent")
+})
+
+test("#147 a ref reaches the element", () => {
+  const ref = createRef<HTMLSpanElement>()
+  render(<Badge ref={ref}>New</Badge>)
+  expect(ref.current).toBe(screen.getByText("New"))
 })
 
 test.each(variantCases<BadgeProps>(contract))(
