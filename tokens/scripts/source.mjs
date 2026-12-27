@@ -75,6 +75,17 @@ function tokenEntries(node, trail = [], out = []) {
   return out
 }
 
+/** The `$type` of the token `id` in `tree`: its own, or its nearest group's. */
+export function typeOf(tree, id) {
+  let node = tree
+  let found = node.$type
+  for (const key of id.split(".")) {
+    node = node[key]
+    found = node.$type ?? found
+  }
+  return found
+}
+
 /**
  * The ids in `tree` of tokens whose type is `type`, in DTCG's order: the
  * token's own `$type`, else its alias target's type, found in `lookup` (the
@@ -178,6 +189,12 @@ export function loadSource(jsonDir = JSON_DIR) {
     semantics: semantics.tree,
     PRIMITIVE_IDS: new Set(primitives.files.keys()),
     COMPONENT_IDS: new Set(components.files.keys()),
+    // Each token's file, as `<tier>/<file>`, by tier.
+    files: {
+      primitives: primitives.files,
+      semantics: semantics.files,
+      components: components.files,
+    },
     document,
   }
 }

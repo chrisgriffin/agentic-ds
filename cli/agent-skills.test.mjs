@@ -109,7 +109,7 @@ for (const name of KEPT)
   })
 
 // The examples setup-system lets an owner delete: every component but badge,
-// which scaffold copies and which always stays. An update writes the template's
+// which add component copies and which always stays. An update writes the template's
 // text over a kept skill, so a kept skill that named one would bring back a
 // pointer at a component the system no longer has.
 const EXAMPLES = readdirSync(new URL("components/", root), {

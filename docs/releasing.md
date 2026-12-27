@@ -10,7 +10,10 @@ A release of agentic-ds is a `vX.Y.Z` tag with a GitHub Release, whose notes are
    updates `package.json` and `CHANGELOG.md`, and keeps one rolling
    `release/next` PR into `main` up to date. A push that only merges `main`
    back into `develop` has nothing to release and changes nothing.
-3. A human merges `release/next` into `main`. That merge is the release.
+3. The release PR is a draft, and its checks are skipped while it is one. A
+   human marks it ready for review, which starts them on the exact tree about
+   to ship, waits for them to pass, and merges `release/next` into `main`.
+   That merge is the release.
 4. The merge runs `create-github-release.yml`, which tags `vX.Y.Z` and
    creates the GitHub Release from that version's `CHANGELOG.md` entry<!-- init -->, and
    then publishes the create command to npm (below)<!-- /init -->.
