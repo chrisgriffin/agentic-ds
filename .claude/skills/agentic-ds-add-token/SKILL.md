@@ -44,8 +44,12 @@ primitive: `"{spacing.24}"`.
 
 A semantic color needs both themes: `$extensions.mode.light` and
 `$extensions.mode.dark`, each an alias, with `$value` the same alias as
-`light` (the CSS is built from `$value`, the Storybook Tokens page reads the
-modes). The build refuses a semantic color missing either mode.
+`light` (`:root` is built from `$value`, each `data-theme` block and the
+Storybook Tokens page from the modes). The build refuses a semantic color missing either mode.
+
+A semantic duration needs a reduced value, `$extensions.mode.reduced`, which is
+`"{duration.0}"`: what it becomes for a person who asked for less motion. The
+build refuses one without it.
 
 An id cannot be in two tiers, or in two files of one tier:
 `tokens/scripts/source.mjs` throws, naming it.

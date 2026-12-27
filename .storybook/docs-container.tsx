@@ -7,6 +7,12 @@ import { themes } from "storybook/theming"
 
 const root = document.documentElement
 
+/** Unset until the first story renders, when the tokens follow the machine. */
+const isDark = () =>
+  root.dataset.theme
+    ? root.dataset.theme === "dark"
+    : matchMedia("(prefers-color-scheme: dark)").matches
+
 const onThemeChange = (changed: () => void) => {
   const observer = new MutationObserver(changed)
   observer.observe(root, { attributeFilter: ["data-theme"] })
@@ -15,11 +21,6 @@ const onThemeChange = (changed: () => void) => {
 
 /** The docs page around the stories, in the theme the toolbar sets on them. */
 export function DocsContainer(props: PropsWithChildren<DocsContainerProps>) {
-  const theme = useSyncExternalStore(onThemeChange, () => root.dataset.theme)
-  return (
-    <Container
-      {...props}
-      theme={theme === "dark" ? themes.dark : themes.light}
-    />
-  )
+  const dark = useSyncExternalStore(onThemeChange, isDark)
+  return <Container {...props} theme={dark ? themes.dark : themes.light} />
 }

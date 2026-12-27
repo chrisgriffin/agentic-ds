@@ -20,8 +20,8 @@ colors, so a theme changes in the token sources, never in a stylesheet.
 ## 2. Change it
 
 - A semantic color sets its light value twice, in `$value` (which the CSS's
-  `:root` is built from) and in `$extensions.mode.light` (which the Storybook
-  Tokens page reads). Change the two together, always. The dark value is
+  `:root` is built from) and in `$extensions.mode.light` (which
+  `[data-theme="light"]` and the Storybook Tokens page are built from). Change the two together, always. The dark value is
   `$extensions.mode.dark` alone.
 - Keep a ramp's step names when changing its values; add a step to a short
   ramp rather than reusing one for two jobs.

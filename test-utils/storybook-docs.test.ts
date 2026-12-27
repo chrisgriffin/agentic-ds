@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react"
+import { act, cleanup, render, screen } from "@testing-library/react"
 import { createElement, type PropsWithChildren } from "react"
 import { themes } from "storybook/theming"
 import { afterEach, expect, test, vi } from "vitest"
@@ -21,14 +21,32 @@ vi.mock("@storybook/addon-docs/blocks", () => ({
 }))
 
 afterEach(() => {
+  cleanup()
   delete document.documentElement.dataset.theme
+  vi.unstubAllGlobals()
 })
 
 test("#149 Storybook is given the container", () => {
   expect(preview.parameters?.docs).toEqual({ container: DocsContainer })
 })
 
+const machine = (theme: string) =>
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: query === `(prefers-color-scheme: ${theme})`,
+  }))
+
+test("#153 a docs page follows the machine until a theme is set", () => {
+  machine("dark")
+  const context = {} as Parameters<typeof DocsContainer>[0]["context"]
+  render(createElement(DocsContainer, { context }, "Badge"))
+  expect(screen.getByText("Badge")).toHaveAttribute(
+    "data-base",
+    themes.dark.base,
+  )
+})
+
 test("#149 a docs page is light until the theme is dark, and follows a change", async () => {
+  machine("light")
   const context = {} as Parameters<typeof DocsContainer>[0]["context"]
   render(createElement(DocsContainer, { context }, "Badge"))
   const page = screen.getByText("Badge")
