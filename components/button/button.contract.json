@@ -28,10 +28,10 @@
     },
     "state": {
       "type": "enum",
-      "values": ["resting", "hovered"],
+      "values": ["resting", "hover", "active", "focus-visible", "disabled"],
       "default": "resting",
       "code": "none",
-      "_comment": "Design-only interaction axis: code realizes it as :hover, never a prop. `code: none` asserts code must NOT carry it."
+      "_comment": "Design-only interaction axis: code realizes each value as the pseudo-class of that name, never as a `state` prop, which `code: none` asserts. `disabled` is on when the native `disabled` attribute is set, which Button passes through."
     },
     "iconBefore": {
       "type": "slot",
@@ -137,6 +137,69 @@
               "token": "color.border.primary.default"
             }
           }
+        },
+        {
+          "when": {
+            "state": "hover"
+          },
+          "background": {
+            "token": "color.surface.primary.hover"
+          }
+        },
+        {
+          "when": {
+            "state": "active"
+          },
+          "background": {
+            "token": "color.surface.primary.active"
+          }
+        },
+        {
+          "when": {
+            "state": "focus-visible"
+          },
+          "_comment": "The focus ring. A contract has no field for an outline, so its token is not bound here: this entry fails the gate when the stylesheet has no :focus-visible rule, and tokens/scripts/focus-ring.test.mjs when that rule sets no outline from a token."
+        },
+        {
+          "when": {
+            "state": "disabled"
+          },
+          "background": {
+            "token": "color.surface.muted"
+          },
+          "color": {
+            "token": "color.fg.muted"
+          },
+          "border": {
+            "color": {
+              "token": "color.border.default"
+            }
+          }
+        },
+        {
+          "when": {
+            "variant": "outline",
+            "state": "hover"
+          },
+          "background": {
+            "token": "color.surface.primary.subtle"
+          }
+        },
+        {
+          "when": {
+            "variant": "outline",
+            "state": "active"
+          },
+          "background": {
+            "token": "color.surface.primary.subtle"
+          }
+        },
+        {
+          "when": {
+            "variant": "outline",
+            "state": "disabled"
+          },
+          "background": "raw(transparent)"
         }
       ]
     }

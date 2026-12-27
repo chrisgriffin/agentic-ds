@@ -15,8 +15,10 @@ name: Init Check
 # decides the holder (#212).
 # Both fail when the copy has no setup skill, and the init run when its
 # closing line does not name it (#59).
-# Both fail when the copy keeps the create command's package name, bin, files
-# list or npm publish, or is not private (#79): its create-github-release.yml
+# The create run then packs the system and installs it in a project of its own,
+# from the packed file and from its git address, and renders its Button (#152).
+# Both fail when the copy keeps the create command's package name, bin or npm
+# publish, lists any files but dist, or is not private (#79): its create-github-release.yml
 # must pass no npm_registry_url, npm_provenance or NPM_TOKEN, and keep no
 # `# init` marker (#182).
 # The init run fails when the copy's CODEOWNERS fails its own test once the
@@ -42,11 +44,13 @@ jobs:
       node_version: "22"
       run: |
         env -u NODE_AUTH_TOKEN GIT_SSH_COMMAND=false npx -y -p npm@12 -- env -u npm_config_allow_git node cli/create.mjs --prefix cds --owner sample-owner --author "Created Author" --dir "$RUNNER_TEMP/created-system" --from "$PWD"
-        node -e 'const fs = require("fs"), bare = f => { const l = JSON.parse(fs.readFileSync(f)); delete l.name; delete l.packages[""].name; delete l.packages[""].bin; return JSON.stringify(l) }; if (bare(process.argv[1]) !== bare(process.argv[2])) { console.error("#44: the created lock file differs from the template'"'"'s past its name and bin"); process.exit(1) }' package-lock.json "$RUNNER_TEMP/created-system/package-lock.json"
+        node -e 'const fs = require("fs"), bare = f => { const l = JSON.parse(fs.readFileSync(f)); delete l.name; delete l.packages[""].name; delete l.packages[""].bin; delete l.packages[""].peerDependencies; return JSON.stringify(l) }; if (bare(process.argv[1]) !== bare(process.argv[2])) { console.error("#44: the created lock file differs from the template'"'"'s past its name, bin and peers"); process.exit(1) }' package-lock.json "$RUNNER_TEMP/created-system/package-lock.json"
         (cd "$RUNNER_TEMP/created-system" && npx -y npm@10 ci --dry-run) || { echo "#44: npm 10 ci refuses the created lock file"; exit 1; }
         test ! -e "$RUNNER_TEMP/created-system/cli"
-        node -e 'const fs = require("fs"), [dir, name] = process.argv.slice(1), p = JSON.parse(fs.readFileSync(dir + "/package.json")); if (p.name !== name || p.private !== true || p.bin || p.files || p.publishConfig || /npm_registry_url|npm_provenance|NPM_TOKEN|^\s*# \/?init$/m.test(fs.readFileSync(dir + "/.github/workflows/create-github-release.yml", "utf8"))) { console.error("#79, #182: " + name + " inherited the create command'"'"'s package name, bin or npm publish"); process.exit(1) }' "$RUNNER_TEMP/created-system" created-system
+        node -e 'const fs = require("fs"), [dir, name] = process.argv.slice(1), p = JSON.parse(fs.readFileSync(dir + "/package.json")); if (p.name !== name || p.private !== true || p.bin || String(p.files) !== "dist" || p.publishConfig || /npm_registry_url|npm_provenance|NPM_TOKEN|^\s*# \/?init$/m.test(fs.readFileSync(dir + "/.github/workflows/create-github-release.yml", "utf8"))) { console.error("#79, #182: " + name + " inherited the create command'"'"'s package name, bin or npm publish"); process.exit(1) }' "$RUNNER_TEMP/created-system" created-system
         test ! -e "$RUNNER_TEMP/created-system/scripts/init.mjs"
+        (cd "$RUNNER_TEMP/created-system" && npm pack --pack-destination "$RUNNER_TEMP" && git add -A && git -c user.name=check -c user.email=check@example.test commit -qm "The system") || { echo "#152: the created system does not pack"; exit 1; }
+        for from in "$RUNNER_TEMP/created-system-0.0.0.tgz" "git+file://$RUNNER_TEMP/created-system"; do rm -rf "$RUNNER_TEMP/app"; mkdir "$RUNNER_TEMP/app"; (cd "$RUNNER_TEMP/app" && npm init -y > /dev/null && npm install --no-audit --no-fund "$from" react react-dom && node --input-type=module -e 'import { Button } from "created-system"; import { createElement } from "react"; import { renderToString } from "react-dom/server"; import { existsSync } from "node:fs"; import { fileURLToPath } from "node:url"; const html = renderToString(createElement(Button, null, "Go")); if (!html.includes(">Go</button>") || !existsSync(fileURLToPath(import.meta.resolve("created-system/styles.css")))) process.exit(1)') || { echo "#152: a project cannot install the created system from $from and import Button"; exit 1; }; done
         test ! -e "$RUNNER_TEMP/created-system/specs" || { echo "#49: the template's specs/ survived create"; exit 1; }
         grep -qx 'The created-system design system.' "$RUNNER_TEMP/created-system/README.md" || { echo "#49: create left the template's README description"; exit 1; }
         ! grep -q 'Chris Griffin' "$RUNNER_TEMP/created-system/LICENSE" || { echo "#49: create left the template's copyright holder"; exit 1; }
@@ -57,11 +61,11 @@ jobs:
         cat "$RUNNER_TEMP/init.log"
         tail -1 "$RUNNER_TEMP/init.log" | grep -q '/setup-system' || { echo "#59: init's closing line does not name /setup-system"; exit 1; }
         test -f .claude/skills/setup-system/SKILL.md || { echo "#59: init left no setup skill"; exit 1; }
-        node -e 'const fs = require("fs"), { execSync } = require("child_process"), bare = t => { const l = JSON.parse(t); delete l.name; delete l.packages[""].name; delete l.packages[""].bin; return JSON.stringify(l) }; if (bare(fs.readFileSync("package-lock.json", "utf8")) !== bare(execSync("git show HEAD:./package-lock.json", { encoding: "utf8" }))) { console.error("#44: init kept a re-resolved lock file instead of the committed one"); process.exit(1) }'
+        node -e 'const fs = require("fs"), { execSync } = require("child_process"), bare = t => { const l = JSON.parse(t); delete l.name; delete l.packages[""].name; delete l.packages[""].bin; delete l.packages[""].peerDependencies; return JSON.stringify(l) }; if (bare(fs.readFileSync("package-lock.json", "utf8")) !== bare(execSync("git show HEAD:./package-lock.json", { encoding: "utf8" }))) { console.error("#44: init kept a re-resolved lock file instead of the committed one"); process.exit(1) }'
         test ! -f scripts/init.mjs
         npx vitest run test-utils/codeowners.test.ts --coverage.enabled=false || { echo "#161: the copy's CODEOWNERS fails its own test"; exit 1; }
         test ! -e cli
-        node -e 'const fs = require("fs"), [dir, name] = process.argv.slice(1), p = JSON.parse(fs.readFileSync(dir + "/package.json")); if (p.name !== name || p.private !== true || p.bin || p.files || p.publishConfig || /npm_registry_url|npm_provenance|NPM_TOKEN|^\s*# \/?init$/m.test(fs.readFileSync(dir + "/.github/workflows/create-github-release.yml", "utf8"))) { console.error("#79, #182: " + name + " inherited the create command'"'"'s package name, bin or npm publish"); process.exit(1) }' . sample-system
+        node -e 'const fs = require("fs"), [dir, name] = process.argv.slice(1), p = JSON.parse(fs.readFileSync(dir + "/package.json")); if (p.name !== name || p.private !== true || p.bin || String(p.files) !== "dist" || p.publishConfig || /npm_registry_url|npm_provenance|NPM_TOKEN|^\s*# \/?init$/m.test(fs.readFileSync(dir + "/.github/workflows/create-github-release.yml", "utf8"))) { console.error("#79, #182: " + name + " inherited the create command'"'"'s package name, bin or npm publish"); process.exit(1) }' . sample-system
         test ! -e specs || { echo "#49: the template's specs/ survived init"; exit 1; }
         grep -qx "Copyright (c) $(date +%Y) Sample Author" LICENSE || { echo "#49: LICENSE does not name --author"; exit 1; }
         grep -qx 'Sample tokens.' README.md || { echo "#49: the README intro is not --description"; exit 1; }
