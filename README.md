@@ -329,7 +329,7 @@ a color, and changes nothing when the build would refuse the result.
 `CLAUDE.md` is the rulebook an agent reads first.
 
 `.mcp.json` connects an agent to the system's own MCP server, `npm run mcp`,
-read-only: `get_component_usage` gives a component's folder, exports and
+read-only: `get_component_usage` gives a component's or a composed part's folder, exports and
 stories, `get_theme_tokens` each semantic token's value in light and dark,
 and `get_rules` the invariants from `CLAUDE.md`. It also passes through every
 tool `design-delta mcp` serves (contracts, tokens, coverage, drift), so an

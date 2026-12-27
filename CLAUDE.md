@@ -53,6 +53,7 @@ jsdom cannot measure contrast, so `tokens/scripts/contrast.test.mjs` holds every
 ## Component directory shape
 
 `components/<name>/` holds, and only holds: `<name>.tsx`, `<name>.module.css`, `<name>.stories.tsx`, `<name>.test.tsx`, `<name>.figma.tsx`, `<name>.contract.json` and `index.ts`. A composed part (`card-header`) adds its own `.tsx`, `.module.css` and `.contract.json` to the parent's directory. `components/badge` is the one to copy; `npm run ds add component <name>` copies it.
+Its docs page is the one Storybook builds from its stories, never a Markdown file here.
 
 Code Connect: `<name>.figma.tsx` carries a placeholder file key until the Figma file is set with `init --figma-file <key>`; then every component maps its real node. `design-delta` compares the contract against the design side only once `design-delta.json` has a `design` block and its snapshots are committed (README § Comparing with Figma); a block with no snapshot fails the gate.
 
@@ -60,6 +61,6 @@ Code Connect: `<name>.figma.tsx` carries a placeholder file key until the Figma 
 
 - `.claude/settings.json` wires two hooks after every edit: `post-edit-check.sh` (Prettier, ESLint, and Stylelint on CSS) and `design-delta-verify.mjs`. A failing hook feeds its text back; fix the cause, never the hook or `.design-delta/hook-baseline.json`, which stays `[]`.
 - `.claude/skills/design-delta/SKILL.md` is a stub pointing at the installed engine's own skill; read that one, then `design-delta.json`'s `_`-prefixed keys.
-- `.claude/skills/agentic-ds-add-component/`, `agentic-ds-add-token/` and `agentic-ds-change-theme/` are the procedures for those three changes, named for the system so they never collide with another skill; read the one that fits before starting. `npm run update:skills` (`scripts/update-skills.mjs`) refreshes every skill that carries its managed line; delete that line to keep your own edits.
-- Where an `agentic-ds-*` skill and an engine stub (`design-delta-token`, `design-delta-author`, `design-delta-build`) both fit a change, the `agentic-ds-*` skill takes precedence: it carries this system's primitive-then-semantic and both-themes rules, which the engine's generic procedures do not.
+- The `agentic-ds-*` folders in `.claude/skills/` are the procedures for adding a component, adding a token and changing a theme; read the one that fits before starting. `npm run update:skills` (`scripts/update-skills.mjs`) refreshes every skill that carries its managed line; delete that line to keep your own edits.
+- Where an `agentic-ds-*` skill and an engine stub (`design-delta-token`, `design-delta-author`, `design-delta-build`) both fit a change, the system's own takes precedence: it carries this system's primitive-then-semantic and both-themes rules, which the engine's generic procedures do not.
 - `npm run mcp` (`scripts/mcp.mjs`, connected by `.mcp.json`) is the system's MCP server, read-only: `get_component_usage`, `get_theme_tokens` and `get_rules`, plus every `design-delta mcp` tool (contracts, tokens, drift), passed through.
