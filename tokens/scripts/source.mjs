@@ -75,44 +75,34 @@ function tokenEntries(node, trail = [], out = []) {
   return out
 }
 
-/** The `$type` of the token `id` in `tree`: its own, or its nearest group's. */
-export function typeOf(tree, id) {
-  let node = tree
-  let found = node.$type
-  for (const key of id.split(".")) {
-    node = node[key]
-    found = node.$type ?? found
-  }
-  return found
-}
-
 /**
- * The ids in `tree` of tokens whose type is `type`, in DTCG's order: the
- * token's own `$type`, else its alias target's type, found in `lookup` (the
- * whole document, so a semantic token aliasing a primitive is typed), else a
+ * The `$type` of the token `id` in `tree`, in DTCG's order: the token's own
+ * `$type`, else its alias target's type, found in `lookup` (the whole
+ * document, so a semantic token aliasing a primitive is typed), else a
  * group's `$type`.
  */
-export function idsOfType(tree, type, lookup = tree) {
-  const typeOf = (root, id, seen) => {
-    const keys = id.split(".")
-    let node = root
-    let group = root.$type
-    for (const key of keys.slice(0, -1)) {
-      node = node?.[key]
-      group = node?.$type ?? group
-    }
-    node = node?.[keys.at(-1)]
-    if (!node || typeof node !== "object") return undefined
-    if (node.$type) return node.$type
-    const target =
-      typeof node.$value === "string" && ALIAS.exec(node.$value)?.[1]
-    if (target && !seen.has(target))
-      return typeOf(lookup, target, seen.add(id)) ?? group
-    return group
+export function typeOf(tree, id, lookup = tree, seen = new Set()) {
+  const keys = id.split(".")
+  let node = tree
+  let group = tree.$type
+  for (const key of keys.slice(0, -1)) {
+    node = node?.[key]
+    group = node?.$type ?? group
   }
+  node = node?.[keys.at(-1)]
+  if (!node || typeof node !== "object") return undefined
+  if (node.$type) return node.$type
+  const target = typeof node.$value === "string" && ALIAS.exec(node.$value)?.[1]
+  if (target && !seen.has(target))
+    return typeOf(lookup, target, lookup, seen.add(id)) ?? group
+  return group
+}
+
+/** The ids in `tree` of tokens whose type is `type`, as `typeOf` reads it. */
+export function idsOfType(tree, type, lookup = tree) {
   return tokenEntries(tree)
     .map(([id]) => id)
-    .filter(id => typeOf(tree, id, new Set()) === type)
+    .filter(id => typeOf(tree, id, lookup) === type)
 }
 
 function assertDisjoint(a, aName, b, bName) {

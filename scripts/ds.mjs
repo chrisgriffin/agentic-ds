@@ -12,6 +12,9 @@ const COMMANDS = {
   "add token": {
     takes: ["<id>", "<value>", "[<dark value>]"],
     says: "a token: a value like 40px, or the id of the token it points at",
+    // npm keeps a word that starts with a minus, so a negative value never
+    // arrives: the usage is all this can say.
+    note: "a negative value takes a -- first: npm run ds -- add token spacing.n4 -4px",
     run: async (...args) => (await import("./add-token.mjs")).addToken(...args),
   },
   check: {
@@ -45,10 +48,10 @@ const fail = message => {
 if (!words.length) console.log(list)
 else if (!name) fail(`✗ no command "${words.join(" ")}"\n\n${list}`)
 else {
-  const { takes, run } = COMMANDS[name]
+  const { takes, run, note } = COMMANDS[name]
   const needed = takes.filter(arg => !arg.startsWith("[")).length
   if (args.length < needed || args.length > takes.length)
-    fail(`usage: ${line(name)}`)
+    fail(`usage: ${line(name)}${note ? `\n  ${note}` : ""}`)
   else
     try {
       if (await run(...args)) process.exitCode = 1

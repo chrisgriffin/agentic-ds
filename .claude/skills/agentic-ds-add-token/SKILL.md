@@ -38,7 +38,11 @@ says why when it refuses, and then nothing has changed.
   a bracket: `'#1d4ed8'`, `'cubic-bezier(0, 0, 0.2, 1)'`. A primitive is
   named for its value, never its job: a dimension by its pixels
   (`spacing.24`), a curve by its shape (`easing.out`). A step added to a ramp
-  keeps the ramp's step names.
+  keeps the ramp's step names. Where the group's primitives are named for
+  their numbers, a new one is too, at the same scale (`font-weight.900`,
+  `line-height.175` for 1.75), and a minus is an `n` (`spacing.n4`). npm takes
+  a value that starts with a minus as its own flag, so a `--` goes first:
+  `npm run ds -- add token spacing.n4 -4px`.
 - **A semantic token** takes a primitive's id:
   `npm run ds add token inset.2xl spacing.80`. It is named for its purpose, not
   its value (`inset.lg`, not `spacing.24`).

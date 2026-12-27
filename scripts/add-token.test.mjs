@@ -321,3 +321,112 @@ test("a token the build refuses is taken back out, its new file with it", t => {
   assert.equal(read("tokens/json/semantics/space.json"), space)
   assert.ok(!has("tokens/json/primitives/opacity.json"))
 })
+
+// Font weights and line heights share their group's name in both tiers
+// (font-weight.400, font-weight.bold), so the name says which tier.
+function shared(t) {
+  const copy = setup(t)
+  copy.write(
+    "tokens/json/semantics/typography.json",
+    JSON.stringify({
+      "font-weight": {
+        bold: { $type: "fontWeight", $value: "{font-weight.400}" },
+      },
+      "line-height": { body: { $type: "number", $value: "{line-height.150}" } },
+    }),
+  )
+  return copy
+}
+
+const SEMANTIC =
+  "is a semantic token, which points at a primitive, never a value."
+for (const [args, message] of [
+  [
+    ["font-weight.black", "900"],
+    `font-weight.black ${SEMANTIC} Add the primitive first: npm run ds add token font-weight.900 900`,
+  ],
+  [
+    ["line-height.loose", "1.75"],
+    `line-height.loose ${SEMANTIC} Add the primitive first: npm run ds add token line-height.175 1.75`,
+  ],
+  [
+    ["font-weight.strong", "400"],
+    `font-weight.strong ${SEMANTIC} font-weight.400 is 400: npm run ds add token font-weight.strong font-weight.400`,
+  ],
+  [
+    ["duration.slower", "500ms"],
+    `duration.slower ${SEMANTIC} Add the primitive first: npm run ds add token duration.500 500ms`,
+  ],
+])
+  test(`refuses ${args.join(" ")}, a raw value named for a purpose in a group both tiers hold`, t => {
+    const { add, read } = shared(t)
+    const file = "tokens/json/primitives/typography.json"
+    const before = read(file)
+    const { status, stderr } = add(...args)
+    assert.equal(stderr, `✗ ${message}\n`)
+    assert.equal(status, 1)
+    assert.equal(read(file), before)
+  })
+
+test("a raw value named for its value in a group both tiers hold is a primitive", t => {
+  const { add, token } = shared(t)
+  assert.equal(add("font-weight.900", "900").status, 0)
+  assert.equal(add("line-height.175", "1.75").status, 0)
+  assert.deepEqual(token("primitives/typography.json", "font-weight.900"), {
+    $type: "fontWeight",
+    $value: 900,
+  })
+})
+
+for (const [args, message] of [
+  [
+    ["font-weight.black", "900"],
+    "a primitive in font-weight is named for its value: npm run ds add token font-weight.900 900",
+  ],
+  [
+    ["line-height.loose", "1.75"],
+    "a primitive in line-height is named for its value: npm run ds add token line-height.175 1.75",
+  ],
+  [
+    ["spacing.minus", "-4px"],
+    "a primitive in spacing is named for its value: npm run ds -- add token spacing.n4 -4px",
+  ],
+  [
+    ["spacing.hairline", "-0.5px"],
+    "a primitive in spacing is named for its value: npm run ds -- add token spacing.n0-5 -0.5px",
+  ],
+])
+  test(`refuses ${args.join(" ")}, a number not named for its value`, t => {
+    const { add } = setup(t)
+    assert.equal(add(...args).stderr, `✗ ${message}\n`)
+  })
+
+test("a negative value is a primitive named with an n", t => {
+  const { add, token } = setup(t)
+  const { status, stderr } = add("spacing.n4", "-4px")
+  assert.equal(status, 0, stderr)
+  assert.deepEqual(token("primitives/space.json", "spacing.n4"), {
+    $type: "dimension",
+    $value: { value: -4, unit: "px" },
+  })
+})
+
+test("a neighbor with no $type is typed by the token it points at", t => {
+  const { add, token, write } = setup(t)
+  write(
+    "tokens/json/semantics/space.json",
+    JSON.stringify({ inset: { sm: { $value: "{spacing.8}" } } }),
+  )
+  const wide = add("inset.wide", "spacing.40")
+  assert.equal(wide.status, 0, wide.stderr)
+  assert.equal(
+    add("inset.late", "duration.300").stderr,
+    "✗ duration.300 is a duration, and inset holds a dimension, like 40px\n",
+  )
+  const gap = add("badge.gap", "inset.sm")
+  assert.equal(gap.status, 0, gap.stderr)
+  assert.deepEqual(token("components/badge.json", "badge.gap"), {
+    $type: "dimension",
+    $value: "{inset.sm}",
+  })
+})

@@ -13,6 +13,12 @@ const USAGE = {
   doctor: "npm run ds doctor",
 }
 
+// npm keeps a word that starts with a minus, so the usage says how to pass one.
+const NOTE = {
+  "add token":
+    "  a negative value takes a -- first: npm run ds -- add token spacing.n4 -4px\n",
+}
+
 test("the ds script runs it", () => {
   const { scripts } = JSON.parse(
     readFileSync(new URL("../package.json", import.meta.url), "utf8"),
@@ -48,5 +54,5 @@ for (const [command, args] of [
       ...args,
     ])
     assert.equal(status, 1)
-    assert.equal(stderr, `usage: ${USAGE[command]}\n`)
+    assert.equal(stderr, `usage: ${USAGE[command]}\n${NOTE[command] ?? ""}`)
   })

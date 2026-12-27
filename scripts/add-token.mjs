@@ -23,6 +23,9 @@ import { loadSource, PREFIX, typeOf } from "../tokens/scripts/source.mjs"
 
 const JSON_DIR = "tokens/json"
 const COMMAND = "npm run ds add token"
+// npm takes a word that starts with a minus as its own flag, unless a -- comes first.
+const commandFor = raw =>
+  raw.startsWith("-") ? "npm run ds -- add token" : COMMAND
 const ID = /^[a-z][a-z0-9-]*(\.[a-z0-9][a-z0-9-]*)+$/
 const refuse = message => {
   throw new Error(message)
@@ -80,8 +83,29 @@ function parse(raw, groupType) {
 }
 
 const group = id => id.slice(0, id.lastIndexOf("."))
-// What a primitive named for its value is called: a dot would start a group.
-const nameOf = number => String(number).replace(".", "-")
+// What a primitive named for its value is called: a dot would start a group,
+// and an id's word never starts with a minus, so -4 is n4.
+const nameOf = number => String(number).replace("-", "n").replace(".", "-")
+// A raw number, as a scalar or a measure's value.
+const numberOf = value =>
+  typeof value === "number" ? value : value?.unit && value.value
+// What a new primitive among `siblings` ([name, value] pairs) is called, when
+// each is named for its value times one power of ten (font-weight.400 is 400,
+// line-height.150 is 1.5); undefined when they are named some other way.
+function namingOf(siblings) {
+  const named = power => number =>
+    nameOf(Number((number * 10 ** power).toPrecision(12)))
+  const power = [0, 1, 2, 3].find(
+    power =>
+      siblings.length &&
+      siblings.every(
+        ([name, held]) =>
+          typeof numberOf(held) === "number" &&
+          name === named(power)(numberOf(held)),
+      ),
+  )
+  return power === undefined ? undefined : named(power)
+}
 // A value as a shell needs it typed.
 const typed = raw => (/[^\w.-]/.test(raw) ? `'${raw}'` : raw)
 const last = id => id.slice(id.lastIndexOf(".") + 1)
@@ -142,7 +166,25 @@ function primitive(source, id, raw, near) {
     refuse(
       `${id} is a component token, which points at a semantic token, never a value`,
     )
-  if (near.semantics.depth > near.primitives.depth) {
+  // A primitive is named for its value where its neighbors are (spacing.24),
+  // which holds only while they share a unit.
+  const siblings = near.primitives.ids
+    .filter(one => group(one) === group(id))
+    .map(one => [last(one), source.value(one)])
+  const naming = namingOf(siblings)
+  const named = naming && naming(numberOf(token.$value))
+  const { unit } = token.$value
+  const [[, { unit: held } = {}] = []] = siblings
+  if (named && unit && token.$type === source.type(neighbor) && unit !== held)
+    refuse(`${group(id)} is in ${held}, and ${raw} is not`)
+  // A group both tiers hold (font-weight.400, font-weight.bold): a name that
+  // is not its value's is a purpose, so the token is a semantic one.
+  if (
+    near.semantics.depth > near.primitives.depth ||
+    (named &&
+      last(id) !== named &&
+      near.semantics.depth === near.primitives.depth)
+  ) {
     // The primitive with this value, from a group its neighbors point into.
     const groups = near.semantics.ids.map(one =>
       group(String(source.value(one)).slice(1, -1)),
@@ -154,33 +196,20 @@ function primitive(source, id, raw, near) {
           groups.includes(group(one)) &&
           isDeepStrictEqual(source.value(one), token.$value),
       )
+    const add = `${commandFor(raw)} ${named ? `${group(id)}.${named}` : "<primitive id>"} ${typed(raw)}`
     refuse(
       `${id} is a semantic token, which points at a primitive, never a value. ${
         same
           ? `${same} is ${raw}: ${COMMAND} ${id} ${same}`
-          : `Add the primitive first: ${COMMAND} <primitive id> ${typed(raw)}`
+          : `Add the primitive first: ${add}`
       }`,
     )
   }
   sameType(source, raw, token.$type, neighbor)
-  // A primitive is named for its value where its neighbors are (spacing.24),
-  // which holds only while they share a unit.
-  const { value: number, unit } = token.$value
-  const siblings = near.primitives.ids
-    .filter(one => group(one) === group(id))
-    .map(one => [last(one), source.value(one)])
-  if (
-    unit &&
-    siblings.length &&
-    siblings.every(([name, held]) => name === nameOf(held.value))
-  ) {
-    const [[, { unit: held }]] = siblings
-    if (unit !== held) refuse(`${group(id)} is in ${held}, and ${raw} is not`)
-    if (last(id) !== nameOf(number))
-      refuse(
-        `a primitive in ${group(id)} is named for its value: ${COMMAND} ${group(id)}.${nameOf(number)} ${raw}`,
-      )
-  }
+  if (named && last(id) !== named)
+    refuse(
+      `a primitive in ${group(id)} is named for its value: ${commandFor(raw)} ${group(id)}.${named} ${typed(raw)}`,
+    )
   return token
 }
 
