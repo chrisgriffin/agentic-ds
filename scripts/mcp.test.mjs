@@ -470,6 +470,44 @@ test("without design-delta an unknown tool names the own tools and why design-de
   assert.match(error, /design-delta could not start/)
 })
 
+test("#228 get_component_usage answers for a composed part, from its parent's folder", () => {
+  const ask = (id, component) => ({
+    id,
+    method: "tools/call",
+    params: { name: "get_component_usage", arguments: { id: component } },
+  })
+  const [part, parent, unknown] = runCopy(
+    [ask(1, "tag-label"), ask(2, "tag"), ask(3, "tag-lable")],
+    {
+      files: {
+        "components/tag/index.ts": 'export { Tag } from "./tag"',
+        "components/tag/tag.contract.json": "{}",
+        "components/tag/tag-label.contract.json": "{}",
+        "components/toolbar/index.ts": "",
+        "components/toolbar/tag.contract.json": "{}",
+        "components/tag/tag.stories.tsx": "export const Labelled = {}",
+      },
+    },
+  ).map(resultText)
+  assert.deepEqual(part, { ...parent, id: "tag-label", partOf: "tag" })
+  assert.equal(part.importFrom, "components/tag")
+  assert.equal(part.stories.file, "components/tag/tag.stories.tsx")
+  assert.ok(!("partOf" in parent))
+  assert.deepEqual(unknown, {
+    error: 'no component "tag-lable"',
+    knownIds: ["badge", "tag", "tag-label", "toolbar"],
+  })
+})
+
+test("every component design-delta lists has an answer", async () => {
+  const { components, nextCursor } = await call("list_components", {
+    limit: 1000,
+  })
+  assert.ok(!nextCursor)
+  for (const { id } of components)
+    assert.ok((await call("get_component_usage", { id })).importFrom, id)
+})
+
 test("get_component_usage reads every export form an index.ts can use", () => {
   const index = [
     'export { Tag, type TagProps, } from "./tag"',
