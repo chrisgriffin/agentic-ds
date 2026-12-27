@@ -29,8 +29,9 @@ colors, so a theme changes in the token sources, never in a stylesheet.
 - A theme beyond light and dark is not this skill: it touches `modeSelectors`
   and the required modes in `terrazzo.config.mjs`, the themes the manifest
   builds in `tokens/scripts/build-manifest.mjs`, the theme test in
-  `tokens/scripts/tokens.test.mjs` and the Storybook theme switch in
-  `.storybook/preview.ts`. Tell the owner, and plan it with them first.
+  `tokens/scripts/tokens.test.mjs`, the Storybook theme switch in
+  `.storybook/preview.ts` and the docs pages' theme in
+  `.storybook/docs-container.tsx`. Tell the owner, and plan it with them first.
 
 ## 3. Hold contrast in both themes
 
