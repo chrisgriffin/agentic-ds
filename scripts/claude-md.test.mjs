@@ -28,6 +28,13 @@ for (const [why, budget, text, found] of [
     `one\n${"x".repeat(401)}\n${"x".repeat(400)}\n`,
     ["CLAUDE.md:2 is 401 characters, over 400"],
   ],
+  ["a table row of any length", "9000", `| ${"x".repeat(401)} |\n`, []],
+  [
+    "a line in code points and not UTF-16 units",
+    "9000",
+    `${"😀".repeat(400)}\n${"😀".repeat(401)}\n`,
+    ["CLAUDE.md:2 is 401 characters, over 400"],
+  ],
   ["any file, with no budget set", '""', "x".repeat(401), []],
 ])
   test(`overLimits: ${why}`, t => {

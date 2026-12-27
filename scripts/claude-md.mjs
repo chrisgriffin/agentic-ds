@@ -1,6 +1,7 @@
 // What CI refuses in CLAUDE.md, which an agent reads in full every session, so
 // the gate can say it first (#234): more bytes than the budget build-check.yml
-// passes the shared workflow, or a line over that workflow's 400 characters.
+// passes the shared workflow, or a line other than a table row over that
+// workflow's 400 characters, counted in code points as it counts them.
 import { readFileSync } from "node:fs"
 import path from "node:path"
 
@@ -20,12 +21,11 @@ export function overLimits(root) {
     ...(bytes > Number(budget)
       ? [`CLAUDE.md is ${bytes} bytes, over its budget of ${budget}`]
       : []),
-    ...text
-      .split("\n")
-      .flatMap((line, i) =>
-        line.length > LINE
-          ? [`CLAUDE.md:${i + 1} is ${line.length} characters, over ${LINE}`]
-          : [],
-      ),
+    ...text.split("\n").flatMap((line, i) => {
+      const length = [...line].length
+      return length > LINE && !line.startsWith("|")
+        ? [`CLAUDE.md:${i + 1} is ${length} characters, over ${LINE}`]
+        : []
+    }),
   ]
 }
