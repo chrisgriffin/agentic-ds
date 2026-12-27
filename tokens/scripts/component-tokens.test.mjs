@@ -195,17 +195,17 @@ test("#210 a tier's subfolders are read, and one group can span files", () => {
     mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true })
     writeFileSync(path.join(dir, rel), JSON.stringify(tokens))
   }
-  write("primitives/scale/space.json", { spacing: { 96: px(96) } })
+  write("primitives/scale/space.json", { spacing: { 4321: px(4321) } })
   write("semantics/scale/deep/space.json", {
-    inset: { "2xl": token("{spacing.96}") },
+    inset: { deep: token("{spacing.4321}") },
   })
   write("components/forms/button.json", {
-    button: { gap: token("{inset.2xl}") },
+    button: { gap: token("{inset.deep}") },
   })
   const source = loadSource(dir)
-  assert.ok(source.PRIMITIVE_IDS.has("spacing.96"))
+  assert.ok(source.PRIMITIVE_IDS.has("spacing.4321"))
   assert.ok(source.PRIMITIVE_IDS.has("spacing.64"))
-  assert.equal(source.semantics.inset["2xl"].$value, "{spacing.96}")
+  assert.equal(source.semantics.inset.deep.$value, "{spacing.4321}")
   assert.equal(source.semantics.inset.xl.$value, "{spacing.32}")
   assert.deepEqual([...source.COMPONENT_IDS], ["button.gap"])
 })

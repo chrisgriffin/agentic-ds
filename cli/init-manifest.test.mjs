@@ -19,6 +19,7 @@ import path from "node:path"
 import { after, before, test } from "node:test"
 import { fileURLToPath } from "node:url"
 
+import { overLimits } from "../scripts/claude-md.mjs"
 import { YAML_INIT } from "../scripts/init.mjs"
 import { loadSource } from "../tokens/scripts/source.mjs"
 import { runInit } from "./run-init.mjs"
@@ -169,6 +170,16 @@ test("#115 a copy made without --fleet drops CLAUDE.md's pointer to the shared b
   const claude = readFileSync(path.join(copy, "CLAUDE.md"), "utf8")
   assert.doesNotMatch(claude, /The fleet rules/)
   assert.doesNotMatch(claude, /<!-- \/?init/, "the markers stay behind")
+})
+
+test("#234 a copy with a long name keeps CLAUDE.md inside CI's limits", () => {
+  const long = copyOf("long-copy")
+  const name = "northwind-enterprise-design-system-for-all-of-us-1"
+  assert.equal(name.length, 50)
+  // --fleet keeps the most text.
+  const { status, stderr } = init(long, ["--name", name, "--fleet"])
+  assert.equal(status, 0, stderr)
+  assert.deepEqual(overLimits(long), [])
 })
 
 test("init run on its own ends on the next steps, naming /setup-system (#59)", () => {

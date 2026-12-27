@@ -269,8 +269,8 @@ registry and nothing else; remove it when you mean to publish.
 
 ```bash
 npm ci
-npm run verify   # build:tokens → typecheck → prettier:check → lint → lint:styles → drift:verify → test
-npx --yes knip@6.46.1   # unused files, exports and dependencies; build / ci runs it after verify
+npm run ds check   # the gate, as build / ci runs it: every step of npm run verify, then Knip for unused files, exports and dependencies
+npm run ds doctor   # why a checkout does not work: Node, the install, the built tokens, the fonts
 npm run build-storybook   # the Storybook; this checkout's is built by storybook / ci on a PR, deploy-pages.yml on main
 ```
 
@@ -315,12 +315,22 @@ primitive before semantic, both themes at 4.5:1. `npm run update:skills`
 brings them up to date from the repository the system was created from, and
 leaves alone any one whose managed line its owner deleted. Each is named
 for the system: init renames them with it.
-`npm run scaffold -- <name>` writes a new component directory in the shape of
-`components/badge` plus the contract the engine drafts from its props.
+Those skills call the system's own commands, which a person can run as well:
+
+```bash
+npm run ds add component date-picker         # a folder in the shape of components/badge, and a draft contract
+npm run ds add token spacing.80 80px         # a raw value: a primitive
+npm run ds add token inset.2xl spacing.80    # a primitive's id: a semantic token
+npm run ds check                             # every step of the gate, and which ones failed
+npm run ds doctor                            # what is wrong with this checkout, and how to fix it
+```
+
+`add token` picks the tier and the file from the value, asks for both themes of
+a color, and changes nothing when the build would refuse the result.
 `CLAUDE.md` is the rulebook an agent reads first.
 
 `.mcp.json` connects an agent to the system's own MCP server, `npm run mcp`,
-read-only: `get_component_usage` gives a component's folder, exports and
+read-only: `get_component_usage` gives a component's or a composed part's folder, exports and
 stories, `get_theme_tokens` each semantic token's value in light and dark,
 and `get_rules` the invariants from `CLAUDE.md`. It also passes through every
 tool `design-delta mcp` serves (contracts, tokens, coverage, drift), so an

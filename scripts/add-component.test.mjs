@@ -1,53 +1,32 @@
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
-import {
-  cpSync,
-  existsSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  symlinkSync,
-  writeFileSync,
-} from "node:fs"
-import { tmpdir } from "node:os"
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { test } from "node:test"
-import { fileURLToPath } from "node:url"
 
-// npm run scaffold, this checkout's script run in a temp copy of the files it
-// reads (the engine's config, components/ and tokens/) with this checkout's
-// node_modules linked in, so it never writes into this checkout's components/.
-const script = fileURLToPath(new URL("scaffold-component.mjs", import.meta.url))
-const repo = path.resolve(path.dirname(script), "..")
+import { system } from "./test-system.mjs"
 
-// `t` is the running test: the copy is removed when it ends.
+// npm run ds add component, in a temp copy of the files it reads.
 function setup(t) {
-  const dir = mkdtempSync(path.join(tmpdir(), "scaffold-test-"))
-  t.after(() => rmSync(dir, { recursive: true, force: true }))
-  for (const entry of [
+  const { dir, ds } = system(t, [
     "package.json",
     "design-delta.json",
     "components",
     "tokens",
   ])
-    cpSync(path.join(repo, entry), path.join(dir, entry), { recursive: true })
-  symlinkSync(path.join(repo, "node_modules"), path.join(dir, "node_modules"))
-  const run = (...args) =>
-    spawnSync(process.execPath, [script, ...args], {
-      cwd: dir,
-      encoding: "utf8",
-    })
-  const components = () => readdirSync(path.join(dir, "components")).sort()
-  return { dir, run, components }
+  return {
+    dir,
+    run: name => ds(["add", "component", name]),
+    components: () => readdirSync(path.join(dir, "components")).sort(),
+  }
 }
 
-test("scaffolds a component in badge's shape with a draft contract beside it", t => {
+test("adds a component in badge's shape with a draft contract beside it", t => {
   const { dir, run, components } = setup(t)
   const before = components()
   const result = run("date-picker2")
   assert.equal(result.status, 0, result.stderr)
-  assert.match(result.stdout, /scaffolded components\/date-picker2: 7 files\n$/)
+  assert.match(result.stdout, /✓ added components\/date-picker2: 7 files\n$/)
   const folder = path.join(dir, "components/date-picker2")
   assert.deepEqual(readdirSync(folder).sort(), [
     "date-picker2.contract.json",
@@ -99,13 +78,16 @@ test("scaffolds a component in badge's shape with a draft contract beside it", t
   assert.equal(verify.status, 0, verify.stdout + verify.stderr)
 })
 
-for (const args of [[], ["Badge2"], ["my--widget"], ["-widget"], ["2widget"]])
-  test(`refuses ${JSON.stringify(args)} with the usage and writes nothing`, t => {
+for (const name of ["Badge2", "my--widget", "-widget", "2widget", "../up"])
+  test(`refuses "${name}", saying what a name looks like, and writes nothing`, t => {
     const { run, components } = setup(t)
     const before = components()
-    const result = run(...args)
+    const result = run(name)
     assert.equal(result.status, 1)
-    assert.equal(result.stderr, "usage: npm run scaffold -- <kebab-name>\n")
+    assert.equal(
+      result.stderr,
+      `✗ "${name}" is not a component name: use lower case words joined by hyphens, like date-picker\n`,
+    )
     assert.deepEqual(components(), before)
   })
 
@@ -125,7 +107,7 @@ test("refuses a component that already exists and leaves it as it was", t => {
     .map(file => readFileSync(path.join(badge, file), "utf8"))
   const result = run("badge")
   assert.equal(result.status, 1)
-  assert.equal(result.stderr, "components/badge already exists\n")
+  assert.equal(result.stderr, "✗ components/badge already exists\n")
   assert.deepEqual(
     readdirSync(badge)
       .sort()

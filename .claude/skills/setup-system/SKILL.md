@@ -48,7 +48,7 @@ and ask only what is left.
 4. Which font families: body, and mono if any? Google Fonts or self-hosted?
 5. The brand's main color, as a hex value, or a whole ramp if they have one.
 6. Keep the `button` example? Keep the `card` example? (`badge` always stays:
-   `npm run scaffold` copies it.)
+   `npm run ds add component` copies it.)
 7. For each record in `docs/adr/`: keep it, or drop it? Say in a line what
    each one decides, so the owner can choose.
 
@@ -78,7 +78,7 @@ Say only what the owner told you, in plain words: no claims of your own.
   `*.figma.tsx`, then following `README.md` § Comparing with Figma). Drop each issue reference:
   those issues are the template's. Read past the word, too: "A copy's owner"
   is the template talking. Leave alone: other senses of the word (a template
-  literal, the scaffold's templates), the `chrisgriffin/*` packages and repos
+  literal, the add component command's templates), the `chrisgriffin/*` packages and repos
   this copy depends on, generated files, and any `<!-- fleet:... -->` block.
 
 ## 4. Drop the ADRs the owner does not keep
@@ -150,16 +150,18 @@ delete; step 8 gives it to the owner.
 
 1. Run `npx prettier --write .`: a deleted table row leaves its table's
    columns misaligned.
-2. Run `npm run verify`, then `npx --yes knip@6.46.1`, and fix what fails
-   until both pass: deleting examples can leave an export or a file nothing
-   uses, and `build / ci` runs both. Fix the cause:
+2. Run `npm run ds check`, and fix what fails until it passes: deleting
+   examples can leave an export or a file nothing uses, and `build / ci` runs
+   the same steps. Fix the cause:
    never loosen a lint rule, a test or a `design-delta.json` severity.
    Then `npm run drift:audit` must print `0 review(s)`: the gate cannot see a
    review finding, so one shows only here. Its token-unreferenced
    and token-unemitted warnings are the unused tokens step 6 left in
    the layer, and stay. Fix a warning from any other rule: it is drift, not
    an unused token.
-3. Run `npm run build-storybook`. The gate checks the text pairs component
+3. Run `npm run ds doctor`, which finds what the gate does not: a font the
+   tokens name that nothing loads, say. Fix each line it gives.
+4. Run `npm run build-storybook`. The gate checks the text pairs component
    stylesheets set; anything else on a page is only checked in a browser, so
    tell the owner to open `npm run storybook`, look at each story's
    accessibility panel in both themes, and read the Tokens page.

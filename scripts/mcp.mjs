@@ -27,11 +27,13 @@ const root =
 const read = rel => readFileSync(path.join(root, rel), "utf8")
 const { name, version } = JSON.parse(read("package.json"))
 
+const CONTRACT = ".contract.json"
+
 const TOOLS = [
   {
     name: "get_component_usage",
     description:
-      "How to use a component: the folder to import it from, the names its index.ts exports and its stories file, each story a working example. Its props, anatomy and token bindings are get_contract's. Exports are read from `export { … }` and `export type { … }` lists (a name's own `type` and an `as` alias included), `export const`/`let`/`function`/`class`/`enum`, `export type`/`interface`, `export default` (as default) and `export * as`; an `export * from` is listed under starFrom, its names not followed.",
+      "How to use a component: the folder to import it from, the names its index.ts exports and its stories file, each story a working example. A composed part (<parent>-<part>) is answered from its parent's folder, which partOf names. Its props, anatomy and token bindings are get_contract's. Exports are read from `export { … }` and `export type { … }` lists (a name's own `type` and an `as` alias included), `export const`/`let`/`function`/`class`/`enum`, `export type`/`interface`, `export default` (as default) and `export * as`; an `export * from` is listed under starFrom, its names not followed.",
     inputSchema: {
       type: "object",
       properties: { id: { type: "string", description: "e.g. badge" } },
@@ -60,11 +62,23 @@ const TOOLS = [
   },
 ]
 
-const components = () =>
-  readdirSync(path.join(root, "components"), { withFileTypes: true })
+// Every component's id and the folder it lives in. A composed part has a
+// contract of its own in its parent's folder, and no folder (#228).
+const components = () => {
+  const folders = readdirSync(path.join(root, "components"), {
+    withFileTypes: true,
+  })
     .filter(entry => entry.isDirectory())
     .map(entry => entry.name)
-    .sort()
+  const parts = folders.flatMap(folder =>
+    readdirSync(path.join(root, "components", folder))
+      .filter(file => file.endsWith(CONTRACT))
+      .map(file => [file.slice(0, -CONTRACT.length), folder]),
+  )
+  // A folder's own name last, so it always means that folder.
+  const all = new Map([...parts, ...folders.map(name => [name, name])])
+  return new Map([...all].sort())
+}
 
 // The names an index.ts exports, values and types apart: `export { A, type
 // B, C as D }`, `export type { E }`, `export const F`, `export interface G`,
@@ -110,13 +124,15 @@ const sections = (text, headings) =>
 const own = {
   get_component_usage({ id }) {
     const known = components()
-    if (typeof id !== "string" || !known.includes(id))
-      return { error: `no component "${id}"`, knownIds: known }
-    const dir = `components/${id}`
+    const folder = known.get(id)
+    if (!folder)
+      return { error: `no component "${id}"`, knownIds: [...known.keys()] }
+    const dir = `components/${folder}`
     const index = read(`${dir}/index.ts`)
-    const stories = `${dir}/${id}.stories.tsx`
+    const stories = `${dir}/${folder}.stories.tsx`
     return {
       id,
+      ...(folder !== id && { partOf: folder }),
       importFrom: dir,
       exports: exported(index),
       stories: existsSync(path.join(root, stories))

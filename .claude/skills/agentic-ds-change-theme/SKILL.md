@@ -31,7 +31,8 @@ colors, so a theme changes in the token sources, never in a stylesheet.
   builds in `tokens/scripts/build-manifest.mjs`, the theme test in
   `tokens/scripts/tokens.test.mjs`, the Storybook theme switch in
   `.storybook/preview.ts` and the docs pages' theme in
-  `.storybook/docs-container.tsx`. Tell the owner, and plan it with them first.
+  `.storybook/docs-container.tsx`. `npm run ds doctor` names a theme no selector
+  turns on. Tell the owner, and plan it with them first.
 
 ## 3. Hold contrast in both themes
 
@@ -50,7 +51,7 @@ colors, so a theme changes in the token sources, never in a stylesheet.
 
 ## 4. Run the gate
 
-1. `npm run verify`, until it passes. Never edit `tokens/css/tokens.css` by
+1. `npm run ds check`, until it passes. Never edit `tokens/css/tokens.css` by
    hand: the build overwrites it.
 2. Tell the owner to open `npm run storybook`, switch both themes and read the
    Tokens page and each story: the gate checks the text pairs stylesheets set,

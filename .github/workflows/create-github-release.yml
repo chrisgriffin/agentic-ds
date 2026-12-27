@@ -5,8 +5,9 @@ name: Create GitHub Release
 # command and no assets, so it builds and attaches nothing.
 # init
 # The template alone also publishes the create command to the public npm
-# registry as create-agentic-ds, with the NPM_TOKEN secret and provenance
-# (the run's ID token signs it), right after the Release; run by hand on main,
+# registry as create-agentic-ds, signed in as this run (`id-token: write`),
+# else with the NPM_TOKEN secret, and with provenance (the run's ID token
+# signs it), right after the Release; run by hand on main,
 # it publishes main's version again, skipped if the registry has it, the retry
 # for a publish that failed. scripts/init.mjs strips every `# init` passage,
 # so a created system's copy publishes nothing.
