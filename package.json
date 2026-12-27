@@ -42,7 +42,7 @@
     "lint": "eslint .",
     "lint:styles": "stylelint \"**/*.css\" --allow-empty-input",
     "typecheck": "tsc --noEmit",
-    "scaffold": "node scripts/scaffold-component.mjs",
+    "ds": "node scripts/ds.mjs",
     "mcp": "node scripts/mcp.mjs",
     "update:skills": "node scripts/update-skills.mjs",
     "demo": "node cli/demo.mjs",

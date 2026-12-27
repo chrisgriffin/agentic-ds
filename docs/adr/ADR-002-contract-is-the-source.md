@@ -15,4 +15,4 @@ A design system maintained by agents drifts in one direction: the code stops mat
 
 ## Consequences
 
-Scaffolding is one directory copied (`npm run scaffold -- <name>`), review is one directory read, and the engine finds a contract by the component's name with no mapping. A design-only axis lives in the contract as `code: none`, so a prop the design has and the code must not carry is a finding, not a convention. The price is that a contract has no home until its component exists; the scaffold script drafts it from the component's props for that reason.
+Scaffolding is one directory copied (`npm run ds add component <name>`), review is one directory read, and the engine finds a contract by the component's name with no mapping. A design-only axis lives in the contract as `code: none`, so a prop the design has and the code must not carry is a finding, not a convention. The price is that a contract has no home until its component exists; `npm run ds add component` drafts it from the component's props for that reason.

@@ -1,6 +1,6 @@
 ---
 name: agentic-ds-add-component
-description: Add a component to this design system the way its gate expects — scaffold it, write its contract first, build the code and stylesheet to that contract with semantic tokens only, and finish with drift and the gate green. Use when asked to add, create or build a new component, or a composed part of an existing one.
+description: Add a component to this design system the way its gate expects — add it with the command, write its contract first, build the code and stylesheet to that contract with semantic tokens only, and finish with drift and the gate green. Use when asked to add, create or build a new component, or a composed part of an existing one.
 ---
 
 # agentic-ds-add-component
@@ -17,13 +17,13 @@ written first, and every later step is checked against it.
    with enum props, a slot or a design-only axis, or a parent with a composed
    part and that part's own contract.
 
-## 2. Scaffold
+## 2. Add it
 
-A new component: `npm run scaffold -- <kebab-name>`. It writes the seven files
+A new component: `npm run ds add component <kebab-name>`. It writes the seven files
 into `components/<name>/` and a draft contract from the props census, and
 refuses a name that exists.
 
-A composed part (a header, a footer, an item) is not scaffolded: it adds its
+A composed part (a header, a footer, an item) has no command: it adds its
 own `.tsx`, `.module.css` and `.contract.json` to the parent's directory,
 named `<parent>-<part>` (a `header` of `<parent>` is `<parent>-header.tsx`),
 and the parent's `index.ts` exports it.
@@ -67,7 +67,7 @@ Finish `<name>.contract.json` before the code:
   `tokens/scripts/contrast.test.mjs` reads text pairs from that shape and
   throws on any other selector.
 - `<name>.stories.tsx`: a story per variant worth seeing.
-- `<name>.test.tsx`: keep the scaffold's `variantCases` test, which gives axe
+- `<name>.test.tsx`: keep the `variantCases` test it starts with, which gives axe
   one case per combination of the contract's code-side enums with no list
   kept by hand. Add a keyboard test with `userEvent` when the component is
   interactive: tab to it, press the keys it answers, assert what each does.
@@ -80,7 +80,8 @@ Finish `<name>.contract.json` before the code:
 1. `npm run drift:verify`: the contract against the code and stylesheet. Fix
    the code to the contract; change the contract only when the design itself
    changed.
-2. `npm run verify`, until it passes. Fix the cause: never widen Stylelint's
+2. `npm run ds check`, until it passes: every step of the gate, naming each one
+   that failed. Fix the cause: never widen Stylelint's
    ignore list, loosen a test or switch off an axe rule. A contrast failure is
    fixed in a token (the `agentic-ds-change-theme` skill), never by lowering the bar.
 3. Add the component's row to the Components table in `README.md`.
