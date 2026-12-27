@@ -58,7 +58,7 @@ The contract declares the props, the element structure and the tokens the styles
 - **Terrazzo** builds the tokens; **Vite**, **Vitest**, **Testing Library** and **Storybook** build and test the components; **Code Connect** maps each component to its Figma node once a file key is set.
 - **The shared configs** `@chrisgriffin/config` supply Prettier, ESLint and the TypeScript base.
 - **CI.** Every workflow in `.github/workflows/` is a thin trigger stub calling one of the `_reusable-*.yml` workflows in the public [chrisgriffin/workflows](https://github.com/chrisgriffin/workflows) repo at its `develop` branch, passing this repo's own facts as inputs. The Pages deploy builds the Storybook and publishes it through GitHub's upload-then-deploy pair.<!-- init --> The release stub's npm publish of the create command is this repo's alone ([releasing.md](./releasing.md)).<!-- /init -->
-- **Nothing depends on this repo as code.** It is a template: a copy of it, renamed, is a new design system.
+- **Nothing depends on this repo as code.** It is a template: a copy of it, renamed, is a new design system. A project installs that copy, from git or a packed file: `scripts/build-package.mjs` builds `dist/` from every folder in `components/`, and the copy's `package.json` has the `exports` and a `prepare` script that runs the build (README § Using a system in a project).
 
 ## Running it
 

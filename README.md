@@ -237,6 +237,33 @@ component's test runs axe-core over its variants in jsdom, so a violation turns
 `tokens/scripts/contrast.test.mjs` does instead: every text pair a component
 stylesheet sets must reach 4.5:1 in both themes, or the gate fails naming it.
 
+## Using a system in a project
+
+A system made from this template installs as a package. A project adds it from
+its git address, or from the file `npm pack` writes:
+
+```bash
+npm install --allow-git=root git+https://github.com/<owner>/<system>.git
+```
+
+npm 12 needs `--allow-git=root`, which allows a git address the project names
+itself. Put `allow-git=root` in the project's `.npmrc` to keep it.
+
+```tsx
+import "<system>/styles.css"
+import { Button } from "<system>"
+```
+
+`styles.css` holds the tokens and every component's styles, once for the whole
+app. `<system>/tokens.css` is the tokens alone, for a project's own styles. The
+project brings React 19 and loads the fonts the tokens name.
+
+`npm run build:package` writes the package to `dist/`: every folder in
+`components/`, its types, and the two stylesheets. npm runs it before a pack or
+an install from git, so there is nothing built to commit and no list of
+components to keep. `package.json` stays `private`, which stops a publish to a
+registry and nothing else; remove it when you mean to publish.
+
 ## Development
 
 ```bash

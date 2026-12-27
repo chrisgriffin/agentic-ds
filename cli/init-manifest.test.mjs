@@ -36,6 +36,7 @@ const SKIP = new Set([
   ".design-delta",
   "node_modules",
   "storybook-static",
+  "dist",
 ])
 
 // Each step adds its mark to both files, as an install or dock would.
@@ -359,8 +360,30 @@ test("#62 package-lock.json keeps what the install, dock and format steps wrote,
 test("#79 the copy inherits no package name, bin or publish settings", () => {
   assert.equal(pkg.name, "sample-system")
   assert.equal(pkg.private, true)
-  for (const key of ["bin", "files", "publishConfig"])
+  for (const key of ["bin", "publishConfig"])
     assert.equal(pkg[key], undefined, `package.json keeps ${key}`)
+})
+
+// `prepare`, not `prepack`: npm runs only the first for a system installed from
+// its git address, and without it the package arrives with nothing built.
+test("#152 the copy installs as a package, built first, and the template's own does not", () => {
+  assert.deepEqual(pkg.files, ["dist"])
+  assert.equal(pkg.scripts.prepare, "npm run build:package")
+  assert.deepEqual(Object.keys(pkg.exports), [
+    ".",
+    "./styles.css",
+    "./tokens.css",
+    "./package.json",
+  ])
+  assert.deepEqual(pkg.peerDependencies, { react: "^19.0.0" })
+  // The same in the lock file, or the first plain install would rewrite it.
+  assert.deepEqual(lock.packages[""].peerDependencies, pkg.peerDependencies)
+  const template = JSON.parse(
+    readFileSync(path.join(ROOT, "package.json"), "utf8"),
+  )
+  for (const key of ["exports", "peerDependencies", "sideEffects"])
+    assert.equal(template[key], undefined, `the template sets ${key}`)
+  assert.equal(template.scripts.prepare, undefined)
 })
 
 // The template's author, homepage and keywords describe the create command, and

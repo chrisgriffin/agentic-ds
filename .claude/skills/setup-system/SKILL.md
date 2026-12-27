@@ -132,7 +132,7 @@ A semantic color sets its light value twice, in `$value` (which the CSS's
 ## 6. Remove the examples the owner does not keep
 
 For each one: delete `components/<name>/`, then search for the name with
-`git grep --untracked` (it skips `node_modules` and `storybook-static`, which
+`git grep --untracked` (it skips `node_modules`, `storybook-static` and `dist`, which
 `.gitignore` lists) and update every doc, story,
 test and table that names it, `docs/testing.md` included. Where a doc uses it
 as the example of a rule that still holds (`card-header` is the composed-part
