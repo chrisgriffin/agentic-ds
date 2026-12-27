@@ -59,31 +59,43 @@ writeFileSync(
   exportAll(name => `./types/${name}/index.js`),
 )
 
-// `export *` leaves out a name two modules both export, and says nothing.
+// `export *` leaves out a name two modules export as different bindings, and
+// says nothing; a name both re-export from one declaration it keeps.
 const program = ts.createProgram(
   names.map(name => path.join(TYPES, name, "index.d.ts")),
   { noLib: true, types: [] },
 )
 const checker = program.getTypeChecker()
+const binding = symbol =>
+  symbol.flags & ts.SymbolFlags.Alias
+    ? checker.getAliasedSymbol(symbol)
+    : symbol
 const owner = new Map()
+const fail = message => {
+  console.error(`build:package: ${message}`)
+  process.exit(1)
+}
 for (const name of names) {
   const file = program.getSourceFile(path.join(TYPES, name, "index.d.ts"))
-  const symbol = checker.getSymbolAtLocation(file)
-  for (const { name: exported } of checker.getExportsOfModule(symbol)) {
+  const entry = file && checker.getSymbolAtLocation(file)
+  if (!entry)
+    fail(
+      `components/${name}/index.ts is not a module (it has no import or export), so the package cannot export it; export the component by name, or remove the folder`,
+    )
+  for (const symbol of checker.getExportsOfModule(entry)) {
+    const exported = symbol.name
     // `export *` never re-exports a default, so the package would drop it.
-    if (exported === "default") {
-      console.error(
-        `build:package: ${name} has a default export, which the package leaves out; export it by name from components/${name}/index.ts`,
+    if (exported === "default")
+      fail(
+        `${name} has a default export, which the package leaves out; export it by name from components/${name}/index.ts`,
       )
-      process.exit(1)
-    }
-    if (owner.has(exported)) {
-      console.error(
-        `build:package: "${exported}" is exported by both ${owner.get(exported)} and ${name}; the package exports each name once`,
+    const target = binding(symbol)
+    const first = owner.get(exported)
+    if (first && first.target !== target)
+      fail(
+        `"${exported}" is exported by both ${first.name} and ${name}; the package exports each name once`,
       )
-      process.exit(1)
-    }
-    owner.set(exported, name)
+    if (!first) owner.set(exported, { name, target })
   }
 }
 

@@ -177,6 +177,33 @@ test("#152 two components that export one name fail the build, naming it", () =>
   assert.match(built.stderr, /"Probe" is exported by both probe and twin/)
 })
 
+test("#152 a name two components re-export from one binding builds, as `export *` keeps it", () => {
+  const again = path.join(system, "components/again")
+  mkdirSync(again)
+  writeFileSync(
+    path.join(again, "index.ts"),
+    `export { Badge } from "../badge"\nexport type { BadgeProps } from "../badge"\nexport { Probe as Again } from "../probe"\n`,
+  )
+  const built = buildIn(system)
+  rmSync(again, { recursive: true })
+  assert.equal(built.status, 0, built.stdout + built.stderr)
+  assert.match(
+    readFileSync(path.join(system, "dist/index.d.ts"), "utf8"),
+    /again/,
+  )
+})
+
+test("#152 a component index.ts that is not a module fails the build, naming it", () => {
+  const draft = path.join(system, "components/draft")
+  mkdirSync(draft)
+  writeFileSync(path.join(draft, "index.ts"), `// TODO\n`)
+  const built = buildIn(system)
+  rmSync(draft, { recursive: true })
+  assert.notEqual(built.status, 0)
+  assert.match(built.stderr, /components\/draft\/index\.ts is not a module/)
+  assert.doesNotMatch(built.stderr, /TypeError|\n\s+at /)
+})
+
 test("#152 a component's default export fails the build, which ships only named ones", () => {
   const solo = path.join(system, "components/solo")
   mkdirSync(solo)
