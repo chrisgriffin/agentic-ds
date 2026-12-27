@@ -1,0 +1,6 @@
+/* The page and the box behind each story are the system's own background, not
+   Storybook's; its classes are doubled to stand over the ones it generates. */
+.sbdocs-wrapper.sbdocs-wrapper,
+.sbdocs-preview.sbdocs-preview {
+  background: var(--ads-color-bg-default);
+}

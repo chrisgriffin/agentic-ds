@@ -4,7 +4,13 @@
 // The result passes `npm run verify` as written; the contract is a draft to
 // finish by hand (its styles bindings in particular).
 import { execFileSync } from "node:child_process"
-import { existsSync, mkdirSync, renameSync, writeFileSync } from "node:fs"
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs"
 import path from "node:path"
 
 const name = process.argv[2]
@@ -21,11 +27,11 @@ if (existsSync(dir)) {
 }
 
 const files = {
-  [`${name}.tsx`]: `import type { HTMLAttributes } from "react"
+  [`${name}.tsx`]: `import type { ComponentPropsWithRef } from "react"
 
 import styles from "./${name}.module.css"
 
-export interface ${pascal}Props extends HTMLAttributes<HTMLDivElement> {
+export interface ${pascal}Props extends ComponentPropsWithRef<"div"> {
   children: string
 }
 
@@ -61,6 +67,7 @@ type Story = StoryObj<typeof meta>
 export const Default: Story = {}
 `,
   [`${name}.test.tsx`]: `import { render, screen } from "@testing-library/react"
+import { createRef } from "react"
 import { expect, test } from "vitest"
 
 import { expectNoViolations } from "../../test-utils/axe"
@@ -71,6 +78,12 @@ import contract from "./${name}.contract.json"
 test("renders its content", () => {
   render(<${pascal}>Hello</${pascal}>)
   expect(screen.getByText("Hello")).toHaveClass("${camel}")
+})
+
+test("a ref reaches the element", () => {
+  const ref = createRef<HTMLDivElement>()
+  render(<${pascal} ref={ref}>Hello</${pascal}>)
+  expect(ref.current).toBe(screen.getByText("Hello"))
 })
 
 // One case per combination of the contract's code-side enum values, so a
@@ -104,16 +117,28 @@ for (const [file, text] of Object.entries(files))
 
 // The engine drafts the contract from the props census, at
 // <contractsDir>/<id>.contract.json; it moves in beside the component.
-const draft = JSON.parse(
-  execFileSync(
-    "npx",
-    ["design-delta", "scaffold", pascal, "--json", "--quiet"],
-    {
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "inherit"],
-    },
-  ),
+const drafted = () => {
+  try {
+    return execFileSync(
+      "npx",
+      ["design-delta", "scaffold", pascal, "--json", "--quiet"],
+      { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] },
+    )
+  } catch (error) {
+    // So the same command can run again once the cause is fixed.
+    rmSync(dir, { recursive: true })
+    throw error
+  }
+}
+const draft = JSON.parse(drafted())
+const contract = JSON.parse(readFileSync(draft.output, "utf8"))
+// The installed schema, as every shipped contract names it: the one the gate
+// validates against, where the draft's URL serves whichever was last published.
+contract.$schema = "../../node_modules/design-delta/schema/contract.schema.json"
+writeFileSync(
+  path.join(dir, `${name}.contract.json`),
+  JSON.stringify(contract, null, 2),
 )
-renameSync(draft.output, path.join(dir, `${name}.contract.json`))
+rmSync(draft.output)
 execFileSync("npx", ["prettier", "--write", dir], { stdio: "inherit" })
 console.log(`scaffolded ${dir}: ${Object.keys(files).length + 1} files`)

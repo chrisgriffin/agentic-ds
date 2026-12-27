@@ -1,8 +1,8 @@
-import type { HTMLAttributes } from "react"
+import type { ComponentPropsWithRef } from "react"
 
 import styles from "./badge.module.css"
 
-export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
+export interface BadgeProps extends ComponentPropsWithRef<"span"> {
   children: string
   tone?: "neutral" | "accent" | "success" | "danger"
 }

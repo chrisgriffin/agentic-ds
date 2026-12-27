@@ -1,8 +1,8 @@
-import type { HTMLAttributes, ReactNode } from "react"
+import type { ComponentPropsWithRef, ReactNode } from "react"
 
 import styles from "./card-header.module.css"
 
-export interface CardHeaderProps extends HTMLAttributes<HTMLDivElement> {
+export interface CardHeaderProps extends ComponentPropsWithRef<"div"> {
   title: string
   /** Rendered at the end of the header, for an action or a badge. */
   trailing?: ReactNode

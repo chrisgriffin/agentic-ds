@@ -36,6 +36,7 @@
   },
   "scripts": {
     "build:tokens": "node tokens/scripts/build-css.mjs",
+    "build:package": "node scripts/build-package.mjs",
     "prettier:check": "prettier --check .",
     "prettier:format": "prettier --write .",
     "lint": "eslint .",

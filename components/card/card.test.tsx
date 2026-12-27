@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react"
+import { createRef } from "react"
 import { expect, test } from "vitest"
 
 import { expectNoViolations } from "../../test-utils/axe"
@@ -28,6 +29,18 @@ test("padding none drops the inset", () => {
     </Card>,
   )
   expect(screen.getByTestId("card")).toHaveClass("paddingNone")
+})
+
+test("#147 a ref reaches the card's element, and the header's", () => {
+  const card = createRef<HTMLDivElement>()
+  const header = createRef<HTMLDivElement>()
+  render(
+    <Card ref={card} data-testid="card">
+      <Card.Header ref={header} title="Title" />
+    </Card>,
+  )
+  expect(card.current).toBe(screen.getByTestId("card"))
+  expect(header.current).toHaveClass("header")
 })
 
 test.each(variantCases<CardProps>(contract))(

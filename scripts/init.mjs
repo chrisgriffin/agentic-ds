@@ -152,6 +152,7 @@ export function init(root, argv) {
     ".git",
     ".design-delta",
     "storybook-static",
+    "dist",
     "package-lock.json",
     "specs",
     "tokens/css",
@@ -305,11 +306,25 @@ export function init(root, argv) {
   }
   // version starts at 0.0.0 with the changelog below, so a system's first
   // release is its own, not the next one in the template's line (#81).
+  const { devDependencies } = JSON.parse(readFileSync(manifest, "utf8"))
+  const peers = { react: `^${/\d+/.exec(devDependencies.react)[0]}.0.0` }
   edit(manifest, pkg => {
     pkg.name = name
     pkg.version = "0.0.0"
     pkg.private = true
-    delete pkg.files
+    // What another project gets from `npm install`: dist/, built by `prepare`,
+    // the one script npm runs both for a git address and before a pack (#152).
+    // The template sets none of this: its package is the create command.
+    pkg.files = ["dist"]
+    pkg.sideEffects = ["*.css"]
+    pkg.exports = {
+      ".": { types: "./dist/index.d.ts", default: "./dist/index.js" },
+      "./styles.css": "./dist/styles.css",
+      "./tokens.css": "./dist/tokens.css",
+      "./package.json": "./package.json",
+    }
+    pkg.peerDependencies = peers
+    pkg.scripts.prepare = "npm run build:package"
     // These describe the create command and its maintainer, not a copy (#204).
     delete pkg.author
     delete pkg.homepage
@@ -337,6 +352,7 @@ export function init(root, argv) {
   edit(lockfile, lock => {
     lock.name = lock.packages[""].name = name
     lock.version = lock.packages[""].version = "0.0.0"
+    lock.packages[""].peerDependencies = peers
   })
 
   // specs/ is the template's build history; a system starts its own.

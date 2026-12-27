@@ -109,11 +109,17 @@ the folder.
   a token that two files define, and names both, and on a token nested under
   another.
 - `npm run build:tokens` writes `tokens/css/tokens.css`: every semantic token
-  as `--ads-<id>`, light values on `:root` and dark ones under
-  `[data-theme="dark"]`, with every primitive inlined and dropped. A component
-  token ships as `--ads-<id>: var(--ads-<semantic>)`, declared again under
-  `[data-theme="dark"]` when its semantic token has a dark value, so it
-  follows the theme wherever `data-theme` is set, the root or below. The prefix is one constant in `tokens/scripts/source.mjs`.
+  as `--ads-<id>`, with every primitive inlined and dropped. The prefix is one
+  constant in `tokens/scripts/source.mjs`.
+- A page follows the machine's light or dark setting. `data-theme="light"` or
+  `data-theme="dark"`, on the root or on any element below it, overrides that:
+  set `light` on the root for a page that is only ever light. `color-scheme`
+  is set with each, so scrollbars and form controls match.
+- Every duration token is `0ms` for a person who asked their machine for
+  reduced motion, so a transition built from tokens needs nothing more.
+- A component token ships as `--ads-<id>: var(--ads-<semantic>)`, declared
+  again in each block that changes its semantic token, so it follows the theme
+  too.
 - `tokens/scripts/build-manifest.mjs` exports the same tokens with resolved
   values, for the token pages.
 
@@ -166,17 +172,21 @@ Three examples under `components/`, each a directory of the same seven files:
 | Component | What it shows                                                                                    |
 | --------- | ------------------------------------------------------------------------------------------------ |
 | `badge`   | The minimal component, the one to copy.                                                          |
-| `button`  | Enum props with defaults, an icon slot, and a design-only `state` axis the code must not carry.  |
+| `button`  | Enum props with defaults, an icon slot, and a design-only `state` axis: tokens bound per state.  |
 | `card`    | Composition: `Card` and `Card.Header` are two contracts in one directory, each against its file. |
 
 A **contract** (`*.contract.json`) is the source of truth for a component: its
 props, its element structure and the tokens its styles bind. `npm run
 drift:verify` runs [design-delta](https://github.com/chrisgriffin/design-delta)
 over `design-delta.json` and fails when the code or a stylesheet disagrees with
-a contract, or when a component has no contract: `design-delta.json` raises
-`coverage/uncontracted-component` to `error`, and
-`test-utils/contract-coverage.test.ts` holds it there. Styles use only
-`--ads-*` custom properties; Stylelint refuses a literal where a token belongs.
+a contract, or when a component has no contract: `design-delta.json` raises to
+`error` each rule for a prop, a token or a literal the contract does not name,
+and for a component or a state the engine could not compare, and
+`test-utils/contract-coverage.test.ts` holds them there. That test also fails on
+a token a component stylesheet binds that no contract is compared with, and
+`tokens/scripts/focus-ring.test.mjs` on a focusable element with no focus ring. Styles use only
+`--ads-*` custom properties; Stylelint refuses a literal where a token belongs,
+in any property, and ESLint does the same for an inline `style`.
 
 ### Comparing with Figma
 
@@ -218,14 +228,41 @@ push to `main`.
 - **Design Drift** renders `design-delta audit --json`, run when Storybook
   starts: the same verdict `npm run verify` gates on.
 
-The toolbar's theme toggle sets `data-theme` on the preview's root, which is
-what the token CSS keys off. Docs come from `@storybook/addon-docs`.
+The toolbar's theme toggle sets `data-theme` on the preview's root, which
+overrides the machine's setting. Docs come from `@storybook/addon-docs`.
 `@storybook/addon-a11y` shows an accessibility panel beside each story; it
 reports to whoever is looking and fails nothing. What fails is the gate: every
 component's test runs axe-core over its variants in jsdom, so a violation turns
 `npm run verify` red. jsdom cannot measure colour contrast, so
 `tokens/scripts/contrast.test.mjs` does instead: every text pair a component
 stylesheet sets must reach 4.5:1 in both themes, or the gate fails naming it.
+
+## Using a system in a project
+
+A system made from this template installs as a package. A project adds it from
+its git address, or from the file `npm pack` writes:
+
+```bash
+npm install --allow-git=root git+https://github.com/<owner>/<system>.git
+```
+
+npm 12 needs `--allow-git=root`, which allows a git address the project names
+itself. Put `allow-git=root` in the project's `.npmrc` to keep it.
+
+```tsx
+import "<system>/styles.css"
+import { Button } from "<system>"
+```
+
+`styles.css` holds the tokens and every component's styles, once for the whole
+app. `<system>/tokens.css` is the tokens alone, for a project's own styles. The
+project brings React 19 and loads the fonts the tokens name.
+
+`npm run build:package` writes the package to `dist/`: every folder in
+`components/`, its types, and the two stylesheets. npm runs it before a pack or
+an install from git, so there is nothing built to commit and no list of
+components to keep. `package.json` stays `private`, which stops a publish to a
+registry and nothing else; remove it when you mean to publish.
 
 ## Development
 

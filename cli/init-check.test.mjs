@@ -62,7 +62,11 @@ test("the lock file check passes over a copy's own fields and nothing else", () 
     name: "sample",
     version: "0.0.0",
     packages: {
-      "": { name: "sample", version: "0.0.0" },
+      "": {
+        name: "sample",
+        version: "0.0.0",
+        peerDependencies: { react: "^19.0.0" },
+      },
       "node_modules/one": { version: "1.0.0" },
     },
   }
