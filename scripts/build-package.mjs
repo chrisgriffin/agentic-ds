@@ -70,6 +70,13 @@ for (const name of names) {
   const file = program.getSourceFile(path.join(TYPES, name, "index.d.ts"))
   const symbol = checker.getSymbolAtLocation(file)
   for (const { name: exported } of checker.getExportsOfModule(symbol)) {
+    // `export *` never re-exports a default, so the package would drop it.
+    if (exported === "default") {
+      console.error(
+        `build:package: ${name} has a default export, which the package leaves out; export it by name from components/${name}/index.ts`,
+      )
+      process.exit(1)
+    }
     if (owner.has(exported)) {
       console.error(
         `build:package: "${exported}" is exported by both ${owner.get(exported)} and ${name}; the package exports each name once`,

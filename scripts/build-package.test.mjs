@@ -177,6 +177,20 @@ test("#152 two components that export one name fail the build, naming it", () =>
   assert.match(built.stderr, /"Probe" is exported by both probe and twin/)
 })
 
+test("#152 a component's default export fails the build, which ships only named ones", () => {
+  const solo = path.join(system, "components/solo")
+  mkdirSync(solo)
+  writeFileSync(
+    path.join(solo, "index.ts"),
+    `const Solo = () => null\nexport default Solo\n`,
+  )
+  const built = buildIn(system)
+  rmSync(solo, { recursive: true })
+  assert.notEqual(built.status, 0)
+  assert.match(built.stderr, /solo has a default export/)
+  assert.doesNotMatch(built.stderr, /exported by both/)
+})
+
 test("#152 no source, story or test is built", () => {
   const files = readdirSync(dist, { recursive: true }).filter(f =>
     f.includes("."),
