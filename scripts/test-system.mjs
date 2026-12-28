@@ -18,6 +18,28 @@ import { fileURLToPath } from "node:url"
 
 const repo = fileURLToPath(new URL("..", import.meta.url))
 
+// Each node_modules this checkout finds packages in, its own first. In a
+// workspace the shared ones are in a folder above, and a version only this
+// system wants is in its own (#249).
+const installs = []
+for (let at = repo; at !== path.dirname(at); at = path.dirname(at))
+  installs.push(path.join(at, "node_modules"))
+
+/** Where this checkout finds `file`, a path inside a node_modules. */
+export const installed = file =>
+  installs.map(one => path.join(one, file)).find(existsSync)
+
+/** A new folder under `root` that finds the packages this checkout does. */
+export function installIn(root) {
+  let dir = root
+  for (const one of installs.filter(existsSync).reverse()) {
+    dir = path.join(dir, "in")
+    mkdirSync(dir, { recursive: true })
+    symlinkSync(one, path.join(dir, "node_modules"))
+  }
+  return dir
+}
+
 /**
  * `t` is the running test: the copy is removed when it ends. `workspace` puts
  * the copy where a workspace holds a package, its tools installed two folders up.
@@ -25,16 +47,21 @@ const repo = fileURLToPath(new URL("..", import.meta.url))
 export function system(t, entries, { workspace = false } = {}) {
   const root = mkdtempSync(path.join(tmpdir(), "ds-test-"))
   t.after(() => rmSync(root, { recursive: true, force: true }))
-  const dir = workspace ? path.join(root, "packages/system") : root
+  const home = installIn(root)
+  const dir = workspace ? path.join(home, "packages/system") : home
   mkdirSync(dir, { recursive: true })
   for (const entry of entries)
     cpSync(path.join(repo, entry), path.join(dir, entry), { recursive: true })
-  symlinkSync(path.join(repo, "node_modules"), path.join(root, "node_modules"))
   const at = file => path.join(dir, file)
   return {
     dir,
     at,
     has: file => existsSync(at(file)),
+    /** Takes the packages away: the links, never what they point at. */
+    uninstall: () => {
+      for (let one = home; one !== root; one = path.dirname(one))
+        rmSync(path.join(one, "node_modules"))
+    },
     read: file => readFileSync(at(file), "utf8"),
     write: (file, text) => writeFileSync(at(file), text),
     edit: (file, from, to) => {

@@ -1,10 +1,10 @@
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
+import { readdirSync, readFileSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { test } from "node:test"
 
-import { system } from "./test-system.mjs"
+import { installed, system } from "./test-system.mjs"
 
 // npm run ds add component, in a temp copy of the files it reads.
 function setup(t, options) {
@@ -63,7 +63,8 @@ test("adds a component in badge's shape with a draft contract beside it", t => {
     ),
   )
   assert.equal(contract.$schema, shipped.$schema)
-  assert.ok(existsSync(path.join(folder, contract.$schema)))
+  const [, schema] = contract.$schema.split("../../node_modules/")
+  assert.ok(installed(schema), contract.$schema)
   assert.equal(
     contract.sources.code.path,
     "components/date-picker2/date-picker2.tsx",

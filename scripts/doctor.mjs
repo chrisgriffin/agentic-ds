@@ -2,6 +2,7 @@
 // its fix (#154). It changes nothing, runs with nothing installed, and looks
 // only where the gate does not: the machine, the install, and the couplings
 // CLAUDE.md § Architecture lists as ones the gate misses.
+import { execFileSync } from "node:child_process"
 import { existsSync, readdirSync, readFileSync } from "node:fs"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
@@ -22,6 +23,10 @@ const LOOKS = /\.(css|html|tsx?)$/
 const BUILT_IN =
   /^(system-ui|ui-.+|-apple-system|(sans-)?serif|monospace|arial|helvetica|verdana|georgia|times new roman|courier new)$/i
 const INSTALL = "npm ci"
+// The folder npm installs this system from: its own, or the root of the
+// workspace it is in, whose lock file npm reads in place of the system's (#249).
+const installRoot = () =>
+  execFileSync("npm", ["prefix"], { encoding: "utf8" }).trim()
 
 const older = (version, least) => {
   const [a, b] = [version, least].map(v => v.split(".").map(Number))
@@ -52,7 +57,7 @@ const loads = (family, text) => {
 }
 
 // Each check: what holds when it passes, and a function that returns nothing,
-// or `[what is wrong, how to fix it]`.
+// or `[what is wrong, how to fix it]`. `root` is `installRoot`'s.
 const CHECKS = [
   [
     "Node is new enough",
@@ -67,11 +72,18 @@ const CHECKS = [
   ],
   [
     "every package is installed at its locked version",
-    () => {
-      const at = "node_modules/.package-lock.json"
+    root => {
+      const lock = path.join(root, "package-lock.json")
+      const here = path.relative(root, "")
+      if (here && !(existsSync(lock) && json(lock).packages[here]))
+        return [
+          `${path.relative("", lock)} does not list this system`,
+          "npm install",
+        ]
+      const at = path.join(root, "node_modules/.package-lock.json")
       if (!existsSync(at)) return ["nothing is installed", INSTALL]
       const installed = json(at).packages
-      const wrong = Object.entries(json("package-lock.json").packages).filter(
+      const wrong = Object.entries(json(lock).packages).filter(
         ([name, { version, optional, resolved }]) =>
           name &&
           !(optional && !installed[name]) &&
@@ -185,16 +197,19 @@ const CHECKS = [
 ]
 
 export async function doctor() {
+  const root = installRoot()
   let wrong = 0
   for (const [name, run] of CHECKS) {
     // A check that cannot run, with no packages say, is a finding of its own.
     let found
     try {
-      found = await run()
+      found = await run(root)
     } catch (error) {
       found = [
         `cannot tell whether ${name}: ${error.message.split("\n")[0]}`,
-        existsSync("node_modules") ? "fix that first" : INSTALL,
+        existsSync(path.join(root, "node_modules"))
+          ? "fix that first"
+          : INSTALL,
       ]
     }
     console.log(found ? `✗ ${found[0]}\n  fix: ${found[1]}` : `✓ ${name}`)

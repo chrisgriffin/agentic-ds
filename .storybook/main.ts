@@ -25,9 +25,10 @@ const config: StorybookConfig = {
     plugins: [...(config.plugins ?? []), liveTokens()],
     define: {
       ...config.define,
+      // npx finds it in a folder above, where a workspace installs it (#249).
       __DRIFT_AUDIT__: execFileSync(
-        path.join(root, "node_modules/.bin/design-delta"),
-        ["audit", "--json"],
+        "npx",
+        ["design-delta", "audit", "--json"],
         { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] },
       ),
     },

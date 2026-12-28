@@ -1,9 +1,8 @@
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
-import { mkdirSync, readdirSync, rmSync, symlinkSync } from "node:fs"
+import { mkdirSync, rmSync } from "node:fs"
 import path from "node:path"
 import { test } from "node:test"
-import { fileURLToPath } from "node:url"
 
 import { tokenSystem } from "./test-system.mjs"
 
@@ -33,24 +32,29 @@ const FILES = {
 }
 
 // `npm run ds doctor` (#154), in a small system broken one way at a time.
+// Its packages are this checkout's, found in a folder above, and the record of
+// an install that matches the lock file is its own: how this checkout was
+// installed is not the subject.
 function setup(t) {
-  const copy = tokenSystem(t)
+  const copy = tokenSystem(t, { workspace: true })
   for (const [file, text] of Object.entries(FILES)) {
     mkdirSync(path.dirname(copy.at(file)), { recursive: true })
     copy.write(file, text)
   }
-  // This checkout's packages, with a record of an install that matches the lock
-  // file: how this checkout was installed is not the subject.
-  const packages = fileURLToPath(new URL("../node_modules", import.meta.url))
-  rmSync(copy.at("node_modules"))
-  mkdirSync(copy.at("node_modules"))
-  for (const name of readdirSync(packages).filter(n => !n.startsWith(".")))
-    symlinkSync(path.join(packages, name), copy.at(`node_modules/${name}`))
+  const doctor = () => copy.ds(["doctor"])
+  const install = { ...copy, doctor }
+  record(install, ".")
+  return install
+}
+// What `npm install` in `home` leaves there.
+const record = (copy, home) => {
+  mkdirSync(copy.at(`${home}/node_modules`), { recursive: true })
   copy.write(
-    "node_modules/.package-lock.json",
-    LOCK.replace(/,"node_modules\/elsewhere":\{[^}]*\}/, ""),
+    `${home}/node_modules/.package-lock.json`,
+    copy
+      .read(`${home}/package-lock.json`)
+      .replace(/,"node_modules\/elsewhere":\{[^}]*\}/, ""),
   )
-  return { ...copy, doctor: () => copy.ds(["doctor"]) }
 }
 
 const PASSES = [
@@ -241,6 +245,7 @@ test("a font every machine has needs no loading", t => {
 test("with nothing installed it says so, and what it could not check", t => {
   const copy = setup(t)
   rmSync(copy.at("node_modules"), { recursive: true })
+  copy.uninstall()
   const { status, stdout } = copy.doctor()
   assert.equal(status, 1)
   assert.match(stdout, /✗ nothing is installed\n {2}fix: npm ci\n/)
@@ -259,5 +264,60 @@ test("a token source that does not load is reported, not thrown", t => {
   assert.match(
     stdout,
     /✗ cannot tell whether the contracts and the tokens use one prefix: .*JSON.*\n {2}fix: fix that first\n/,
+  )
+})
+
+// npm installs a workspace from its root, whose lock file is the one it reads:
+// the one the system brought with it stays behind, and out of date.
+function inWorkspace(t) {
+  const copy = setup(t)
+  build(copy)
+  rmSync(copy.at("node_modules"), { recursive: true })
+  copy.write("../package.json", JSON.stringify({ workspaces: ["system"] }))
+  const { packages } = JSON.parse(LOCK)
+  copy.write(
+    "../package-lock.json",
+    JSON.stringify({ packages: { ...packages, system: { version: "0.0.0" } } }),
+  )
+  copy.edit("package-lock.json", '"2.0.0"', '"1.9.0"')
+  return copy
+}
+const firstFix = stdout => stdout.match(/✗ .*\n {2}fix: .*\n/)?.[0]
+
+test("#249 in a workspace, the install at its root is the system's", t => {
+  const copy = inWorkspace(t)
+  assert.equal(
+    firstFix(copy.doctor().stdout),
+    "✗ nothing is installed\n  fix: npm ci\n",
+  )
+  record(copy, "..")
+  const { status, stdout } = copy.doctor()
+  assert.match(stdout, /\n✓ nothing to fix\n$/)
+  assert.equal(status, 0)
+
+  copy.edit("../node_modules/.package-lock.json", '"2.0.0"', '"2.0.1"')
+  assert.equal(
+    firstFix(copy.doctor().stdout),
+    "✗ 1 packages differ from package-lock.json, two among them\n  fix: npm ci\n",
+  )
+})
+
+test("#249 in a workspace whose lock file has no such system, npm ci is not the fix", t => {
+  const copy = inWorkspace(t)
+  const says =
+    "✗ ../package-lock.json does not list this system\n  fix: npm install\n"
+  copy.edit("../package-lock.json", '"system"', '"other"')
+  assert.equal(firstFix(copy.doctor().stdout), says)
+  rmSync(copy.at("../package-lock.json"))
+  assert.equal(firstFix(copy.doctor().stdout), says)
+})
+
+test("#249 in a workspace that is installed, a broken token source is not blamed on the install", t => {
+  const copy = inWorkspace(t)
+  record(copy, "..")
+  copy.edit("tokens/json/semantics/space.json", "{", "{{")
+  assert.match(
+    firstFix(copy.doctor().stdout),
+    /JSON.*\n {2}fix: fix that first/,
   )
 })
