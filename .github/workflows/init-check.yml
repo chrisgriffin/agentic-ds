@@ -1,8 +1,9 @@
 name: Init Check
 
 # Thin stub: proves cli/create.mjs makes a system that passes its gate with
-# no credentials, run under npm 11, whose lock file is the template's renamed
-# and passes npm ci on Node 22's npm 10 (#44), and that scripts/init.mjs turns a fresh copy of the template into a
+# no credentials, run under npm 12, which refuses a git dependency (#224), whose
+# lock file is the template's renamed and passes npm ci on npm 10, Node 22's
+# own, and npm 11 (#44), and that scripts/init.mjs turns a fresh copy of the template into a
 # named system that still passes the gate, restoring the committed lock file
 # over one an earlier install re-resolved (#44). The script runs the verify chain
 # and the Storybook build itself and removes itself, this file, the docs
@@ -42,9 +43,9 @@ jobs:
     with:
       node_version: "22"
       run: |
-        env -u NODE_AUTH_TOKEN GIT_SSH_COMMAND=false npx -y -p npm@11 -- node cli/create.mjs --prefix cds --owner sample-owner --author "Created Author" --dir "$RUNNER_TEMP/created-system" --from "$PWD"
+        env -u NODE_AUTH_TOKEN GIT_SSH_COMMAND=false npx -y -p npm@12 -- node cli/create.mjs --prefix cds --owner sample-owner --author "Created Author" --dir "$RUNNER_TEMP/created-system" --from "$PWD"
         node -e 'const fs = require("fs"), bare = f => { const l = JSON.parse(fs.readFileSync(f)); delete l.name; delete l.version; delete l.packages[""].name; delete l.packages[""].version; delete l.packages[""].bin; delete l.packages[""].peerDependencies; return JSON.stringify(l) }; if (bare(process.argv[1]) !== bare(process.argv[2])) { console.error("#44: the created lock file differs from the template'"'"'s past its name, version, bin and peers"); process.exit(1) }' package-lock.json "$RUNNER_TEMP/created-system/package-lock.json"
-        (cd "$RUNNER_TEMP/created-system" && npx -y npm@10 ci --dry-run) || { echo "#44: npm 10 ci refuses the created lock file"; exit 1; }
+        for npm in 10 11; do (cd "$RUNNER_TEMP/created-system" && npx -y "npm@$npm" ci --dry-run) || { echo "#44: npm $npm ci refuses the created lock file"; exit 1; }; done
         test ! -e "$RUNNER_TEMP/created-system/cli"
         node -e 'const fs = require("fs"), [dir, name] = process.argv.slice(1), p = JSON.parse(fs.readFileSync(dir + "/package.json")); if (p.name !== name || p.private !== true || p.bin || String(p.files) !== "dist" || p.publishConfig || /npm_registry_url|npm_provenance|NPM_TOKEN|^\s*# \/?init$/m.test(fs.readFileSync(dir + "/.github/workflows/create-github-release.yml", "utf8"))) { console.error("#79, #182: " + name + " inherited the create command'"'"'s package name, bin or npm publish"); process.exit(1) }' "$RUNNER_TEMP/created-system" created-system
         test ! -e "$RUNNER_TEMP/created-system/scripts/init.mjs"

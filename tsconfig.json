@@ -1,5 +1,5 @@
 {
-  "extends": "@chrisgriffin/config/tsconfig.json",
+  "extends": "cg-config/tsconfig.json",
   "compilerOptions": {
     "module": "ESNext",
     "moduleResolution": "Bundler",
