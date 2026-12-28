@@ -23,10 +23,11 @@ async function serve(t) {
   const root = realpathSync(mkdtempSync(path.join(tmpdir(), "live-tokens-")))
   const jsonDir = path.join(root, "json")
   cpSync(JSON_DIR, jsonDir, { recursive: true })
+  // A token file of the test's own, so no value this system chose is leant on.
+  const file = path.join(jsonDir, "semantics/probe.json")
+  writeFileSync(file, "{}")
   const css = []
   const errors = []
-  // An edit made before the watcher is ready is part of what it starts from.
-  let ready
   const server = await createServer({
     root,
     configFile: false,
@@ -34,12 +35,6 @@ async function serve(t) {
     server: { middlewareMode: true, ws: false },
     optimizeDeps: { noDiscovery: true },
     plugins: [
-      {
-        name: "ready",
-        configureServer: ({ watcher }) => {
-          ready = new Promise(resolve => watcher.once("ready", resolve))
-        },
-      },
       liveTokens({
         jsonDir,
         write: async document =>
@@ -52,18 +47,20 @@ async function serve(t) {
     await server.close()
     rmSync(root, { recursive: true, force: true })
   })
-  await Promise.all([server.pluginContainer.buildStart({}), ready])
+  await server.pluginContainer.buildStart({})
   const manifest = async () =>
     (await server.ssrLoadModule("virtual:token-manifest")).default
-  // A token of the test's own, so no value this system chose is leant on.
-  const edit = text =>
-    writeFileSync(path.join(jsonDir, "semantics/probe.json"), text)
-  const until = async done => {
-    for (let i = 0; i < 200 && !(await done()); i++) await sleep(50)
-    assert.ok(await done(), "nothing changed in ten seconds")
+  // Saves the file until `seen`: again each half second, since a save the
+  // watcher was still starting for is not an event.
+  const edit = async (text, seen) => {
+    for (let i = 0; i < 200 && !(await seen()); i++) {
+      if (i % 10 === 0) writeFileSync(file, text)
+      await sleep(50)
+    }
+    assert.ok(await seen(), "nothing changed in ten seconds")
   }
   const load = id => server.pluginContainer.load(id)
-  return { css, errors, load, manifest, edit, until }
+  return { css, errors, load, manifest, edit }
 }
 
 const NAME = `--${PREFIX}-probe-size`
@@ -75,27 +72,24 @@ const probe = id =>
 const probed = ({ semantic }) => semantic.some(({ name }) => name === NAME)
 
 test("#242 an edit to the token source reaches the stylesheet and the manifest", async t => {
-  const { css, load, manifest, edit, until } = await serve(t)
+  const { css, load, manifest, edit } = await serve(t)
   // Any other module is left to Vite.
   assert.equal(await load("\0virtual:other"), null)
-  // Built once, before anything read it.
+  // Built before anything read it.
   assert.equal(css.length, 1)
   assert.equal(probed(await manifest()), false)
-  edit(probe(SIZE))
-  await until(async () => probed(await manifest()))
+  await edit(probe(SIZE), async () => probed(await manifest()))
   assert.ok(css.at(-1).includes(`${NAME}: `))
 })
 
 test("#242 a token file the build refuses is named, and the last tokens stay", async t => {
-  const { css, errors, manifest, edit, until } = await serve(t)
-  edit("{")
-  await until(() => errors.length > 0)
-  assert.match(errors[0], /^tokens: not rebuilt\. .*semantics\/probe\.json/)
-  edit(probe("spacing.none"))
-  await until(() => /spacing\.none/.test(errors.at(-1)))
+  const { css, errors, manifest, edit } = await serve(t)
+  const last = () => errors.at(-1) ?? ""
+  await edit("{", () => last().includes("semantics/probe.json does not parse"))
+  assert.match(last(), /^tokens: not rebuilt\. /)
+  await edit(probe("spacing.none"), () => last().includes("spacing.none"))
   assert.equal(css.length, 1)
   // The next good edit builds, whether or not a page has read the manifest.
-  edit(probe(SIZE))
-  await until(() => css.length === 2)
+  await edit(probe(SIZE), () => css.length > 1)
   assert.ok(probed(await manifest()))
 })
