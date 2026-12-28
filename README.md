@@ -129,7 +129,7 @@ them as-is.
 When to add a component token: when one component needs a name of its own
 that a theme or a brand will change apart from the semantic layer (a badge
 whose background will move off the brand color). Otherwise the component binds the
-semantic token directly, as the three examples do. Its stylesheet uses
+semantic token directly. With one, its stylesheet uses
 `var(--ads-badge-bg)` and its contract binds `badge.bg`. A component token
 exists only for its component, so one that no component stylesheet uses fails
 `npm run verify` (`tokens/scripts/component-tokens.test.mjs`): use it, or
@@ -137,7 +137,7 @@ delete it. `npm run drift:verify` fails on it too, under the engine's
 `tokens/component-token-unreferenced`; ADR-004 says why the repo keeps its
 own check beside it.
 
-The primitive and semantic tiers are wider than the three example components on purpose: a copy
+The primitive and semantic tiers are wider than the components need on purpose: a copy
 starts with whole ramps and a whole semantic layer, so the next component
 needs no new token. An unused one is never drift that fails the gate, and
 `design-delta.json` says so in its `tokens/token-unreferenced` and
@@ -164,7 +164,7 @@ needs no new token. An unused one is never drift that fails the gate, and
 
 ## Components
 
-Three examples under `components/`, each a directory of the same seven files:
+Each component is a directory under `components/`, of the same seven files:
 `name.tsx`, `name.module.css`, `name.stories.tsx`, `name.test.tsx`,
 `name.figma.tsx` (Code Connect, a placeholder file key until one exists),
 `name.contract.json` and `index.ts`.

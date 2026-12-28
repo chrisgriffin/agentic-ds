@@ -26,11 +26,14 @@ refuses a name that exists.
 A composed part (a header, a footer, an item) has no command: it adds its
 own `.tsx`, `.module.css` and `.contract.json` to the parent's directory,
 named `<parent>-<part>` (a `header` of `<parent>` is `<parent>-header.tsx`),
-and the parent's `index.ts` exports it.
+and the parent's `index.ts` exports it. An inner element whose look a prop or
+a state changes has to be one: the gate finds a variant's class, and a state's
+rule, on a contract's root element only. A field's `input` is such a part.
 
 ## 3. Write the contract
 
-Finish `<name>.contract.json` before the code:
+Finish `<name>.contract.json` before the code. Every field it can hold is in
+`node_modules/design-delta/docs/contract-authoring-guide.md`:
 
 - `props`: every prop with its type; an enum lists its `values` and `default`.
   An axis that exists only in the design (a hover state drawn as a variant)
@@ -58,12 +61,13 @@ Finish `<name>.contract.json` before the code:
 - `<name>.module.css`: every color, size, space, font, radius and motion value is a
   `var(--<prefix>-…)` semantic token, where the prefix is `PREFIX` in
   `tokens/scripts/source.mjs` and the name is the token's id with dots as
-  hyphens. One class per enum value, as `.accent` is Badge's. Write a
+  hyphens. One class per enum value, as `.accent` is Badge's; a boolean prop's
+  class is named for the prop (`.invalid`). Write a
   shorthand of several values as its longhands (`padding-block` and
   `padding-inline`, `border-width` and `border-color`): the gate compares one
   token at a time. A focusable element has a `&:focus-visible` rule with an
   outline in a color token. Write only
-  top-level `.class` rules and their nested `&:state` blocks:
+  top-level `.class` rules and their nested `&:state` and `&::placeholder` blocks:
   `tokens/scripts/contrast.test.mjs` reads text pairs from that shape and
   throws on any other selector.
 - `<name>.stories.tsx`: a story per variant worth seeing.

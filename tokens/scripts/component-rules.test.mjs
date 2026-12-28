@@ -3,7 +3,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { parseRules } from "./component-rules.mjs"
+import { parseRules, PLACEHOLDER } from "./component-rules.mjs"
 
 test("a class and its nested states are rules, a state list one rule per state", () => {
   const css = `/* a { b: c } */
@@ -14,6 +14,20 @@ test("a class and its nested states are rules, a state list one rule per state",
     { cls: "tab", state: "hover", decls: { color: "var(--on)" } },
     { cls: "tab", state: "active", decls: { color: "var(--on)" } },
   ])
+})
+
+test("#241 a field's placeholder is a rule, and any other pseudo-element throws", () => {
+  assert.deepEqual(
+    parseRules(".field { &::placeholder { color: var(--muted); } }"),
+    [
+      { cls: "field", state: null, decls: {} },
+      { cls: "field", state: PLACEHOLDER, decls: { color: "var(--muted)" } },
+    ],
+  )
+  assert.throws(
+    () => parseRules(".field { &::before { color: var(--muted); } }"),
+    /cannot model selector "&::before"/,
+  )
 })
 
 test("a selector or a declaration it does not model throws, naming it", () => {
