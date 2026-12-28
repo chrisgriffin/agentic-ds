@@ -20,7 +20,7 @@ npm create agentic-ds
 
 Run it in the folder that will be the system, usually a fresh clone of the repo you made for it, or point it at another with `--dir <path>`. The folder names the system unless `--name` does. It asks for a custom property prefix and your GitHub username (or takes them as `--prefix` and `--owner`, with `--author <name>`, `--description <text>` and `--figma-file <key>` when you want them), copies the template's default branch in and runs the init script there. The folder must be empty, or in a git repository with nothing uncommitted or ignored under it, so git can give back every file it replaces (a GitHub repo's first README and LICENSE, say); it names each one before its next steps. A repository keeps its history and branch; a folder that is not in one gets a new repository on `main`, the branch its build check and Pages deploy run on. Without `--author` it says which name it writes into `LICENSE`: git's `user.name`, else `--owner`. It needs Node 22.15 or later, git and no account or token.
 
-`npm create agentic-ds` runs the latest release of the create command, which npm holds as `create-agentic-ds`; with npm, flags go after a `--`, as in `npm create agentic-ds -- --prefix my --owner my-username`. `npx github:chrisgriffin/agentic-ds` runs the default branch's copy instead, and takes the flags as they are. Either way the template it copies in is the default branch's.
+`npm create agentic-ds` runs the latest release of the create command, which npm holds as `create-agentic-ds`; with npm, flags go after a `--`, as in `npm create agentic-ds -- --prefix my --owner my-username`. `npx github:chrisgriffin/agentic-ds` runs the default branch's copy instead, and takes the flags as they are; npm 12 needs `npx --allow-git=root github:chrisgriffin/agentic-ds`, since it fetches nothing from git unless told to. Either way the template it copies in is the default branch's.
 
 In a copy you made by hand, run the init script yourself:
 
@@ -130,7 +130,7 @@ How the repo fits together, in prose: [docs/architecture.md](docs/architecture.m
 
 The design-delta engine comes from the public npm registry on a caret range (`^0.33.0`), so installing the engine needs no git access or credentials and `npm ci` gets exactly the engine the lockfile records. Move to a new minor on purpose, with the npm 10 that CI's Node 22 runs: `npx npm@10 install design-delta@^<version>`, then `npx design-delta dock` and `npm run prettier:format` to refresh the files the engine generates, then `npm run verify`, and read any change in its findings before committing ([ADR-003](docs/adr/ADR-003-engine-from-the-registry.md)). Another npm can resolve `package-lock.json` differently and drop an entry npm 10 needs, and CI's `npm ci` then refuses the lock (#44).
 
-Prettier, ESLint and TypeScript come from the shared [`@chrisgriffin/config`](https://github.com/chrisgriffin/config); Stylelint holds every `.css` file to the token tier (a color, size or font that is not a `--ads-*` custom property fails).
+Prettier, ESLint and TypeScript come from the shared [`cg-config`](https://github.com/chrisgriffin/config), also on npm; Stylelint holds every `.css` file to the token tier (a color, size or font that is not a `--ads-*` custom property fails).
 
 ## Agent layer
 
