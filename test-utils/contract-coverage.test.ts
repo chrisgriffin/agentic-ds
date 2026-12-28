@@ -250,7 +250,7 @@ const css = (from: string, to: string): Edit => ({
 })
 const DRIFT: [string, string, Edit][] = [
   [
-    "#140 a prop the contract does not declare",
+    "a prop the contract does not declare",
     "components/prop-unexpected",
     {
       file: "tsx",
@@ -259,12 +259,12 @@ const DRIFT: [string, string, Edit][] = [
     },
   ],
   [
-    "#141 a wrong base padding token",
+    "a wrong base padding token",
     "styles/token-mismatch",
     css(`padding-block: ${probeVar(1)}`, `padding-block: ${probeVar(3)}`),
   ],
   [
-    "#142 a wrong :hover token",
+    "a wrong :hover token",
     "styles/token-mismatch",
     css(
       `    padding-block: ${probeVar(2)}`,
@@ -272,7 +272,7 @@ const DRIFT: [string, string, Edit][] = [
     ),
   ],
   [
-    "#142 a state's rule that is gone",
+    "a state's rule that is gone",
     "styles/variant-unmapped",
     css("&:hover", "&:focus"),
   ],
@@ -297,7 +297,7 @@ const DRIFT: [string, string, Edit][] = [
   ],
 ]
 
-test("each drift from a contract is an error, which fails the gate, and no drift is none", () => {
+test("#140 #141 #142 each drift from a contract is an error, which fails the gate, and no drift is none", () => {
   writeProbes([...DRIFT.map(([, , edit]) => edit), undefined])
   const errors = auditProject()
     .filter(f => f.severity === "error" && f.entity.startsWith("probe"))

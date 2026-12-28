@@ -85,7 +85,16 @@ before(() => {
     JSON.stringify({
       name: "system",
       type: "module",
-      exports: { ".": "./dist/index.js" },
+      exports: {
+        ".": "./dist/index.js",
+        // As scripts/init.mjs writes them.
+        ...Object.fromEntries(
+          ["styles.css", "tokens.css"].map(file => [
+            `./${file}`,
+            { types: `./dist/${file}.d.ts`, default: `./dist/${file}` },
+          ]),
+        ),
+      },
     }),
   )
   mkdirSync(path.join(app, "node_modules/@types"))
@@ -128,11 +137,11 @@ test("#152 a project imports every component, one added with no list to edit inc
     assert.match(read("styles.css"), new RegExp(`\\.${name}\\b`))
 })
 
-test("#152 the types resolve as Node resolves them, and check a prop", () => {
+test("#152 #240 the types resolve as Node resolves them, the stylesheets' too, and check a prop", () => {
   const check = props => {
     writeFileSync(
       path.join(app, "app.tsx"),
-      `import { Probe } from "system"\nexport const app = <Probe ${props}>x</Probe>\n`,
+      `import "system/styles.css"\nimport "system/tokens.css"\nimport { Probe } from "system"\nexport const app = <Probe ${props}>x</Probe>\n`,
     )
     return spawnSync(
       process.execPath,

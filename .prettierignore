@@ -13,6 +13,6 @@ dist/
 # design-delta output: the committed snapshots stay as the engine writes them.
 .design-delta/
 
-# Laid over a checkout at runtime by the build loop that runs this repo.
+# Rule files a tool may lay over a checkout, never this repo's own.
 .agents/
 .specify/

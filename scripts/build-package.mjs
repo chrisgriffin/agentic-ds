@@ -139,4 +139,8 @@ await build({
   },
 })
 copyFileSync("tokens/css/tokens.css", path.join(OUT, "tokens.css"))
+// A stylesheet a project imports has a type to resolve to, or TypeScript 6
+// refuses the import in a project whose bundler gives it none (#240).
+for (const file of ["styles.css", "tokens.css"])
+  writeFileSync(path.join(OUT, `${file}.d.ts`), "export {}\n")
 console.log(`built ${OUT}/: ${names.length} components, their types and styles`)
