@@ -585,39 +585,74 @@ test("#79 no file of the copy names the template or its create command", () => {
 })
 
 test("#240 a reference to one of the template's issues goes, and the text around it still reads", () => {
-  for (const [from, to] of [
-    ["the gate (#44).", "the gate."],
-    ["the gate (#44, workflows#33) runs", "the gate runs"],
-    ["the server (`npm run mcp`, #94) is", "the server (`npm run mcp`) is"],
-    ["it is kept ([#118](https://x.test/pull/118)).", "it is kept."],
-    ["\n// every step\n  // (#154). It runs", "\n// every step.\n  // It runs"],
-    ["it (#140,\n * #141). And", "it. And"],
-    ["  // #150: the schema", "  // the schema"],
-    [`test("#145 #217 it refuses", `, `test("it refuses", `],
-    ["test('#152 a \"use client\"', ", "test('a \"use client\"', "],
-    ["test(`#208 the hook ${at}`, ", "test(`the hook ${at}`, "],
-    [`"0 1px 2px #000"`, `"0 1px 2px #000"`],
-    [`["color.blue.600", "#1d4ed8"]`, `["color.blue.600", "#1d4ed8"]`],
-    ["[one](./a.md#2-two)", "[one](./a.md#2-two)"],
-    ["const x = 1\n// (#12): the thing", "const x = 1\n// the thing"],
-    ["  node: 22\n# (#44), then more", "  node: 22\n# then more"],
-    ["a step.\n// (#9). It", "a step.\n// It"],
-    ["// a step.\r\n// (#9). It", "// a step.\r\n// It"],
-    ["// a step\r\n// (#9). It", "// a step.\r\n// It"],
-    ["the gate (#111).", "the gate."],
-    ["the gate (#111, #0)", "the gate (#111, #0)"],
-    ...["#000", "#111", "#0000", "#1234", "#999"].flatMap(color => [
-      [`var(--a, ${color})`, `var(--a, ${color})`],
-      [`"${color} 0 1px"`, `"${color} 0 1px"`],
-      [`color: ${color};`, `color: ${color};`],
-      [`border: 1px solid ${color},`, `border: 1px solid ${color},`],
-      [
-        `linear-gradient(to right, ${color} 0%, ${color})`,
-        `linear-gradient(to right, ${color} 0%, ${color})`,
-      ],
-    ]),
+  for (const [file, from, to] of [
+    ["a.md", "the gate (#44).", "the gate."],
+    ["a.md", "the gate (#44, workflows#33) runs", "the gate runs"],
+    [
+      "a.md",
+      "the server (`npm run mcp`, #94) is",
+      "the server (`npm run mcp`) is",
+    ],
+    ["a.md", "it is kept ([#118](https://x.test/pull/118)).", "it is kept."],
+    ["a.md", "[one](./a.md#2-two)", "[one](./a.md#2-two)"],
+    [
+      "a.mjs",
+      "// every step\n  // (#154). It runs",
+      "// every step.\n  // It runs",
+    ],
+    ["a.css", "/* it (#140,\n * #141). And */", "/* it. And */"],
+    ["a.mjs", "  // #150: the schema", "  // the schema"],
+    ["a.sh", "# a file outside (ops#2651): it", "# a file outside: it"],
+    ["a.mjs", `test("#145 #217 it refuses", `, `test("it refuses", `],
+    ["a.mjs", "it('#152 a \"use client\"', ", "it('a \"use client\"', "],
+    ["a.mjs", "test(`#208 the hook ${at}`, ", "test(`the hook ${at}`, "],
+    [
+      "a.ts",
+      'test.each([\n  f("#111 a"),\n])(\n  "#71 of %s"',
+      'test.each([\n  f("#111 a"),\n])(\n  "of %s"',
+    ],
+    ["a.mjs", "const x = 1\n// (#12): the thing", "const x = 1\n// the thing"],
+    ["a.yml", "  node: 22\n# (#44), then more", "  node: 22\n# then more"],
+    ["a.mjs", "// a step.\n// (#9). It", "// a step.\n// It"],
+    ["a.mjs", "// a step.\r\n// (#9). It", "// a step.\r\n// It"],
+    ["a.mjs", "// a step\r\n// (#9). It", "// a step.\r\n// It"],
   ])
-    assert.equal(dropIssueRefs(from), to)
+    assert.equal(dropIssueRefs(from, file), to)
+})
+
+// `#111` is a color and could be an issue, so each stands in every place code
+// can put one: nothing beside a color decides whether it stays.
+test("#240 a color in code stays, whatever comes before or after it", () => {
+  const colors = ["#000", "#111", "#152", "#1234", "#112233", "#11223344"]
+  const before = ['"', "'", "`", "(", " (", "f(", "f(g(1), ", 'f("a", "']
+  before.push("[", ", ", "a, ", "(a, ", ": ", "1px solid ", "=", "", "\n  ")
+  before.push('test("a", "', 'pattern.test("', 'curried(a)("')
+  const after = ['"', "'", "`", ")", ").", "):", ",", ", b", ", b)", ";", "."]
+  after.push(" solid", ' solid"', " 0 1px", " .5px", " -1px", " 50%", ": a")
+  after.push("", "\n", " #222 a", ", #222)", "/50%")
+  const lost = new Set()
+  for (const color of colors)
+    for (const [i, opens] of before.entries())
+      for (const closes of after) {
+        const code = `${opens}${color}${closes}`
+        const places = [
+          ["a.css", code],
+          ["a.tsx", code],
+          ["a.json", code],
+          ["a.md", `Text.\n\n\`\`\`css\n${code}\n\`\`\`\n`],
+        ]
+        // In prose a color is in backticks, which hold no backtick themselves.
+        if (!code.includes("`") && !code.includes("\n"))
+          places.push(
+            ["a.md", `the gray (\`${code}\`), or \`${code}\``],
+            ["a.mjs", `// \`${code}\`: the gray (\`${code}\`)`],
+            ["a.mjs", `test("\`${code}\` is a gray", `],
+          )
+        for (const [file, text] of places)
+          if (dropIssueRefs(text, file) !== text)
+            lost.add(`${file} ${i}: ${JSON.stringify(text)}`)
+      }
+  assert.deepEqual([...lost], [])
 })
 
 test("#240 the copy names none of the template's issues, and never says to run init", () => {

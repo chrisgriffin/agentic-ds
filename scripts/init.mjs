@@ -61,42 +61,57 @@ const self = "scripts/init.mjs"
 // ending: a clone with core.autocrlf=true has CRLF ones.
 export const YAML_INIT = /^[ \t]*# init\r?\n[\s\S]*?^[ \t]*# \/init\r?\n/gm
 
-// A reference to one of the template's issues, which mean nothing in a system
-// (#240): `(#44)`, `(#141, workflows#33)`, a link in place of either, the
-// `, #96` that ends a longer aside, the `"#152 ` that opens a test's title and
-// the `#150: ` that opens a comment. A list may wrap onto the next comment line.
-// A color is never one: no issue's number starts with 0, and a reference is
-// never inside a function's parentheses (`var(--a, #111)`) or before a number
-// (`"#111 0 1px"`), where a color sits.
-const REF = String.raw`(?<![\w-]\([^()\n"'\`]{0,120})(?:[a-z][a-z-]*)?#[1-9]\d{0,3}\b(?! \d)`
-const LINK = String.raw`\[${REF}\]\([^)\s]+\)`
-const ONE = `(?:${LINK}|${REF})`
+// A reference to one of the template's issues means nothing in a system (#240).
+// `#111` could be an issue or a color, so what tells them apart is where each
+// sits, never the text beside it. A reference is in prose: a Markdown page, a
+// comment that starts its line, or the opening of a test's title. A color is in
+// code, and code inside prose is in backticks. Nothing but prose is edited.
+const REF = String.raw`(?:[a-z][a-z-]*#\d+|#[1-9]\d{0,2})\b`
+const ONE = String.raw`(?:\[${REF}\]\([^)\s]+\)|${REF})`
+// A list may wrap onto the next comment line.
 const WRAP = String.raw`\s+(?:(?:\/\/|\*|#)\s+)?`
 const ASIDE = String.raw`\(${ONE}(?:,${WRAP}${ONE})*\)`
-const COMMENT = /^[ \t]*(?:\/\/|\*|#)/
-// An aside a comment line opens with goes; its punctuation goes up a line
-// only onto a comment that does not end in its own, never onto code.
-const OPENING_ASIDE = RegExp(
-  String.raw`(\r?\n[ \t]*(?:\/\/|\*|#)) ${ASIDE}([.,:;]?)`,
+const MARK = String.raw`[ \t]*(?:\/\/|\/?\*+|#)`
+const PROSE = [
+  // `the gate (#44, workflows#33)`, then the `, #96` that ends a longer aside.
+  [RegExp(` ?${ASIDE}`, "g"), ""],
+  [RegExp(String.raw`(?<=\([^()]*),${WRAP}${ONE}(?=[,;)])`, "g"), ""],
+]
+const COMMENT_PROSE = [
+  // An aside a line opens with goes; its punctuation goes up a line, onto a
+  // comment that does not end in its own.
+  [
+    RegExp(String.raw`((?:^|\r?\n)${MARK}) ${ASIDE}([.,:;]?)`, "g"),
+    (_, opens, stop, at, text) =>
+      (/[^\s.,:;!?/*#]/.test(text[at - 1] ?? " ") ? stop : "") + opens,
+  ],
+  // `// #150: the schema`
+  [RegExp(`^(${MARK} )${REF}: `, "gm"), "$1"],
+  ...PROSE,
+]
+// A fenced block, or a code span, which ends in its own paragraph.
+const CODE = /^[ \t]*```[^]*?^[ \t]*```|(`+)(?:(?!\n[ \t]*\r?\n)[^])*?\1/gm
+const COMMENT =
+  /^[ \t]*(?:\/\*[^]*?\*\/|(?:\/\/|#(?=\s)).*(?:\r?\n[ \t]*(?:\/\/|#(?=\s)).*)*)/gm
+// `test("#145 #217 it refuses"`, or the title after `test.each(…)(`.
+const TITLE = RegExp(
+  String.raw`((?:(?<![\w$.])(?:test|it|describe)|\.each\((?:(?!\)\(\s*["'\`])[^])*\))\(\s*["'\`])(?:${REF} )+`,
   "g",
 )
-const ISSUE_REFS = [
-  [
-    OPENING_ASIDE,
-    (_, opens, mark, at, text) => {
-      const above = text.slice(text.lastIndexOf("\n", at - 1) + 1, at)
-      return (
-        (COMMENT.test(above) && !/[.,:;!?]\r?$/.test(above) ? mark : "") + opens
-      )
-    },
-  ],
-  [RegExp(` ?${ASIDE}`, "g"), ""],
-  [RegExp(String.raw`,${WRAP}${ONE}(?=[,;.)])`, "g"), ""],
-  [RegExp(`(["'\`])(?:${REF} )+`, "g"), "$1"],
-  [RegExp(String.raw`((?:\/\/|\*|#) )${REF}: `, "g"), "$1"],
-]
-export const dropIssueRefs = text =>
-  ISSUE_REFS.reduce((all, [from, to]) => all.replace(from, to), text)
+const edit = (text, rules) => {
+  const code = []
+  const prose = text.replace(CODE, one => `\uE000${code.push(one) - 1}\uE000`)
+  return rules
+    .reduce((all, [from, to]) => all.replace(from, to), prose)
+    .replace(/\uE000(\d+)\uE000/g, (_, index) => code[index])
+}
+/** `file` is the path `text` is from: its ending says what in it is prose. */
+export const dropIssueRefs = (text, file) =>
+  file.endsWith(".md")
+    ? edit(text, PROSE)
+    : text
+        .replace(COMMENT, comment => edit(comment, COMMENT_PROSE))
+        .replace(TITLE, "$1")
 
 // root is the copy to rewrite and argv its arguments. Run as a script, root is
 // the folder above this one; a test runs this checkout's script on a temp copy,
@@ -234,7 +249,7 @@ export function init(root, argv) {
     if (rel === self) continue
     const file = path.join(root, rel)
     const before = readFileSync(file, "utf8")
-    let after = keepsRefs(rel) ? before : dropIssueRefs(before)
+    let after = keepsRefs(rel) ? before : dropIssueRefs(before, rel)
     for (const [from, to] of swaps) after = after.replaceAll(from, to)
     if (after !== before) (writeFileSync(file, after), changed.add(rel))
   }
