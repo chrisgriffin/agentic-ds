@@ -13,8 +13,10 @@ import { COMPONENT_IDS, document, PREFIX } from "./source.mjs"
 
 const MIN = 4.5
 const PAGE = "--ads-color-bg-default"
+const CARD = "--ads-color-surface-elevation-1-default"
+const SURFACES = [PAGE, CARD]
 // The brand color, by any of its roles: used as text, it is checked on the
-// page too, where an outline or ghost control sets it.
+// surfaces too, where an outline or ghost control sets it.
 const BRAND = /^--ads-color-(fg|surface|border)-primary-/
 
 // A component token (#120) as the semantic token it aliases, so the brand
@@ -32,8 +34,9 @@ const SEMANTIC_OF = new Map(
   ]),
 )
 
+// `undefined` is no background of its own.
 const token = value => {
-  if (value === "transparent") return PAGE
+  if (value === "transparent") return undefined
   const m = /^var\((--[\w-]+)\)$/.exec(value)
   if (!m) throw new Error(`contrast: cannot resolve "${value}"`)
   return m[1]
@@ -44,8 +47,8 @@ const token = value => {
 // followed as the browser does for these selectors: root, then modifier,
 // then the root's `:state` (one class plus a pseudo-class outranks a lone
 // modifier), then the modifier's `:state`. Text with no background of its own
-// sits on the page, and a brand token used as text, or a component token
-// aliasing one, is also checked there.
+// is checked on the page and on a Card, the two surfaces a component sits on,
+// and so is a brand token used as text, or a component token aliasing one.
 function textPairs(css, semanticOf = SEMANTIC_OF) {
   const rules = parseRules(css)
   if (!rules.length) return []
@@ -83,19 +86,25 @@ function textPairs(css, semanticOf = SEMANTIC_OF) {
       }
       if (!fg) continue
       const where = `.${root}${mod ? `.${mod}` : ""}${state ? `:${state}` : ""}`
-      add(fg, bg ?? PAGE, where)
-      if (BRAND.test(semanticOf.get(fg) ?? fg)) add(fg, PAGE, where)
+      if (bg) add(fg, bg, where)
+      if (!bg || BRAND.test(semanticOf.get(fg) ?? fg))
+        for (const surface of SURFACES) add(fg, surface, where)
     }
   return [...pairs.values()]
 }
 
-const luminance = rgb => {
+// A built color's red, green and blue as linear light.
+const linear = rgb => {
   const m = /^rgb\(([\d.]+)% ([\d.]+)% ([\d.]+)%\)$/.exec(rgb)
   if (!m) throw new Error(`contrast: cannot read color "${rgb}"`)
-  const [r, g, b] = m
+  return m
     .slice(1)
     .map(p => Number(p) / 100)
     .map(c => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+}
+
+const luminance = rgb => {
+  const [r, g, b] = linear(rgb)
   return 0.2126 * r + 0.7152 * g + 0.0722 * b
 }
 
@@ -137,6 +146,40 @@ test("#148 a role's text reaches 4.5:1 on the role's subtle surface", () => {
     }
 })
 
+// How far apart two colors look: the distance between them in OKLab, which sees
+// a tint of the same lightness that a contrast ratio calls equal. About 0.02 is
+// the least a person can tell apart.
+const distance = (a, b) => {
+  const [p, q] = [a, b].map(rgb => {
+    const [r, g, b] = linear(rgb)
+    const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b)
+    const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b)
+    const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b)
+    return [
+      0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+      1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+      0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
+    ]
+  })
+  return Math.hypot(...p.map((v, i) => v - q[i]))
+}
+
+// Text alone does not make a badge: in dark, three tones once had the Card's own
+// color behind them.
+test("#231 every Badge tone's pill shows on the page and on a Card in both themes", () => {
+  const css = readFileSync(new URL("badge/badge.module.css", COMPONENTS))
+  const [root, ...tones] = parseRules(String(css))
+  const failures = []
+  for (const { cls, decls } of [root, ...tones]) {
+    const pill = token(decls.background ?? root.decls.background)
+    for (const [theme, colors] of Object.entries(manifest.themes))
+      for (const surface of SURFACES)
+        if (distance(colors[pill], colors[surface]) < 0.025)
+          failures.push(`.${cls}: ${pill} on ${surface} in ${theme}`)
+  }
+  assert.deepEqual(failures, [])
+})
+
 test("#60 the pair reader follows the cascade a browser does", () => {
   const css = `
     .root {
@@ -154,6 +197,7 @@ test("#60 the pair reader follows the cascade a browser does", () => {
     ".root --ads-color-fg-on-primary on --ads-color-surface-primary-default",
     ".root:active --ads-color-fg-on-primary on --ads-color-surface-primary-active",
     ".root.ghost --ads-color-fg-primary-default on --ads-color-bg-default",
+    ".root.ghost --ads-color-fg-primary-default on --ads-color-surface-elevation-1-default",
     ".root.ghost:active --ads-color-fg-primary-default on --ads-color-surface-primary-active",
   ])
   const listed = css.replace(
@@ -179,6 +223,7 @@ test("#60 the pair reader follows the cascade a browser does", () => {
       ".root --ads-color-fg-default on --ads-color-surface-primary-default",
       ".root:active --ads-color-fg-subtle on --ads-color-surface-primary-active",
       ".root.ghost --ads-color-fg-muted on --ads-color-bg-default",
+      ".root.ghost --ads-color-fg-muted on --ads-color-surface-elevation-1-default",
     ],
   )
   // A component token aliasing the brand color is checked on the page too.
@@ -194,6 +239,7 @@ test("#60 the pair reader follows the cascade a browser does", () => {
     [
       "--ads-link-fg on --ads-color-surface-primary-subtle",
       "--ads-link-fg on --ads-color-bg-default",
+      "--ads-link-fg on --ads-color-surface-elevation-1-default",
     ],
   )
   assert.throws(() => textPairs(".a .b { color: red; }"), /cannot model/)
