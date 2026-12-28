@@ -95,17 +95,18 @@ const numberOf = value =>
 // pairs), when each is named for its value times one power of ten
 // (font-weight.400 is 400, line-height.150 is 1.5); undefined when they are
 // named some other way, or the value is no number. The first in a group sets
-// the power: `name` when it is the value at one, else the usual one.
+// the power, and only a fraction with no unit has a choice (opacity.5 or
+// opacity.50): `name` when it is one of them, else the usual one.
 function namedFor(value, siblings, name) {
   const number = numberOf(value)
   if (typeof number !== "number") return
   const at = (power, of = number) =>
     nameOf(Number((of * 10 ** power).toPrecision(12)))
   const powers = [0, 1, 2, 3]
-  if (!siblings.length)
-    return powers.some(power => at(power) === name)
-      ? name
-      : at(value.unit || Number.isInteger(number) ? 0 : 2)
+  if (!siblings.length) {
+    if (value.unit || Number.isInteger(number)) return at(0)
+    return powers.some(power => at(power) === name) ? name : at(2)
+  }
   const power = powers.find(power =>
     siblings.every(
       ([name, held]) =>
@@ -187,11 +188,13 @@ function primitive(source, id, raw, near) {
     refuse(`${group(id)} is in ${held}, and ${raw} is not`)
   // A group both tiers hold (font-weight.400, font-weight.bold), or neither
   // yet: a name that is not its value's is a purpose, so the token is a
-  // semantic one.
+  // semantic one. A name that reads as a number is a primitive's, at the
+  // wrong power of ten.
   const shared = near.semantics.depth === near.primitives.depth
+  const purpose = !/^n?\d+(-\d+)?$/.test(last(id))
   if (
     near.semantics.depth > near.primitives.depth ||
-    (shared && named && last(id) !== named)
+    (shared && named && purpose && last(id) !== named)
   ) {
     // The primitive with this value, from a group its neighbors point into.
     const groups = near.semantics.ids.map(one =>
@@ -204,7 +207,18 @@ function primitive(source, id, raw, near) {
           groups.includes(group(one)) &&
           isDeepStrictEqual(source.value(one), token.$value),
       )
-    const add = `${commandFor(raw)} ${shared ? `${group(id)}.${named}` : "<primitive id>"} ${typed(raw)}`
+    // A new subgroup's primitive goes where its neighbors point
+    // (font-weight.800 for font-weight.alt.heavy): one beside it would make
+    // its group a primitive one, which no semantic token then joins.
+    const into = siblings.length || !groups.length ? group(id) : groups[0]
+    const name = namedFor(
+      token.$value,
+      source
+        .ids("primitives")
+        .filter(one => group(one) === into)
+        .map(one => [last(one), source.value(one)]),
+    )
+    const add = `${commandFor(raw)} ${shared && name ? `${into}.${name}` : "<primitive id>"} ${typed(raw)}`
     refuse(
       `${id} is a semantic token, which points at a primitive, never a value. ${
         same

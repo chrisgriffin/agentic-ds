@@ -423,6 +423,53 @@ for (const [args, primitive] of [
     assert.equal(add(args[0], primitive.split(" ")[0]).status, 0)
   })
 
+// A new subgroup of a group both tiers hold: its primitive goes beside the
+// ones its neighbors point at, so the semantic token can then be added.
+test("#242 refuses a purpose in a new subgroup of a shared group, and takes it once its primitive is there", t => {
+  const { add, token } = shared(t)
+  assert.equal(
+    add("font-weight.alt.heavy", "800").stderr,
+    `✗ font-weight.alt.heavy ${SEMANTIC} Add the primitive first: npm run ds add token font-weight.800 800\n`,
+  )
+  assert.equal(add("font-weight.800", "800").status, 0)
+  const { status, stderr } = add("font-weight.alt.heavy", "font-weight.800")
+  assert.equal(status, 0, stderr)
+  assert.equal(
+    token("semantics/typography.json", "font-weight.alt.heavy").$value,
+    "{font-weight.800}",
+  )
+})
+
+// The first number in a new group is its value's name: a power of ten is a
+// choice only for a fraction with no unit (opacity.5 or opacity.50).
+for (const [args, primitive] of [
+  [["z-index.1000", "100"], "z-index.100 100"],
+  [["z-index.10", "100"], "z-index.100 100"],
+  [["blur.5", "0.5px"], "blur.0-5 0.5px"],
+  [["breakpoint.120", "1200px"], "breakpoint.1200 1200px"],
+])
+  test(`#242 refuses ${args.join(" ")}, the first in a new group at another power of ten`, t => {
+    const { add, has } = setup(t)
+    const { status, stderr } = add(...args)
+    assert.equal(
+      stderr,
+      `✗ a primitive in ${args[0].split(".")[0]} is named for its value: npm run ds add token ${primitive}\n`,
+    )
+    assert.equal(status, 1)
+    assert.equal(
+      has(`tokens/json/primitives/${args[0].split(".")[0]}.json`),
+      false,
+    )
+  })
+
+test("#242 a first number named for its value sets the group's scale", t => {
+  const { add } = setup(t)
+  assert.equal(add("z-index.100", "100").status, 0)
+  const { status, stderr } = add("z-index.200", "200")
+  assert.equal(status, 0, stderr)
+  assert.equal(add("opacity.5", "0.5").status, 0)
+})
+
 test("#242 a new group below one that holds tokens names its first for its value, in any unit", t => {
   const { add } = setup(t)
   assert.equal(

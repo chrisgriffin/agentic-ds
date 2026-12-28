@@ -48,6 +48,24 @@ test("#242 the steps that only read files run at the same time, between the toke
   assert.equal(ran.length, 5)
 })
 
+test("#242 a reading step after one that writes waits for it", t => {
+  const { status, stdout, read } = setup(t, {
+    verify:
+      "npm run typecheck && npm run build:tokens && npm run lint:styles && npm test",
+    scripts: {
+      typecheck: "echo types >> ran",
+      "build:tokens": "sleep 0.5; echo build >> ran",
+      "lint:styles": "echo styles >> ran",
+      test: "echo test >> ran",
+    },
+  })
+  assert.equal(status, 0, stdout)
+  const ran = read("ran").trim().split("\n")
+  assert.deepEqual(ran.slice(0, 2), ["types", "build"])
+  assert.deepEqual(ran.slice(2, 4).sort(), ["npx --yes knip@6.46.1", "styles"])
+  assert.equal(ran[4], "test")
+})
+
 test("a step that fails stops no other, and is named with its output", t => {
   const { status, stdout } = setup(t, {
     verify: "echo broken >&2; exit 3 && npm run lint && npm run typecheck",

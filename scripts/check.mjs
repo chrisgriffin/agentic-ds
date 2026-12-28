@@ -38,17 +38,17 @@ const run = (step, _, group) =>
 export async function check() {
   const { verify } = JSON.parse(readFileSync("package.json", "utf8")).scripts
   const steps = verify.split("&&").map(step => step.trim())
-  const reads = steps.filter(step => READS.test(step))
-  const at = reads.length ? steps.indexOf(reads[0]) : steps.length
-  const alone = step => [step]
-  const groups = [
-    ...steps.slice(0, at).map(alone),
-    [...reads, KNIP],
-    ...steps
-      .slice(at)
-      .filter(step => !reads.includes(step))
-      .map(alone),
-  ]
+  // Only reading steps next to each other run together: one past a step that
+  // writes would read what that step has yet to write. Knip joins the last run.
+  const groups = []
+  for (const step of steps) {
+    const before = groups.at(-1)
+    if (before && READS.test(step) && READS.test(before[0])) before.push(step)
+    else groups.push([step])
+  }
+  const reads = groups.findLast(group => READS.test(group[0]))
+  if (reads) reads.push(KNIP)
+  else groups.push([KNIP])
   const failed = []
   for (const group of groups) {
     const passed = await Promise.all(group.map(run))
