@@ -3,8 +3,10 @@
 // inlined with its value and the primitive declarations are dropped, so
 // primitives never ship. A component token (#120) is left as Terrazzo writes
 // an alias, a var() of the semantic token it names, so it follows the theme.
-// Returns the files to write; build-css.mjs writes them, and a test can build
-// a fixture source without touching tokens/css/.
+// Returns the files to write; `writeTokensCSS` writes them, and a test can
+// build a fixture source without touching tokens/css/.
+import { mkdirSync, writeFileSync } from "node:fs"
+
 import { build, defineConfig, Logger, parse } from "@terrazzo/parser"
 
 import userConfig from "../../terrazzo.config.mjs"
@@ -32,4 +34,14 @@ export async function buildTokensCSS(document) {
     contents: inlinePrimitives(String(contents)),
     count,
   }))
+}
+
+/** Builds the document into tokens/css/; the number of tokens in it. */
+export async function writeTokensCSS(document) {
+  const files = await buildTokensCSS(document)
+  for (const { filename, contents } of files) {
+    mkdirSync(new URL(".", filename), { recursive: true })
+    writeFileSync(filename, contents)
+  }
+  return files[0].count
 }

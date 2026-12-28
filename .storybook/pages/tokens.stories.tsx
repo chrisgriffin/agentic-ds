@@ -1,10 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
 
+import manifest from "virtual:token-manifest"
+
 import styles from "./page.module.css"
 
-// The manifest tokens/scripts/build-manifest.mjs computes when Storybook
-// starts: every semantic token as a literal, colors per theme.
-const { semantic, themes, primitivePalette } = __TOKEN_MANIFEST__
+// Every semantic token as a literal, colors per theme, from
+// tokens/scripts/build-manifest.mjs; it follows an edit to the token source.
+const { semantic, themes, primitivePalette } = manifest
 
 const meta: Meta = {
   title: "Tokens/Tokens",

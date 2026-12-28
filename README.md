@@ -121,7 +121,8 @@ the folder.
   again in each block that changes its semantic token, so it follows the theme
   too.
 - `tokens/scripts/build-manifest.mjs` exports the same tokens with resolved
-  values, for the token pages.
+  values, for the Tokens page. Storybook builds both itself, as it starts and on
+  each edit to a token file.
 
 Token files are plain JSON with one-line diffs, so any DTCG editor works on
 them as-is.
@@ -224,7 +225,9 @@ ignores the raw responses.
 push to `main`.
 
 - **Tokens** renders every semantic token from the build manifest, the colors
-  in both themes side by side, and the primitive palette.
+  in both themes side by side, and the primitive palette. Edit a file in
+  `tokens/json/` while Storybook runs, and this page and every component follow;
+  a file the build refuses is named in the terminal.
 - **Design Drift** renders `design-delta audit --json`, run when Storybook
   starts: the same verdict `npm run verify` gates on.
 

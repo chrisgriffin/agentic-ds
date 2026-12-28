@@ -52,7 +52,11 @@ export function addComponent(name) {
     JSON.stringify(contract, null, 2),
   )
   rmSync(draft.output)
-  execFileSync("npx", ["prettier", "--write", dir], { stdio: "inherit" })
+  execFileSync(
+    process.execPath,
+    ["node_modules/prettier/bin/prettier.cjs", "--write", dir],
+    { stdio: "inherit" },
+  )
   console.log(`✓ added ${dir}: ${Object.keys(files).length + 1} files`)
 }
 
