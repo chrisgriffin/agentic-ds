@@ -33,7 +33,7 @@ jsdom cannot measure contrast, so `tokens/scripts/contrast.test.mjs` holds every
 
 ## Architecture — the couplings the gate misses
 
-`npm run ds doctor` reports the prefix, font, mode and job rows.
+`npm run ds doctor` reports the prefix, font, mode, job and Knip rows.
 
 | If you touch                                              | Then                                                                                                                    |
 | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
