@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url"
 
 import type { StorybookConfig } from "@storybook/react-vite"
 
-import tokenManifest from "../tokens/scripts/build-manifest.mjs"
+import { liveTokens } from "../tokens/scripts/live-tokens.mjs"
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 
@@ -17,14 +17,14 @@ const config: StorybookConfig = {
     "@storybook/addon-a11y",
     "@storybook/addon-themes",
   ],
-  // The token manifest and the engine's own audit, computed once per start
-  // and inlined for the Tokens and Design Drift pages: the same verdict CI
-  // gates on, never a second comparison.
+  // The tokens, built as Storybook starts and on each edit to their source, and
+  // the engine's own audit, run once per start and inlined for the Design Drift
+  // page: the same verdict CI gates on, never a second comparison.
   viteFinal: config => ({
     ...config,
+    plugins: [...(config.plugins ?? []), liveTokens()],
     define: {
       ...config.define,
-      __TOKEN_MANIFEST__: JSON.stringify(tokenManifest),
       __DRIFT_AUDIT__: execFileSync(
         path.join(root, "node_modules/.bin/design-delta"),
         ["audit", "--json"],

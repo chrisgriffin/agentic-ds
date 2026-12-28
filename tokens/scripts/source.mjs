@@ -15,7 +15,7 @@ import { fileURLToPath } from "node:url"
 
 export const PREFIX = "ads"
 
-const JSON_DIR = fileURLToPath(new URL("../json/", import.meta.url))
+export const JSON_DIR = fileURLToPath(new URL("../json/", import.meta.url))
 const ALIAS = /^\{([^{}]+)\}$/
 
 // One tier's files merged into a tree, each passed to `check` first, and the
@@ -27,7 +27,7 @@ function readTier(jsonDir, tier, check = () => {}) {
   for (const file of readdirSync(dir, { recursive: true })
     .filter(f => f.endsWith(".json"))
     .sort()) {
-    const from = JSON.parse(readFileSync(path.join(dir, file), "utf8"))
+    const from = parseJSON(path.join(dir, file), `${tier}/${file}`)
     check(from, file)
     for (const [id] of tokenEntries(from)) {
       if (files.has(id))
@@ -39,6 +39,14 @@ function readTier(jsonDir, tier, check = () => {}) {
     merge(tree, from)
   }
   return { tree, files }
+}
+
+function parseJSON(file, name) {
+  try {
+    return JSON.parse(readFileSync(file, "utf8"))
+  } catch (error) {
+    throw new Error(`tokens: ${name} does not parse: ${error.message}`)
+  }
 }
 
 function merge(into, from) {

@@ -1,5 +1,5 @@
-// The type side of build-manifest.mjs: the shape its default export has, read
-// by .storybook/main.ts and, through __TOKEN_MANIFEST__, the Tokens page.
+// The type side of build-manifest.mjs: the shape its default export has, which
+// the Tokens page reads through live-tokens.mjs.
 export interface TokenManifest {
   semantic: { name: string; category: string; type: string; value: string }[]
   themes: Record<"light" | "dark", Record<string, string>>
