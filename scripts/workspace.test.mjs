@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
 import path from "node:path"
 import { test } from "node:test"
+import { stripVTControlCharacters } from "node:util"
 
 import { loadConfigFromFile } from "vite"
 
@@ -70,6 +71,7 @@ test("#249 a system's own tests run in a workspace", t => {
       env: { ...process.env, NODE_TEST_CONTEXT: undefined },
     })
     assert.equal(run.status, 0, run.stdout + run.stderr)
-    assert.match(run.stdout, passed)
+    // CI colours the output, which splits the words a pattern matches.
+    assert.match(stripVTControlCharacters(run.stdout), passed)
   }
 })
