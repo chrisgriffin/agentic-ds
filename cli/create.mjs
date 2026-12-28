@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Sets up a named design system from this template in the folder it is run
 // in: `npm create agentic-ds` from a release on npm, where this package is
-// create-agentic-ds, or `npx github:chrisgriffin/agentic-ds` from
-// the default branch. It clones the template,
+// create-agentic-ds, or `npx github:chrisgriffin/agentic-ds` (on npm 12, with
+// --allow-git=root) from the default branch. It clones the template,
 // copies it into the folder and hands over to the copy's own scripts/init.mjs,
 // which rewrites the values, installs and runs the gate.
 import { execFileSync, spawnSync } from "node:child_process"

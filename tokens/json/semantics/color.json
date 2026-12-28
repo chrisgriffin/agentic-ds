@@ -29,7 +29,7 @@
         "$extensions": {
           "mode": {
             "light": "{color.neutral.100}",
-            "dark": "{color.neutral.800}"
+            "dark": "{color.neutral.750}"
           }
         }
       },

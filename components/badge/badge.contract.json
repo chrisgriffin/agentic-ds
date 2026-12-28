@@ -79,6 +79,9 @@
           "when": {
             "tone": "success"
           },
+          "background": {
+            "token": "color.surface.success.subtle"
+          },
           "color": {
             "token": "color.fg.success.default"
           }
@@ -86,6 +89,9 @@
         {
           "when": {
             "tone": "danger"
+          },
+          "background": {
+            "token": "color.surface.error.subtle"
           },
           "color": {
             "token": "color.fg.error.default"
