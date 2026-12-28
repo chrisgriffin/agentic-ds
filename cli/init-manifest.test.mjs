@@ -626,7 +626,7 @@ test("#240 the copy names none of the template's issues, and never says to run i
   assert.deepEqual(found, [])
 })
 
-test("#240 init shows the dock's output only when it fails", () => {
+test("#240 init leaves out the output of a dock that passes", () => {
   assert.match(run.stdout, /npx design-delta dock/)
   assert.doesNotMatch(run.stdout, /not active/)
 })

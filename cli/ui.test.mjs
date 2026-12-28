@@ -191,12 +191,15 @@ const madeCopy = () => {
   return made
 }
 
-// An npm that always fails, first on the path, so init stops at npm ci.
-const failingNpm = () => {
+// Stand-ins for npm and npx, first on the path; by default an npm that always
+// fails, so init stops at npm ci.
+const stubbed = (stubs = { npm: "exit 3" }) => {
   const bin = path.join(dir, "bin")
   mkdirSync(bin)
-  writeFileSync(path.join(bin, "npm"), "#!/bin/sh\nexit 3\n")
-  chmodSync(path.join(bin, "npm"), 0o755)
+  for (const [name, script] of Object.entries(stubs)) {
+    writeFileSync(path.join(bin, name), `#!/bin/sh\n${script}\n`)
+    chmodSync(path.join(bin, name), 0o755)
+  }
   return { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}` }
 }
 
@@ -211,7 +214,7 @@ const INIT_ARGS = [
 
 test("init's failed command is one line naming it, exit 1, no stack trace", () => {
   const made = madeCopy()
-  const env = failingNpm()
+  const env = stubbed()
   const init = runInit(made, INIT_ARGS, { env })
   assert.equal(init.status, 1)
   assert.match(init.stdout, /── npm ci --no-audit --no-fund ─+/)
@@ -222,9 +225,24 @@ test("init's failed command is one line naming it, exit 1, no stack trace", () =
   assert.doesNotMatch(init.stderr, /^\s+at /m)
 })
 
+test("#240 a dock that fails shows what it printed, above the line naming it", () => {
+  const made = madeCopy()
+  const env = stubbed({
+    npm: "exit 0",
+    npx: "echo wrote a hook; echo no config >&2; exit 3",
+  })
+  const init = runInit(made, INIT_ARGS, { env })
+  assert.equal(init.status, 1)
+  assert.match(
+    init.stdout,
+    /── npx design-delta dock ─+\nwrote a hook\nno config\n/,
+  )
+  assert.match(init.stderr, /✗ npx design-delta dock failed;/)
+})
+
 test("under the create command, init hands its failed command back on fd 3 and prints no ✗", () => {
   const made = madeCopy()
-  const env = { ...failingNpm(), CREATE_AGENTIC_DS: "1" }
+  const env = { ...stubbed(), CREATE_AGENTIC_DS: "1" }
   const handed = runInit(made, INIT_ARGS, {
     env,
     stdio: ["ignore", "pipe", "pipe", "pipe"],
@@ -262,7 +280,7 @@ test("a create run whose init fails ends on one ✗ line naming the command, wit
       "--dir",
       target,
     ],
-    { encoding: "utf8", env: failingNpm() },
+    { encoding: "utf8", env: stubbed() },
   )
   assert.equal(run.status, 1)
   const marks = run.stderr.match(/✗.*/g) ?? []
