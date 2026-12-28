@@ -2,7 +2,7 @@ import figma from "@figma/code-connect"
 
 import { Button } from "./button"
 
-// Placeholder until a Figma file exists: `init --figma-file <key>` writes it.
+// Placeholder until a Figma file exists: put its key and this component's node id here.
 figma.connect(
   Button,
   "https://www.figma.com/design/FIGMA_FILE_KEY?node-id=0-2",

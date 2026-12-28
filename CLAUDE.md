@@ -55,7 +55,7 @@ jsdom cannot measure contrast, so `tokens/scripts/contrast.test.mjs` holds every
 `components/<name>/` holds, and only holds: `<name>.tsx`, `<name>.module.css`, `<name>.stories.tsx`, `<name>.test.tsx`, `<name>.figma.tsx`, `<name>.contract.json` and `index.ts`. A composed part (`card-header`) adds its own `.tsx`, `.module.css` and `.contract.json` to the parent's directory. `components/badge` is the one to copy; `npm run ds add component <name>` copies it.
 Its docs page is the one Storybook builds from its stories, never a Markdown file here.
 
-Code Connect: `<name>.figma.tsx` carries a placeholder file key until the Figma file is set with `init --figma-file <key>`; then every component maps its real node. `design-delta` compares the contract against the design side only once `design-delta.json` has a `design` block and its snapshots are committed (README § Comparing with Figma); a block with no snapshot fails the gate.
+Code Connect: `<name>.figma.tsx` carries a placeholder file key and node id until there is a Figma file; then every component maps its real node. `design-delta` compares the contract against the design side only once `design-delta.json` has a `design` block and its snapshots are committed (README § Comparing with Figma); a block with no snapshot fails the gate.
 
 ## Agent layer
 

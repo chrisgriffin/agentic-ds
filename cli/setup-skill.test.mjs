@@ -7,6 +7,7 @@ import {
   readFileSync,
   rmSync,
   symlinkSync,
+  writeFileSync,
 } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
@@ -85,6 +86,38 @@ test("#85 #119 a copy with both examples removed by step 6 verifies green, its u
     })
     assert.match(run.stdout, /\b0 error\(s\)/, run.stdout + run.stderr)
     assert.match(run.stdout, /\b0 review\(s\)/, run.stdout + run.stderr)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test("#240 the token tests pass once step 5 has renamed the brand's ramp", () => {
+  const ROOT = fileURLToPath(root)
+  const dir = mkdtempSync(path.join(tmpdir(), "setup-240-"))
+  try {
+    for (const entry of ["tokens", "components", "terrazzo.config.mjs"])
+      cpSync(path.join(ROOT, entry), path.join(dir, entry), { recursive: true })
+    symlinkSync(path.join(ROOT, "node_modules"), path.join(dir, "node_modules"))
+    const [, ramp] = skill.match(/the template's is `color\.(\w+)`/)
+    for (const [tier, from, to] of [
+      ["primitives", `"${ramp}": {`, `"plum": {`],
+      ["semantics", `{color.${ramp}.`, "{color.plum."],
+    ]) {
+      const colors = path.join(dir, `tokens/json/${tier}/color.json`)
+      const text = readFileSync(colors, "utf8")
+      assert.ok(text.includes(from), `${tier} has no ${from}`)
+      writeFileSync(colors, text.replaceAll(from, to))
+    }
+    const run = spawnSync(
+      process.execPath,
+      ["--test", "tokens/scripts/*.test.mjs"],
+      {
+        cwd: dir,
+        encoding: "utf8",
+        env: { ...process.env, NODE_TEST_CONTEXT: "" },
+      },
+    )
+    assert.equal(run.status, 0, run.stdout)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

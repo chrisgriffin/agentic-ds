@@ -20,7 +20,7 @@ import { after, before, test } from "node:test"
 import { fileURLToPath } from "node:url"
 
 import { overLimits } from "../scripts/claude-md.mjs"
-import { YAML_INIT } from "../scripts/init.mjs"
+import { dropIssueRefs, YAML_INIT } from "../scripts/init.mjs"
 import { loadSource } from "../tokens/scripts/source.mjs"
 import { runInit } from "./run-init.mjs"
 
@@ -44,6 +44,7 @@ const SKIP = new Set([
 const STUB = `#!${process.execPath}
 const fs = require("fs")
 const args = process.argv.slice(2).join(" ")
+if (/design-delta dock/.test(args)) console.log("The hook is not active until it's wired")
 const step = /^ci\\b/.test(args) ? "ci" : /design-delta dock/.test(args) ? "dock" : /prettier --write/.test(args) ? "format" : null
 if (step) {
   const edit = (file, change) => {
@@ -386,6 +387,11 @@ test("#152 the copy installs as a package, built first, and the template's own d
     "./tokens.css",
     "./package.json",
   ])
+  for (const file of ["styles.css", "tokens.css"])
+    assert.deepEqual(pkg.exports[`./${file}`], {
+      types: `./dist/${file}.d.ts`,
+      default: `./dist/${file}`,
+    })
   assert.deepEqual(pkg.peerDependencies, { react: "^19.0.0" })
   // The same in the lock file, or the first plain install would rewrite it.
   assert.deepEqual(lock.packages[""].peerDependencies, pkg.peerDependencies)
@@ -576,6 +582,53 @@ test("#79 no file of the copy names the template or its create command", () => {
     naming.map(file => path.relative(copy, file)),
     [],
   )
+})
+
+test("#240 a reference to one of the template's issues goes, and the text around it still reads", () => {
+  for (const [from, to] of [
+    ["the gate (#44).", "the gate."],
+    ["the gate (#44, workflows#33) runs", "the gate runs"],
+    ["the server (`npm run mcp`, #94) is", "the server (`npm run mcp`) is"],
+    ["it is kept ([#118](https://x.test/pull/118)).", "it is kept."],
+    ["\n// every step\n  // (#154). It runs", "\n// every step.\n  // It runs"],
+    ["it (#140,\n * #141). And", "it. And"],
+    ["  // #150: the schema", "  // the schema"],
+    [`test("#145 #217 it refuses", `, `test("it refuses", `],
+    ["test('#152 a \"use client\"', ", "test('a \"use client\"', "],
+    ["test(`#208 the hook ${at}`, ", "test(`the hook ${at}`, "],
+    [`"0 1px 2px #000"`, `"0 1px 2px #000"`],
+    [`["color.blue.600", "#1d4ed8"]`, `["color.blue.600", "#1d4ed8"]`],
+    ["[one](./a.md#2-two)", "[one](./a.md#2-two)"],
+  ])
+    assert.equal(dropIssueRefs(from), to)
+})
+
+test("#240 the copy names none of the template's issues, and never says to run init", () => {
+  const ignored = gitIgnored()
+  // What the dock writes, which names the engine's issues.
+  const generated =
+    /^\.claude\/(hooks\/design-delta-verify|skills\/design-delta)/
+  const found = readdirSync(copy, { recursive: true, withFileTypes: true })
+    .filter(e => e.isFile())
+    .map(e => path.relative(copy, path.join(e.parentPath, e.name)))
+    .filter(file => !generated.test(file) && file !== "package-lock.json")
+    .filter(file => !ignored.some(p => file.startsWith(p)))
+    .flatMap(file =>
+      readFileSync(path.join(copy, file), "utf8")
+        .split("\n")
+        // An issue's number, but not a color such as #000 or a page's #anchor.
+        .filter(line =>
+          /(?<![&\w./)])#(?!0+\b)\d{1,4}\b(?!-)|--figma-file/.test(line),
+        )
+        .map(line => `${file}: ${line.trim()}`),
+    )
+    .filter(line => !line.startsWith(".claude/skills/setup-system/"))
+  assert.deepEqual(found, [])
+})
+
+test("#240 init shows the dock's output only when it fails", () => {
+  assert.match(run.stdout, /npx design-delta dock/)
+  assert.doesNotMatch(run.stdout, /not active/)
 })
 
 // Either heading level the release workflow writes counts as a release.

@@ -70,13 +70,9 @@ Say only what the owner told you, in plain words: no claims of your own.
   missing (a scope, `publishConfig`, a publish step).
 - Then search every text file in the working tree, committed or not
   (`git grep --untracked`, which still skips what `.gitignore` lists), Markdown, comments, test
-  titles, JSON `_doc` keys and workflow YAML alike, for `template`, `Chris`,
-  `--figma-file` and issue references such as `(#44)` or `"#23 `. Rewrite each
-  sentence that describes the template's origin or its owner rather than this
-  system, and each that tells the reader to run init, which this copy no
-  longer has (a Figma key is now set by replacing the placeholder key in each
-  `*.figma.tsx`, then following `README.md` § Comparing with Figma). Drop each issue reference:
-  those issues are the template's. Read past the word, too: "A copy's owner"
+  titles, JSON `_doc` keys and workflow YAML alike, for `template` and
+  `Chris`. Rewrite each sentence that describes the template's origin or its
+  owner rather than this system. Read past the word, too: "A copy's owner"
   is the template talking. Leave alone: other senses of the word (a template
   literal, the add component command's templates), the `chrisgriffin/*` packages and repos
   this copy depends on, generated files, and any `<!-- fleet:... -->` block.

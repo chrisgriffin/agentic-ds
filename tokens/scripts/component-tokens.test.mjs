@@ -39,6 +39,13 @@ function fixture(components) {
   return dir
 }
 
+// One of this repo's own primitive colors, whichever ramps a system has: its
+// brand's is renamed for its hue (#240).
+const PRIMITIVE = [...loadSource(JSON_DIR).files.primitives.keys()].find(id =>
+  /^color\.[\w-]+\.\d+$/.test(id),
+)
+const literal = id => id.replaceAll(".", "\\.")
+
 const button = extra => ({
   "button.json": {
     button: {
@@ -105,8 +112,8 @@ for (const [what, value, message] of [
   ["a literal", "#ff0000", /button\.fg.*one alias of a semantic token/],
   [
     "a primitive",
-    "{color.blue.600}",
-    /button\.fg.*color\.blue\.600.*not a semantic token/,
+    `{${PRIMITIVE}}`,
+    RegExp(`button\\.fg.*${literal(PRIMITIVE)}.*not a semantic token`),
   ],
   [
     "another component token",
@@ -174,15 +181,18 @@ test("a component token with modes of its own stops the build", () => {
 
 test("a semantic token with a primitive's id stops the build, naming it", () => {
   const dir = fixture()
+  const [, ramp, step] = PRIMITIVE.split(".")
   writeFileSync(
     path.join(dir, "semantics", "extra.json"),
     JSON.stringify({
-      color: { blue: { 600: { $type: "color", $value: "#000000" } } },
+      color: { [ramp]: { [step]: { $type: "color", $value: "#000000" } } },
     }),
   )
   assert.throws(
     () => loadSource(dir),
-    /tokens: color\.blue\.600 is both a primitive and a semantic token, in primitives\/color\.json and semantics\/extra\.json$/,
+    RegExp(
+      `tokens: ${literal(PRIMITIVE)} is both a primitive and a semantic token, in primitives/color\\.json and semantics/extra\\.json$`,
+    ),
   )
 })
 
@@ -262,17 +272,13 @@ test("the manifest gives a semantic color with no modes one value in both themes
   writeFileSync(
     path.join(dir, "semantics", "brand.json"),
     JSON.stringify({
-      brand: { primary: { $type: "color", $value: "{color.blue.600}" } },
+      brand: { primary: { $type: "color", $value: `{${PRIMITIVE}}` } },
     }),
   )
   const manifest = await buildManifest(loadSource(dir))
-  const blue = manifest.primitivePalette.find(t => t.path === "color.blue.600")
+  const { value } = manifest.primitivePalette.find(t => t.path === PRIMITIVE)
   for (const theme of ["light", "dark"])
-    assert.equal(
-      manifest.themes[theme]["--ads-brand-primary"],
-      blue.value,
-      theme,
-    )
+    assert.equal(manifest.themes[theme]["--ads-brand-primary"], value, theme)
 })
 
 test("loading the components never changes the exported semantics", () => {

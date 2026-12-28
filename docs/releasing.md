@@ -72,10 +72,10 @@ Once, for a new repo, by its owner: nothing in this repo creates or configures o
 
 1. Create an empty repository and push `main` to it.
 2. Branch `develop` from `main` and push it. Work merges there (step 1 above).
-3. In Settings → Pages, set the source to GitHub Actions, so `deploy-pages.yml` can publish the Storybook.
+3. In Settings → Pages, set the source to GitHub Actions, so `deploy-pages.yml` can publish the Storybook. Then, in Settings → Environments → `github-pages`, check that the deployment branches include `main`: GitHub fills in only the repository's default branch, and refuses a deploy from any other.
 4. Add a `RELEASE_PR_TOKEN` repository secret: a fine-grained personal access token with read and write access to this repo's contents and pull requests. Without it the release PR still opens, but its checks never start on their own.
 5. Add a branch ruleset on `main` and `develop` that requires a pull request and the checks `build / ci` and `storybook / ci`. A check is required by its job's name, so renaming a job in `.github/workflows/` means changing the ruleset too.
 
 After that, a release takes two human merges: the `release/next` PR, and then the `sync/main-to-develop-*` PR that step 5 of "How a release happens" opens, because the ruleset on `develop` names no bypass actor and so refuses the sync's push.
 
-A copy made with `--fleet` also needs one repository secret, `OPS_GH_TOKEN`, which the mention stub, `claude-mention.yml`, dispatches the mention responder with. The PR gate's `Evaluator` status comes from the loop App's webhook, not from a workflow in the copy. A copy made without `--fleet` keeps no stub, and nothing it keeps reads the secret.
+<!-- init:fleet -->A copy made with `--fleet` also needs one repository secret, `OPS_GH_TOKEN`, which the mention stub, `claude-mention.yml`, dispatches the mention responder with. The PR gate's `Evaluator` status comes from the loop App's webhook, not from a workflow in the copy. A copy made without `--fleet` keeps no stub, and nothing it keeps reads the secret.<!-- /init:fleet -->

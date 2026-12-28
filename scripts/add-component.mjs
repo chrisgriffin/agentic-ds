@@ -132,7 +132,7 @@ test.each(variantCases<${pascal}Props>(contract))(
 
 import { ${pascal} } from "./${name}"
 
-// Placeholder until a Figma file exists: \`init --figma-file <key>\` writes it.
+// Placeholder until a Figma file exists: put its key and this component's node id here.
 figma.connect(${pascal}, "https://www.figma.com/design/FIGMA_FILE_KEY?node-id=0-1", {
   props: { children: figma.string("Label") },
   example: ({ children }) => <${pascal}>{children}</${pascal}>,
