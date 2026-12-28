@@ -9,10 +9,13 @@ import { test } from "node:test"
 
 import manifest from "./build-manifest.mjs"
 import {
+  builtContracts,
+  classOf,
   COMPONENTS,
   parseRules,
   PLACEHOLDER,
   stylesheets,
+  trees,
 } from "./component-rules.mjs"
 import { COMPONENT_IDS, document, PREFIX } from "./source.mjs"
 
@@ -103,6 +106,51 @@ function textPairs(css, semanticOf = SEMANTIC_OF) {
   return [...pairs.values()]
 }
 
+// Opacity dims everything an element holds, another component's text among it,
+// which no stylesheet shows. So a rule that sets any but all or nothing is
+// refused, not measured (#248): a color token says what a person will see.
+const WHOLE = /^(0|1|0%|100%|inherit|initial|unset)$/
+const dimmed = css =>
+  parseRules(css).flatMap(({ cls, state, decls }) =>
+    Object.entries(decls)
+      .filter(([name, value]) =>
+        name === "opacity" ? !WHOLE.test(value) : /\bopacity\(/.test(value),
+      )
+      .map(
+        ([name, value]) =>
+          `.${cls}${state ? `:${state}` : ""}: ${name}: ${value}`,
+      ),
+  )
+
+// What a browser shows no placeholder in. An input with no `type`, or one the
+// contract does not say, is a text field.
+const NO_PLACEHOLDER = new Set(
+  "button checkbox color date datetime-local file hidden image month radio range reset submit time week".split(
+    " ",
+  ),
+)
+
+// The fields of `contract` whose placeholder `css` leaves in the browser's own
+// gray, which follows no theme (#248), by the class each needs a rule on. A
+// modifier's rule covers only the fields that have the modifier.
+function plainPlaceholders(contract, css) {
+  const rules = parseRules(css)
+  const colored = new Set(
+    rules
+      .filter(rule => rule.state === PLACEHOLDER && rule.decls.color)
+      .map(rule => rule.cls),
+  )
+  const fields = trees(contract)
+    .flatMap(Object.entries)
+    .filter(
+      ([, { element, attributes }]) =>
+        element === "textarea" ||
+        (element === "input" && !NO_PLACEHOLDER.has(attributes?.type)),
+    )
+    .map(([name, node]) => classOf(name, node, rules))
+  return [...new Set(fields)].filter(cls => !colored.has(cls))
+}
+
 // A built color's red, green and blue as linear light.
 const linear = rgb => {
   const m = /^rgb\(([\d.]+)% ([\d.]+)% ([\d.]+)%\)$/.exec(rgb)
@@ -142,6 +190,30 @@ test("#60 every component text pair reaches 4.5:1 in both themes", () => {
   }
   assert.ok(checked > 0, "no text pairs found in components/")
   assert.deepEqual(failures, [])
+})
+
+test("#248 no component dims text with opacity, which hides its contrast", () => {
+  const found = stylesheets.flatMap(file =>
+    dimmed(readFileSync(new URL(file, COMPONENTS), "utf8")).map(
+      rule => `${file} ${rule}`,
+    ),
+  )
+  assert.deepEqual(
+    found,
+    [],
+    "opacity dims everything the element holds, and nothing can check that text: set the color a person should see, from a token",
+  )
+})
+
+test("#248 every field that can show a placeholder sets its color", () => {
+  const found = builtContracts().flatMap(({ file, contract, css }) =>
+    plainPlaceholders(contract, css).map(cls => `${file}: .${cls}`),
+  )
+  assert.deepEqual(
+    found,
+    [],
+    "the browser's own gray is too faint in dark: give each class a &::placeholder rule with a color token, or name the type that shows no placeholder in the contract (attributes: { type: checkbox })",
+  )
 })
 
 // No component stylesheet need set these yet, so they are listed.
@@ -288,6 +360,73 @@ test("#241 a placeholder's text is checked on each background its field takes", 
       ".field.quiet:disabled::placeholder --ads-color-border-strong on --ads-color-surface-muted",
     ],
   )
+})
+
+const MUTED = "color: var(--ads-color-fg-muted);"
+for (const [title, css, fields] of [
+  ["no color", ".field { color: var(--fg); }", ["field"]],
+  [
+    "a color only in a modifier",
+    `.field { color: var(--fg); } .quiet { &::placeholder { ${MUTED} } }`,
+    ["field"],
+  ],
+  [
+    "a rule that sets no color",
+    ".field { &::placeholder { font-style: italic; } }",
+    ["field"],
+  ],
+  ["a color at rest", `.field { &::placeholder { ${MUTED} } }`, []],
+])
+  test(`#248 a field's placeholder: ${title}`, () => {
+    const root = { element: "input", codeClass: "field" }
+    const contract = { anatomy: { root } }
+    assert.deepEqual(plainPlaceholders(contract, css), fields)
+  })
+
+test("#248 the fields asked for a placeholder color are those that can show one", () => {
+  const field = (element, type) => ({
+    element,
+    codeClass: type ?? element,
+    ...(type && { attributes: { type } }),
+  })
+  const contract = {
+    anatomy: {
+      root: { element: "div", codeClass: "root", children: ["text"] },
+      bare: field("input"),
+      area: field("textarea"),
+      search: field("input", "search"),
+      checkbox: field("input", "checkbox"),
+      range: field("input", "range"),
+      select: field("select"),
+      $variants: {
+        long: { when: "multiline is set", root: field("textarea", "long") },
+      },
+    },
+  }
+  assert.deepEqual(plainPlaceholders(contract, "").sort(), [
+    "input",
+    "long",
+    "search",
+    "textarea",
+  ])
+})
+
+test("#248 a rule that dims with opacity is named, and one that shows all or nothing is not", () => {
+  const css = `
+    .field {
+      opacity: 1;
+      transition-property: opacity;
+      &::placeholder { ${MUTED} opacity: var(--ads-opacity-faint); }
+      &:disabled { opacity: 50%; }
+    }
+    .hidden { opacity: 0; }
+    .faint { filter: opacity(50%); }
+  `
+  assert.deepEqual(dimmed(css), [
+    ".field::placeholder: opacity: var(--ads-opacity-faint)",
+    ".field:disabled: opacity: 50%",
+    ".faint: filter: opacity(50%)",
+  ])
 })
 
 // WCAG 2.1's 1.4.11: what shows where a control is, or that it has the focus.

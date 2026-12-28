@@ -3,11 +3,15 @@
 // is there. Every element a contract says a keyboard can reach has a
 // `:focus-visible` rule that draws an outline in a color token.
 import assert from "node:assert/strict"
-import { readdirSync, readFileSync } from "node:fs"
 import { test } from "node:test"
 
 import manifest from "./build-manifest.mjs"
-import { COMPONENTS, parseRules } from "./component-rules.mjs"
+import {
+  builtContracts,
+  classOf,
+  parseRules,
+  trees,
+} from "./component-rules.mjs"
 
 const FOCUSABLE = new Set([
   "a",
@@ -45,33 +49,12 @@ function ring(decls) {
   return (styled && names.some(name => COLORS.has(name))) || null
 }
 
-/** The trees a component renders: its anatomy, and each `$variants` override. */
-function trees({ anatomy = {} }) {
-  // A key that is not a node: `_comment`, `$variants`, a variant's `when`.
-  const nodes = map =>
-    Object.entries(map).filter(([key]) => !/^[_$]|^when$/.test(key))
-  const base = Object.fromEntries(nodes(anatomy))
-  return [
-    base,
-    ...Object.values(anatomy.$variants ?? {}).map(override => ({
-      ...base,
-      ...Object.fromEntries(
-        nodes(override).map(([name, node]) => [
-          name,
-          { ...base[name], ...node },
-        ]),
-      ),
-    })),
-  ]
-}
-
 /**
  * What `css` leaves with no focus ring: each focusable element of `contract`,
  * and each class whose own state takes the ring away, as `.class`.
  */
 function withoutRing(contract, css) {
   const rules = parseRules(css)
-  const classes = [...new Set(rules.map(rule => rule.cls))]
   const own = new Map()
   const within = new Map()
   // In source order, so of two rules on one class the later one stands.
@@ -81,17 +64,12 @@ function withoutRing(contract, css) {
     if (state === "focus-within") within.set(cls, drawn)
     else if (state === "focus-visible" || !drawn) own.set(cls, drawn)
   }
-  // The class the engine maps an element to.
-  const classOf = (name, node) =>
-    node.codeClass ??
-    (name === "root" && classes.length === 1 ? classes[0] : name)
-
   const missing = new Set()
   const elements = new Set()
   for (const tree of trees(contract)) {
     const visit = (name, ringed) => {
       const node = tree[name]
-      const cls = classOf(name, node)
+      const cls = classOf(name, node, rules)
       elements.add(cls)
       const reached =
         FOCUSABLE.has(node.element) || node.attributes?.tabindex === "0"
@@ -111,20 +89,9 @@ function withoutRing(contract, css) {
 }
 
 test("#143 every focusable element of a component has a focus ring", () => {
-  const missing = readdirSync(COMPONENTS, { recursive: true })
-    .filter(file => file.endsWith(".contract.json"))
-    .flatMap(file => {
-      const contract = JSON.parse(
-        readFileSync(new URL(file, COMPONENTS), "utf8"),
-      )
-      // A contract with no code yet is a plan, not a component.
-      const code = contract.sources?.code
-      if (!code) return []
-      const css = code.styles
-        ? readFileSync(new URL(`../${code.styles}`, COMPONENTS), "utf8")
-        : ""
-      return withoutRing(contract, css).map(name => `${file}: ${name}`)
-    })
+  const missing = builtContracts().flatMap(({ file, contract, css }) =>
+    withoutRing(contract, css).map(name => `${file}: ${name}`),
+  )
   assert.deepEqual(
     missing,
     [],
