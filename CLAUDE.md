@@ -28,6 +28,7 @@ npm run verify            # the first half of build / ci, typecheck included; St
 ```
 
 Accessibility: every component test calls `expectNoViolations` (`test-utils/axe.ts`, axe-core in jsdom), so a violation fails the gate; fix the component, never the rule.
+Set a heading's level one below the heading above it: `titleAs` on `Card.Header`.
 jsdom cannot measure contrast, so `tokens/scripts/contrast.test.mjs` holds every text pair a component stylesheet sets to 4.5:1 in both themes; fix the token, never the bar. The Storybook a11y addon only shows a panel and fails nothing.
 
 ## Architecture — the couplings the gate misses

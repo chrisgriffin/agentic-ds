@@ -23,4 +23,10 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 export const Default: Story = {}
+/** Under a page's `h1`, the title is an `h2`, so no level is skipped. */
+export const TitleAsH2: Story = {
+  args: {
+    children: <Card.Header title="Card title" titleAs="h2" />,
+  },
+}
 export const NoPadding: Story = { args: { padding: "none" } }
