@@ -20,7 +20,7 @@ import { after, before, test } from "node:test"
 import { fileURLToPath } from "node:url"
 
 import { overLimits } from "../scripts/claude-md.mjs"
-import { YAML_INIT } from "../scripts/init.mjs"
+import { dropIssueRefs, YAML_INIT } from "../scripts/init.mjs"
 import { loadSource } from "../tokens/scripts/source.mjs"
 import { runInit } from "./run-init.mjs"
 
@@ -44,6 +44,7 @@ const SKIP = new Set([
 const STUB = `#!${process.execPath}
 const fs = require("fs")
 const args = process.argv.slice(2).join(" ")
+if (/design-delta dock/.test(args)) console.log("The hook is not active until it's wired")
 const step = /^ci\\b/.test(args) ? "ci" : /design-delta dock/.test(args) ? "dock" : /prettier --write/.test(args) ? "format" : null
 if (step) {
   const edit = (file, change) => {
@@ -386,6 +387,11 @@ test("#152 the copy installs as a package, built first, and the template's own d
     "./tokens.css",
     "./package.json",
   ])
+  for (const file of ["styles.css", "tokens.css"])
+    assert.deepEqual(pkg.exports[`./${file}`], {
+      types: `./dist/${file}.d.ts`,
+      default: `./dist/${file}`,
+    })
   assert.deepEqual(pkg.peerDependencies, { react: "^19.0.0" })
   // The same in the lock file, or the first plain install would rewrite it.
   assert.deepEqual(lock.packages[""].peerDependencies, pkg.peerDependencies)
@@ -576,6 +582,105 @@ test("#79 no file of the copy names the template or its create command", () => {
     naming.map(file => path.relative(copy, file)),
     [],
   )
+})
+
+test("#240 a reference to one of the template's issues goes, and the text around it still reads", () => {
+  for (const [file, from, to] of [
+    ["a.md", "the gate (#44).", "the gate."],
+    ["a.md", "the gate (#44, workflows#33) runs", "the gate runs"],
+    [
+      "a.md",
+      "the server (`npm run mcp`, #94) is",
+      "the server (`npm run mcp`) is",
+    ],
+    ["a.md", "it is kept ([#118](https://x.test/pull/118)).", "it is kept."],
+    ["a.md", "[one](./a.md#2-two)", "[one](./a.md#2-two)"],
+    [
+      "a.mjs",
+      "// every step\n  // (#154). It runs",
+      "// every step.\n  // It runs",
+    ],
+    ["a.css", "/* it (#140,\n * #141). And */", "/* it. And */"],
+    ["a.mjs", "  // #150: the schema", "  // the schema"],
+    ["a.sh", "# a file outside (ops#2651): it", "# a file outside: it"],
+    ["a.mjs", `test("#145 #217 it refuses", `, `test("it refuses", `],
+    ["a.mjs", "it('#152 a \"use client\"', ", "it('a \"use client\"', "],
+    ["a.mjs", "test(`#208 the hook ${at}`, ", "test(`the hook ${at}`, "],
+    [
+      "a.ts",
+      'test.each([\n  f("#111 a"),\n])(\n  "#71 of %s"',
+      'test.each([\n  f("#111 a"),\n])(\n  "of %s"',
+    ],
+    ["a.mjs", "const x = 1\n// (#12): the thing", "const x = 1\n// the thing"],
+    ["a.yml", "  node: 22\n# (#44), then more", "  node: 22\n# then more"],
+    ["a.mjs", "// a step.\n// (#9). It", "// a step.\n// It"],
+    ["a.mjs", "// a step.\r\n// (#9). It", "// a step.\r\n// It"],
+    ["a.mjs", "// a step\r\n// (#9). It", "// a step.\r\n// It"],
+  ])
+    assert.equal(dropIssueRefs(from, file), to)
+})
+
+// `#111` is a color and could be an issue, so each stands in every place code
+// can put one: nothing beside a color decides whether it stays.
+test("#240 a color in code stays, whatever comes before or after it", () => {
+  const colors = ["#000", "#111", "#152", "#1234", "#112233", "#11223344"]
+  const before = ['"', "'", "`", "(", " (", "f(", "f(g(1), ", 'f("a", "']
+  before.push("[", ", ", "a, ", "(a, ", ": ", "1px solid ", "=", "", "\n  ")
+  before.push('test("a", "', 'pattern.test("', 'curried(a)("')
+  const after = ['"', "'", "`", ")", ").", "):", ",", ", b", ", b)", ";", "."]
+  after.push(" solid", ' solid"', " 0 1px", " .5px", " -1px", " 50%", ": a")
+  after.push("", "\n", " #222 a", ", #222)", "/50%")
+  const lost = new Set()
+  for (const color of colors)
+    for (const [i, opens] of before.entries())
+      for (const closes of after) {
+        const code = `${opens}${color}${closes}`
+        const places = [
+          ["a.css", code],
+          ["a.tsx", code],
+          ["a.json", code],
+          ["a.md", `Text.\n\n\`\`\`css\n${code}\n\`\`\`\n`],
+        ]
+        // In prose a color is in backticks, which hold no backtick themselves.
+        if (!code.includes("`") && !code.includes("\n"))
+          places.push(
+            ["a.md", `the gray (\`${code}\`), or \`${code}\``],
+            ["a.mjs", `// \`${code}\`: the gray (\`${code}\`)`],
+            ["a.mjs", `test("\`${code}\` is a gray", `],
+          )
+        for (const [file, text] of places)
+          if (dropIssueRefs(text, file) !== text)
+            lost.add(`${file} ${i}: ${JSON.stringify(text)}`)
+      }
+  assert.deepEqual([...lost], [])
+})
+
+test("#240 the copy names none of the template's issues, and never says to run init", () => {
+  const ignored = gitIgnored()
+  // What the dock writes, which names the engine's issues.
+  const generated =
+    /^\.claude\/(hooks\/design-delta-verify|skills\/design-delta)/
+  const found = readdirSync(copy, { recursive: true, withFileTypes: true })
+    .filter(e => e.isFile())
+    .map(e => path.relative(copy, path.join(e.parentPath, e.name)))
+    .filter(file => !generated.test(file) && file !== "package-lock.json")
+    .filter(file => !ignored.some(p => file.startsWith(p)))
+    .flatMap(file =>
+      readFileSync(path.join(copy, file), "utf8")
+        .split("\n")
+        // An issue's number, but not a color such as #000 or a page's #anchor.
+        .filter(line =>
+          /(?<![&\w./)])#(?!0+\b)\d{1,4}\b(?!-)|--figma-file/.test(line),
+        )
+        .map(line => `${file}: ${line.trim()}`),
+    )
+    .filter(line => !line.startsWith(".claude/skills/setup-system/"))
+  assert.deepEqual(found, [])
+})
+
+test("#240 init leaves out the output of a dock that passes", () => {
+  assert.match(run.stdout, /npx design-delta dock/)
+  assert.doesNotMatch(run.stdout, /not active/)
 })
 
 // Either heading level the release workflow writes counts as a release.

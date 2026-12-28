@@ -30,7 +30,7 @@ const refused = async (declaration: string) => {
 }
 
 // Every position of a value is read, not just a shorthand's first item.
-// #145 has the sizes, #217 the functions, `em` and the border widths.
+// The sizes (#145), then the functions, `em` and the border widths (#217).
 test.each([
   "color: rgb(255 0 0)",
   "background-color: hsl(0deg 50% 50%)",

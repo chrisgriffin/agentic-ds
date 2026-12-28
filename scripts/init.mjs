@@ -61,6 +61,58 @@ const self = "scripts/init.mjs"
 // ending: a clone with core.autocrlf=true has CRLF ones.
 export const YAML_INIT = /^[ \t]*# init\r?\n[\s\S]*?^[ \t]*# \/init\r?\n/gm
 
+// A reference to one of the template's issues means nothing in a system (#240).
+// `#111` could be an issue or a color, so what tells them apart is where each
+// sits, never the text beside it. A reference is in prose: a Markdown page, a
+// comment that starts its line, or the opening of a test's title. A color is in
+// code, and code inside prose is in backticks. Nothing but prose is edited.
+const REF = String.raw`(?:[a-z][a-z-]*#\d+|#[1-9]\d{0,2})\b`
+const ONE = String.raw`(?:\[${REF}\]\([^)\s]+\)|${REF})`
+// A list may wrap onto the next comment line.
+const WRAP = String.raw`\s+(?:(?:\/\/|\*|#)\s+)?`
+const ASIDE = String.raw`\(${ONE}(?:,${WRAP}${ONE})*\)`
+const MARK = String.raw`[ \t]*(?:\/\/|\/?\*+|#)`
+const PROSE = [
+  // `the gate (#44, workflows#33)`, then the `, #96` that ends a longer aside.
+  [RegExp(` ?${ASIDE}`, "g"), ""],
+  [RegExp(String.raw`(?<=\([^()]*),${WRAP}${ONE}(?=[,;)])`, "g"), ""],
+]
+const COMMENT_PROSE = [
+  // An aside a line opens with goes; its punctuation goes up a line, onto a
+  // comment that does not end in its own.
+  [
+    RegExp(String.raw`((?:^|\r?\n)${MARK}) ${ASIDE}([.,:;]?)`, "g"),
+    (_, opens, stop, at, text) =>
+      (/[^\s.,:;!?/*#]/.test(text[at - 1] ?? " ") ? stop : "") + opens,
+  ],
+  // `// #150: the schema`
+  [RegExp(`^(${MARK} )${REF}: `, "gm"), "$1"],
+  ...PROSE,
+]
+// A fenced block, or a code span, which ends in its own paragraph.
+const CODE = /^[ \t]*```[^]*?^[ \t]*```|(`+)(?:(?!\n[ \t]*\r?\n)[^])*?\1/gm
+const COMMENT =
+  /^[ \t]*(?:\/\*[^]*?\*\/|(?:\/\/|#(?=\s)).*(?:\r?\n[ \t]*(?:\/\/|#(?=\s)).*)*)/gm
+// `test("#145 #217 it refuses"`, or the title after `test.each(…)(`.
+const TITLE = RegExp(
+  String.raw`((?:(?<![\w$.])(?:test|it|describe)|\.each\((?:(?!\)\(\s*["'\`])[^])*\))\(\s*["'\`])(?:${REF} )+`,
+  "g",
+)
+const edit = (text, rules) => {
+  const code = []
+  const prose = text.replace(CODE, one => `\uE000${code.push(one) - 1}\uE000`)
+  return rules
+    .reduce((all, [from, to]) => all.replace(from, to), prose)
+    .replace(/\uE000(\d+)\uE000/g, (_, index) => code[index])
+}
+/** `file` is the path `text` is from: its ending says what in it is prose. */
+export const dropIssueRefs = (text, file) =>
+  file.endsWith(".md")
+    ? edit(text, PROSE)
+    : text
+        .replace(COMMENT, comment => edit(comment, COMMENT_PROSE))
+        .replace(TITLE, "$1")
+
 // root is the copy to rewrite and argv its arguments. Run as a script, root is
 // the folder above this one; a test runs this checkout's script on a temp copy,
 // so coverage counts it (#177).
@@ -188,12 +240,16 @@ export function init(root, argv) {
   ]
   if (figma) swaps.push(["FIGMA_FILE_KEY", figma])
 
+  // The dock writes this hook, whose issue numbers are the engine's; cli/ leaves
+  // the copy below.
+  const keepsRefs = rel =>
+    rel === ".claude/hooks/design-delta-verify.mjs" || rel.startsWith("cli/")
   const changed = new Set()
   for (const rel of walk("")) {
     if (rel === self) continue
     const file = path.join(root, rel)
     const before = readFileSync(file, "utf8")
-    let after = before
+    let after = keepsRefs(rel) ? before : dropIssueRefs(before, rel)
     for (const [from, to] of swaps) after = after.replaceAll(from, to)
     if (after !== before) (writeFileSync(file, after), changed.add(rel))
   }
@@ -319,8 +375,15 @@ export function init(root, argv) {
     pkg.sideEffects = ["*.css"]
     pkg.exports = {
       ".": { types: "./dist/index.d.ts", default: "./dist/index.js" },
-      "./styles.css": "./dist/styles.css",
-      "./tokens.css": "./dist/tokens.css",
+      // Typed, so TypeScript finds what a project imports for its effect.
+      "./styles.css": {
+        types: "./dist/styles.css.d.ts",
+        default: "./dist/styles.css",
+      },
+      "./tokens.css": {
+        types: "./dist/tokens.css.d.ts",
+        default: "./dist/tokens.css",
+      },
       "./package.json": "./package.json",
     }
     pkg.peerDependencies = peers
@@ -387,11 +450,13 @@ export function init(root, argv) {
   }
 
   // Each command's own output, under a header naming it; a failure is one line.
-  const run = cmd => {
+  // A quiet one prints its output only when it fails.
+  const run = (cmd, stdio = "inherit") => {
     console.log(header(cmd))
     try {
-      execSync(cmd, { cwd: root, stdio: "inherit" })
-    } catch {
+      execSync(cmd, { cwd: root, stdio })
+    } catch (error) {
+      if (stdio === "pipe") console.log(`${error.stdout}${error.stderr}`)
       if (handOff(cmd)) process.exit(1)
       console.error(
         `\n${failure(`${cmd} failed; fix the cause, then run init again.`)}`,
@@ -400,7 +465,8 @@ export function init(root, argv) {
     }
   }
   run("npm ci --no-audit --no-fund")
-  run("npx design-delta dock")
+  // Its closing line says the hook is not wired, which the copy's settings do.
+  run("npx design-delta dock", "pipe")
   run("npx prettier --write . --log-level warn")
   run("npm run verify")
   // verify leaves the Storybook to its own check, so the copy builds it here,
