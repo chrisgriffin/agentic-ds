@@ -1,7 +1,7 @@
-// The component stylesheets as rules, for the gate's checks that read what a
-// stylesheet sets: text contrast (contrast.test.mjs) and the focus ring
-// (focus-ring.test.mjs).
-import { readdirSync } from "node:fs"
+// The component stylesheets as rules, and the elements their contracts name,
+// for the gate's checks that read what a stylesheet sets: text contrast
+// (contrast.test.mjs) and the focus ring (focus-ring.test.mjs).
+import { readdirSync, readFileSync } from "node:fs"
 
 export const COMPONENTS = new URL("../../components/", import.meta.url)
 
@@ -60,4 +60,50 @@ export function parseRules(css) {
     } else text += ch
   }
   return rules
+}
+
+/** Each contract in `dir` that has code, with the stylesheet it names. */
+export const builtContracts = (dir = COMPONENTS) =>
+  readdirSync(dir, { recursive: true })
+    .filter(file => file.endsWith(".contract.json"))
+    .sort()
+    .map(file => ({
+      file,
+      contract: JSON.parse(readFileSync(new URL(file, dir), "utf8")),
+    }))
+    // A contract with no code yet is a plan, not a component.
+    .filter(({ contract }) => contract.sources?.code)
+    .map(({ file, contract }) => {
+      const { styles } = contract.sources.code
+      const css = styles
+        ? readFileSync(new URL(`../${styles}`, dir), "utf8")
+        : ""
+      return { file, contract, css }
+    })
+
+/** The trees a component renders: its anatomy, and each `$variants` override. */
+export function trees({ anatomy = {} }) {
+  // A key that is not a node: `_comment`, `$variants`, a variant's `when`.
+  const nodes = map =>
+    Object.entries(map).filter(([key]) => !/^[_$]|^when$/.test(key))
+  const base = Object.fromEntries(nodes(anatomy))
+  return [
+    base,
+    ...Object.values(anatomy.$variants ?? {}).map(override => ({
+      ...base,
+      ...Object.fromEntries(
+        nodes(override).map(([name, node]) => [
+          name,
+          { ...base[name], ...node },
+        ]),
+      ),
+    })),
+  ]
+}
+
+/** The class of `rules` the engine maps the element `name` to. */
+export function classOf(name, node, rules) {
+  const classes = new Set(rules.map(rule => rule.cls))
+  const [only] = classes
+  return node.codeClass ?? (name === "root" && classes.size === 1 ? only : name)
 }
