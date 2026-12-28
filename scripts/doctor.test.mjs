@@ -29,6 +29,7 @@ const FILES = {
     "main { color: var(--ads-color-fg-default); gap: var(--local); --local: 0 }",
   ".github/workflows/gate.yml": "jobs:\n  build:\n    steps: []\n",
   "docs/releasing.md": "Require the check `build / ci`.",
+  "docs/testing.md": "CI runs Knip at the version `scripts/check.mjs` names.",
 }
 
 // `npm run ds doctor` (#154), in a small system broken one way at a time.
@@ -66,6 +67,7 @@ const PASSES = [
   "every token Storybook's own files use exists",
   "every font the tokens name is loaded",
   "every check the release docs require has a job",
+  "no doc names Knip's version, which only scripts/check.mjs holds",
 ]
 // Builds the copy's own tokens, so a test does not lean on this checkout's.
 const build = ({ dir }) =>
@@ -192,6 +194,13 @@ for (const [why, name, break_, found, fix] of [
     c => c.edit(".github/workflows/gate.yml", "\n  build:\n", "\n  gate:\n"),
     "docs/releasing.md requires `build / ci`, and no workflow has a job build",
     "name the job as it is now in docs/releasing.md, and in the branch ruleset",
+  ],
+  [
+    "a doc that restates Knip's version",
+    "no doc names Knip's version, which only scripts/check.mjs holds",
+    c => c.edit("docs/testing.md", "Knip at", "`npx --yes knip@1.2.3` at"),
+    "docs/testing.md names knip@1.2.3, which scripts/check.mjs holds",
+    "point docs/testing.md at scripts/check.mjs",
   ],
 ])
   test(`finds ${why}, and nothing else`, t => {

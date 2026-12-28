@@ -71,7 +71,7 @@ npm run ds                # the commands: add component, add token, check, docto
 npm run ds check          # the gate, as build / ci runs it; Storybook builds in storybook / ci
 ```
 
-The gate, which CI runs as `build / ci` and you run with `npm run ds check` before pushing, is `npm run verify` (`build:tokens`, `typecheck`, `prettier:check`, `lint`, `lint:styles`, `drift:verify` and `test`, in that order) and then `npx --yes knip@6.46.1`, which fails on an unused file, export or dependency (`knip.json` declares the entry points it cannot see). `storybook / ci` is the only check that builds this checkout's Storybook (`npm run build:tokens && npm run build-storybook`)<!-- init -->; `init / ci` builds the renamed copy's<!-- /init -->, and `deploy-pages.yml` builds it again on a push to `main`.
+The gate, which CI runs as `build / ci` and you run with `npm run ds check` before pushing, is `npm run verify` (`build:tokens`, `typecheck`, `prettier:check`, `lint`, `lint:styles`, `drift:verify` and `test`, in that order) and then Knip, at the version `KNIP` in `scripts/check.mjs` names, which fails on an unused file, export or dependency (`knip.json` declares the entry points it cannot see). `storybook / ci` is the only check that builds this checkout's Storybook (`npm run build:tokens && npm run build-storybook`)<!-- init -->; `init / ci` builds the renamed copy's<!-- /init -->, and `deploy-pages.yml` builds it again on a push to `main`.
 
 ## Where to look next
 

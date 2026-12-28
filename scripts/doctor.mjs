@@ -23,6 +23,7 @@ const LOOKS = /\.(css|html|tsx?)$/
 const BUILT_IN =
   /^(system-ui|ui-.+|-apple-system|(sans-)?serif|monospace|arial|helvetica|verdana|georgia|times new roman|courier new)$/i
 const INSTALL = "npm ci"
+const CHECK = "scripts/check.mjs"
 // The folder npm installs this system from: its own, or the root of the
 // workspace it is in, whose lock file npm reads in place of the system's (#249).
 const installRoot = () =>
@@ -192,6 +193,26 @@ const CHECKS = [
           `${docs} requires \`${gone} / ci\`, and no workflow has a job ${gone}`,
           `name the job as it is now in ${docs}, and in the branch ruleset`,
         ]
+    },
+  ],
+  [
+    // CI runs the version the shared workflow pins, and `ds check` runs KNIP:
+    // a doc that restates it goes stale when the two move (#251). The row
+    // reads no workflow, so matching KNIP to that pin stays a hand step.
+    `no doc names Knip's version, which only ${CHECK} holds`,
+    () => {
+      const docs = [
+        ...filesIn("docs", /\.md$/),
+        ...["README.md", "CLAUDE.md"].filter(file => existsSync(file)),
+      ]
+      for (const file of docs) {
+        const [named] = read(file).match(/knip@\d[\w.-]*/) ?? []
+        if (named)
+          return [
+            `${file} names ${named}, which ${CHECK} holds`,
+            `point ${file} at ${CHECK}`,
+          ]
+      }
     },
   ],
 ]

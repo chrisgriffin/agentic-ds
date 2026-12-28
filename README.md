@@ -122,7 +122,7 @@ import { Button } from "<system>"
 ```bash
 npm ci
 npm run ds check   # the gate, as build / ci runs it: every step of npm run verify, then Knip for unused files, exports and dependencies
-npm run ds doctor   # why a checkout does not work: Node, the install, the built tokens, the fonts
+npm run ds doctor   # why a checkout does not work: Node, the install, the built tokens, the fonts, Knip's version
 npm run build-storybook   # the Storybook; this checkout's is built by storybook / ci on a PR, deploy-pages.yml on main
 ```
 
