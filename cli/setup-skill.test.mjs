@@ -114,10 +114,12 @@ test("#240 the token tests pass once step 5 has renamed the brand's ramp", () =>
       {
         cwd: dir,
         encoding: "utf8",
-        env: { ...process.env, NODE_TEST_CONTEXT: "" },
+        // Set, even to nothing, Node skips the files and exits 0.
+        env: { ...process.env, NODE_TEST_CONTEXT: undefined },
       },
     )
     assert.equal(run.status, 0, run.stdout)
+    assert.match(run.stdout, /pass [1-9]/)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
