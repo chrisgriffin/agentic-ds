@@ -1,12 +1,13 @@
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
+import { mkdirSync, symlinkSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { test } from "node:test"
 import { stripVTControlCharacters } from "node:util"
 
 import { loadConfigFromFile } from "vite"
 
-import { system } from "./test-system.mjs"
+import { installed, system } from "./test-system.mjs"
 
 // A system inside an npm workspace (#249), where npm installs the shared
 // packages in a folder above it. `build:package`, `ds doctor` and the `ds add`
@@ -19,15 +20,43 @@ const inWorkspace = (t, entries) =>
     { workspace: true },
   )
 
-test("#249 Storybook's config finds design-delta where a workspace installs it", async t => {
-  const { dir } = inWorkspace(t, [".storybook", "terrazzo.config.mjs"])
+const STORYBOOK = [".storybook", "terrazzo.config.mjs"]
+const storybookConfig = async dir => {
   const { config } = await loadConfigFromFile(
     { command: "build", mode: "production" },
     path.join(dir, ".storybook/main.ts"),
     dir,
   )
-  const { define } = config.viteFinal({})
+  return config.viteFinal({})
+}
+
+test("#249 Storybook's config finds design-delta where a workspace installs it", async t => {
+  const { dir } = inWorkspace(t, STORYBOOK)
+  const { define } = await storybookConfig(dir)
   assert.ok(Array.isArray(JSON.parse(define.__DRIFT_AUDIT__).findings))
+})
+
+// npx, asked for a package that is not there, downloads the latest and runs it.
+test("#249 with no design-delta installed, Storybook says so and downloads none", async t => {
+  const { dir, at, has, uninstall } = inWorkspace(t, STORYBOOK)
+  uninstall()
+  mkdirSync(at("node_modules"))
+  symlinkSync(installed("@terrazzo"), at("node_modules/@terrazzo"))
+  // An npx that leaves a mark and answers as design-delta would.
+  mkdirSync(at("bin"))
+  writeFileSync(
+    at("bin/npx"),
+    `#!/bin/sh\ntouch "${at("npx-ran")}"\necho '{"findings":[]}'\n`,
+    { mode: 0o755 },
+  )
+  const { PATH } = process.env
+  t.after(() => (process.env.PATH = PATH))
+  process.env.PATH = `${at("bin")}${path.delimiter}${PATH}`
+  await assert.rejects(
+    storybookConfig(dir),
+    /design-delta is not installed.*npm install/,
+  )
+  assert.ok(!has("npx-ran"), "npx ran")
 })
 
 test("#249 a system's own tests run in a workspace", t => {
@@ -56,8 +85,8 @@ test("#249 a system's own tests run in a workspace", t => {
     ],
     [
       /Tests +1 passed/,
-      "npx",
-      "vitest",
+      process.execPath,
+      installed("vitest/vitest.mjs"),
       "run",
       "test-utils/contract-coverage.test.ts",
       "--coverage.enabled=false",
