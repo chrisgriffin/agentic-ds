@@ -6,6 +6,8 @@ import { expectNoViolations } from "../../test-utils/axe"
 import { variantCases } from "../../test-utils/variants"
 import { Badge } from "../badge"
 import { Card, type CardProps } from "./card"
+import type { CardHeaderProps } from "./card-header"
+import headerContract from "./card-header.contract.json"
 import contract from "./card.contract.json"
 
 test("composes a header with a trailing slot inside a padded card", () => {
@@ -30,6 +32,30 @@ test("padding none drops the inset", () => {
   )
   expect(screen.getByTestId("card")).toHaveClass("paddingNone")
 })
+
+test("#243 a Card under an h1 can hold an h2, so no heading level is skipped", async () => {
+  const { container } = render(
+    <>
+      <h1>Page</h1>
+      <Card>
+        <Card.Header title="Title" titleAs="h2" />
+      </Card>
+    </>,
+  )
+  expect(screen.getByRole("heading", { level: 2, name: "Title" })).toHaveClass(
+    "title",
+  )
+  await expectNoViolations(container)
+})
+
+test.each(variantCases<CardHeaderProps>(headerContract))(
+  "#243 the header's title is the heading it is given: %s",
+  async (_, props) => {
+    const { container } = render(<Card.Header title="Title" {...props} />)
+    expect(screen.getByText("Title").localName).toBe(props.titleAs)
+    await expectNoViolations(container)
+  },
+)
 
 test("#147 a ref reaches the card's element, and the header's", () => {
   const card = createRef<HTMLDivElement>()

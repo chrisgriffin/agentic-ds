@@ -169,11 +169,11 @@ Three examples under `components/`, each a directory of the same seven files:
 `name.figma.tsx` (Code Connect, a placeholder file key until one exists),
 `name.contract.json` and `index.ts`.
 
-| Component | What it shows                                                                                    |
-| --------- | ------------------------------------------------------------------------------------------------ |
-| `badge`   | The minimal component, the one to copy.                                                          |
-| `button`  | Enum props with defaults, an icon slot, and a design-only `state` axis: tokens bound per state.  |
-| `card`    | Composition: `Card` and `Card.Header` are two contracts in one directory, each against its file. |
+| Component | What it shows                                                                                   |
+| --------- | ----------------------------------------------------------------------------------------------- |
+| `badge`   | The minimal component, the one to copy.                                                         |
+| `button`  | Enum props with defaults, an icon slot, and a design-only `state` axis: tokens bound per state. |
+| `card`    | Composition: `Card` and `Card.Header`, a contract each. `titleAs` sets the title's level.       |
 
 A **contract** (`*.contract.json`) is the source of truth for a component: its
 props, its element structure and the tokens its styles bind. `npm run

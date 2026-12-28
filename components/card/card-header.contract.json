@@ -14,6 +14,14 @@
     "title": {
       "type": "string"
     },
+    "titleAs": {
+      "type": "enum",
+      "values": ["h2", "h3", "h4", "h5", "h6"],
+      "default": "h3",
+      "required": false,
+      "design": "none",
+      "_comment": "The title's heading level, which depends on the page and not on the design: it looks the same at each."
+    },
     "trailing": {
       "type": "slot",
       "required": false

@@ -53,6 +53,8 @@ Finish `<name>.contract.json` before the code:
   class its anatomy names. Extend `ComponentPropsWithRef<"…">` for that
   element and pass `className` and the rest, the `ref` among them, through, as
   Badge does.
+- A component that renders a heading takes its level as a prop with a default,
+  since only the page knows it: `titleAs: Title = "h3"`, rendered as `<Title>`.
 - No inline `style` but a token, or a `--*` property holding a value only the
   code knows: ESLint refuses the rest.
 - `<name>.module.css`: every color, size, space, font, radius and motion value is a
