@@ -65,14 +65,31 @@ export const YAML_INIT = /^[ \t]*# init\r?\n[\s\S]*?^[ \t]*# \/init\r?\n/gm
 // (#240): `(#44)`, `(#141, workflows#33)`, a link in place of either, the
 // `, #96` that ends a longer aside, the `"#152 ` that opens a test's title and
 // the `#150: ` that opens a comment. A list may wrap onto the next comment line.
-const REF = String.raw`(?:[a-z][a-z-]*)?#\d{1,4}\b`
+// A color is never one: no issue's number starts with 0, and a reference is
+// never inside a function's parentheses (`var(--a, #111)`) or before a number
+// (`"#111 0 1px"`), where a color sits.
+const REF = String.raw`(?<![\w-]\([^()\n"'\`]{0,120})(?:[a-z][a-z-]*)?#[1-9]\d{0,3}\b(?! \d)`
 const LINK = String.raw`\[${REF}\]\([^)\s]+\)`
 const ONE = `(?:${LINK}|${REF})`
 const WRAP = String.raw`\s+(?:(?:\/\/|\*|#)\s+)?`
 const ASIDE = String.raw`\(${ONE}(?:,${WRAP}${ONE})*\)`
+const COMMENT = /^[ \t]*(?:\/\/|\*|#)/
+// An aside a comment line opens with goes; its punctuation goes up a line
+// only onto a comment that does not end in its own, never onto code.
+const OPENING_ASIDE = RegExp(
+  String.raw`(\r?\n[ \t]*(?:\/\/|\*|#)) ${ASIDE}([.,:;]?)`,
+  "g",
+)
 const ISSUE_REFS = [
-  // An aside a comment line opens with, its punctuation going up a line.
-  [RegExp(String.raw`(\n[ \t]*(?:\/\/|\*|#)) ${ASIDE}([.,:;]?)`, "g"), "$2$1"],
+  [
+    OPENING_ASIDE,
+    (_, opens, mark, at, text) => {
+      const above = text.slice(text.lastIndexOf("\n", at - 1) + 1, at)
+      return (
+        (COMMENT.test(above) && !/[.,:;!?]\r?$/.test(above) ? mark : "") + opens
+      )
+    },
+  ],
   [RegExp(` ?${ASIDE}`, "g"), ""],
   [RegExp(String.raw`,${WRAP}${ONE}(?=[,;.)])`, "g"), ""],
   [RegExp(`(["'\`])(?:${REF} )+`, "g"), "$1"],

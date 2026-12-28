@@ -599,6 +599,23 @@ test("#240 a reference to one of the template's issues goes, and the text around
     [`"0 1px 2px #000"`, `"0 1px 2px #000"`],
     [`["color.blue.600", "#1d4ed8"]`, `["color.blue.600", "#1d4ed8"]`],
     ["[one](./a.md#2-two)", "[one](./a.md#2-two)"],
+    ["const x = 1\n// (#12): the thing", "const x = 1\n// the thing"],
+    ["  node: 22\n# (#44), then more", "  node: 22\n# then more"],
+    ["a step.\n// (#9). It", "a step.\n// It"],
+    ["// a step.\r\n// (#9). It", "// a step.\r\n// It"],
+    ["// a step\r\n// (#9). It", "// a step.\r\n// It"],
+    ["the gate (#111).", "the gate."],
+    ["the gate (#111, #0)", "the gate (#111, #0)"],
+    ...["#000", "#111", "#0000", "#1234", "#999"].flatMap(color => [
+      [`var(--a, ${color})`, `var(--a, ${color})`],
+      [`"${color} 0 1px"`, `"${color} 0 1px"`],
+      [`color: ${color};`, `color: ${color};`],
+      [`border: 1px solid ${color},`, `border: 1px solid ${color},`],
+      [
+        `linear-gradient(to right, ${color} 0%, ${color})`,
+        `linear-gradient(to right, ${color} 0%, ${color})`,
+      ],
+    ]),
   ])
     assert.equal(dropIssueRefs(from), to)
 })
