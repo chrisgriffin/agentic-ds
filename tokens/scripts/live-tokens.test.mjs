@@ -62,7 +62,8 @@ async function serve(t) {
     for (let i = 0; i < 200 && !(await done()); i++) await sleep(50)
     assert.ok(await done(), "nothing changed in ten seconds")
   }
-  return { css, errors, manifest, edit, until }
+  const load = id => server.pluginContainer.load(id)
+  return { css, errors, load, manifest, edit, until }
 }
 
 const NAME = `--${PREFIX}-probe-size`
@@ -74,7 +75,9 @@ const probe = id =>
 const probed = ({ semantic }) => semantic.some(({ name }) => name === NAME)
 
 test("#242 an edit to the token source reaches the stylesheet and the manifest", async t => {
-  const { css, manifest, edit, until } = await serve(t)
+  const { css, load, manifest, edit, until } = await serve(t)
+  // Any other module is left to Vite.
+  assert.equal(await load("\0virtual:other"), null)
   // Built once, before anything read it.
   assert.equal(css.length, 1)
   assert.equal(probed(await manifest()), false)
