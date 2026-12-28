@@ -49,7 +49,7 @@ test("#249 a system's own tests run in a workspace", t => {
       /pass 2\b/,
       process.execPath,
       "--test",
-      "--test-name-pattern=in badge's shape|#152 a project imports",
+      "--test-name-pattern=in badge's shape|a project imports every",
       "scripts/add-component.test.mjs",
       "scripts/build-package.test.mjs",
     ],
