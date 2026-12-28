@@ -25,6 +25,8 @@ async function serve(t) {
   cpSync(JSON_DIR, jsonDir, { recursive: true })
   const css = []
   const errors = []
+  // An edit made before the watcher is ready is part of what it starts from.
+  let ready
   const server = await createServer({
     root,
     configFile: false,
@@ -32,6 +34,12 @@ async function serve(t) {
     server: { middlewareMode: true, ws: false },
     optimizeDeps: { noDiscovery: true },
     plugins: [
+      {
+        name: "ready",
+        configureServer: ({ watcher }) => {
+          ready = new Promise(resolve => watcher.once("ready", resolve))
+        },
+      },
       liveTokens({
         jsonDir,
         write: async document =>
@@ -44,7 +52,7 @@ async function serve(t) {
     await server.close()
     rmSync(root, { recursive: true, force: true })
   })
-  await server.pluginContainer.buildStart({})
+  await Promise.all([server.pluginContainer.buildStart({}), ready])
   const manifest = async () =>
     (await server.ssrLoadModule("virtual:token-manifest")).default
   // A token of the test's own, so no value this system chose is leant on.
