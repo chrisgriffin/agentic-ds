@@ -8,7 +8,12 @@ import { readFileSync } from "node:fs"
 import { test } from "node:test"
 
 import manifest from "./build-manifest.mjs"
-import { COMPONENTS, parseRules, stylesheets } from "./component-rules.mjs"
+import {
+  COMPONENTS,
+  parseRules,
+  PLACEHOLDER,
+  stylesheets,
+} from "./component-rules.mjs"
 import { COMPONENT_IDS, document, PREFIX } from "./source.mjs"
 
 const MIN = 4.5
@@ -64,20 +69,25 @@ function textPairs(css, semanticOf = SEMANTIC_OF) {
   const modifiers = [null, ...new Set(rules.map(r => r.cls))].filter(
     c => c !== root,
   )
-  const states = [null, ...new Set(rules.map(r => r.state).filter(Boolean))]
+  // Each state a rule is written for; and a placeholder, whose own color sits
+  // on the background the field has at rest and in each of its states.
+  const written = [...new Set(rules.map(r => r.state).filter(Boolean))]
+  const own = [[], ...written.filter(s => s !== PLACEHOLDER).map(s => [s])]
+  const states = written.includes(PLACEHOLDER)
+    ? [...own, ...own.map(state => [...state, PLACEHOLDER])]
+    : own
   const pairs = new Map()
   const add = (fg, bg, where) => {
     const key = `${fg} on ${bg}`
     if (!pairs.has(key)) pairs.set(key, { fg, bg, where })
   }
   for (const mod of modifiers)
-    for (const state of states) {
-      const layers = [
-        find(root, null),
-        mod && find(mod, null),
-        state && find(root, state),
-        mod && state && find(mod, state),
-      ]
+    for (const parts of states) {
+      const state = parts.join(":")
+      const layers = [null, ...parts].flatMap(s => [
+        find(root, s),
+        mod && find(mod, s),
+      ])
       let fg, bg
       for (const decls of layers.filter(Boolean)) {
         if (decls.color) fg = token(decls.color)
@@ -255,4 +265,49 @@ test("#60 the ratio is WCAG 2.1's", () => {
     ratio("rgb(100% 100% 100%)", "rgb(40% 55% 95%)").toFixed(2),
     "3.17",
   )
+})
+
+test("#241 a placeholder's text is checked on each background its field takes", () => {
+  const css = `
+    .field {
+      background: var(--ads-color-surface-subtle);
+      color: var(--ads-color-fg-default);
+      &::placeholder { color: var(--ads-color-fg-muted); }
+      &:disabled { background: var(--ads-color-surface-muted); }
+    }
+    .quiet { &::placeholder { color: var(--ads-color-border-strong); } }
+  `
+  assert.deepEqual(
+    textPairs(css)
+      .map(p => `${p.where} ${p.fg} on ${p.bg}`)
+      .filter(pair => pair.includes("::placeholder")),
+    [
+      ".field::placeholder --ads-color-fg-muted on --ads-color-surface-subtle",
+      ".field:disabled::placeholder --ads-color-fg-muted on --ads-color-surface-muted",
+      ".field.quiet::placeholder --ads-color-border-strong on --ads-color-surface-subtle",
+      ".field.quiet:disabled::placeholder --ads-color-border-strong on --ads-color-surface-muted",
+    ],
+  )
+})
+
+// WCAG 2.1's 1.4.11: what shows where a control is, or that it has the focus.
+// `color.border.default` is left out: it divides, and marks no control alone.
+test("#241 the borders a control takes, and the focus ring, reach 3:1 on the page and on a Card", () => {
+  const failures = []
+  for (const [theme, colors] of Object.entries(manifest.themes))
+    for (const name of [
+      "--ads-color-border-strong",
+      "--ads-color-border-primary-default",
+      "--ads-color-border-error-default",
+      "--ads-color-focus-ring-color",
+    ])
+      for (const surface of SURFACES) {
+        assert.ok(colors[name], `${name} is not a color token`)
+        const found = ratio(colors[name], colors[surface])
+        if (found < 3)
+          failures.push(
+            `${name} on ${surface} is ${found.toFixed(2)}:1 in ${theme}, needs 3:1`,
+          )
+      }
+  assert.deepEqual(failures, [])
 })

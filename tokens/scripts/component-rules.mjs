@@ -10,9 +10,13 @@ export const stylesheets = readdirSync(COMPONENTS, { recursive: true })
   .filter(f => f.endsWith(".module.css"))
   .sort()
 
+/** The state of a `&::placeholder` rule (#241): the text an empty field shows. */
+export const PLACEHOLDER = ":placeholder"
+
 // A component stylesheet as rules: a top-level `.class`, and its nested
-// `&:state` blocks. Anything else throws, so a selector this reader does not
-// model fails loudly instead of leaving its rules unchecked.
+// `&:state` and `&::placeholder` blocks. Anything else throws, so a selector
+// this reader does not model fails loudly instead of leaving its rules
+// unchecked.
 export function parseRules(css) {
   const rules = []
   const stack = []
@@ -37,7 +41,8 @@ export function parseRules(css) {
       // its declarations.
       const group = (parent ? selector.split(",") : [selector]).map(s => {
         const top = !parent && /^\.([\w-]+)$/.exec(s.trim())
-        const nested = parent && !parent.state && /^&:([\w-]+)$/.exec(s.trim())
+        const nested =
+          parent && !parent.state && /^&:([\w-]+|:placeholder)$/.exec(s.trim())
         if (!top && !nested)
           throw new Error(
             `component-rules: cannot model selector "${selector}"`,

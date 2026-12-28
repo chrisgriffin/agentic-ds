@@ -17,11 +17,11 @@ The contract is the source of truth: the code conforms to it, never the other wa
 
 A new component: `npm run ds add component <kebab-name>`. It writes the seven files into `components/<name>/` and a draft contract from the props census, and refuses a name that exists.
 
-A composed part (a header, a footer, an item) has no command: it adds its own `.tsx`, `.module.css` and `.contract.json` to the parent's directory, named `<parent>-<part>` (a `header` of `<parent>` is `<parent>-header.tsx`), and the parent's `index.ts` exports it.
+A composed part (a header, a footer, an item) has no command: it adds its own `.tsx`, `.module.css` and `.contract.json` to the parent's directory, named `<parent>-<part>` (a `header` of `<parent>` is `<parent>-header.tsx`), and the parent's `index.ts` exports it. An inner element whose look a prop or a state changes has to be one: the gate finds a variant's class, and a state's rule, on a contract's root element only. A field's `input` is such a part.
 
 ## 3. Write the contract
 
-Finish `<name>.contract.json` before the code:
+Finish `<name>.contract.json` before the code. Every field it can hold is in `node_modules/design-delta/docs/contract-authoring-guide.md`:
 
 - `props`: every prop with its type; an enum lists its `values` and `default`. An axis that exists only in the design (a hover state drawn as a variant) is marked `"code": "none"` and never becomes a prop. Name a state's value for its pseudo-class (`hover`, `active`, `focus`, `focus-visible`, `disabled`, `checked`: the ones a contract can bind), so the gate can find its rule.
 - `anatomy`: each element, its `element` and the `codeClass` its stylesheet uses.
@@ -32,7 +32,7 @@ Finish `<name>.contract.json` before the code:
 - `<name>.tsx`: the props the contract declares, no more; the root element and class its anatomy names. Extend `ComponentPropsWithRef<"…">` for that element and pass `className` and the rest, the `ref` among them, through, as Badge does.
 - A component that renders a heading takes its level as a prop with a default, since only the page knows it: `titleAs: Title = "h3"`, rendered as `<Title>`.
 - No inline `style` but a token, or a `--*` property holding a value only the code knows: ESLint refuses the rest.
-- `<name>.module.css`: every color, size, space, font, radius and motion value is a `var(--<prefix>-…)` semantic token, where the prefix is `PREFIX` in `tokens/scripts/source.mjs` and the name is the token's id with dots as hyphens. One class per enum value, as `.accent` is Badge's. Write a shorthand of several values as its longhands (`padding-block` and `padding-inline`, `border-width` and `border-color`): the gate compares one token at a time. A focusable element has a `&:focus-visible` rule with an outline in a color token. Write only top-level `.class` rules and their nested `&:state` blocks: `tokens/scripts/contrast.test.mjs` reads text pairs from that shape and throws on any other selector.
+- `<name>.module.css`: every color, size, space, font, radius and motion value is a `var(--<prefix>-…)` semantic token, where the prefix is `PREFIX` in `tokens/scripts/source.mjs` and the name is the token's id with dots as hyphens. One class per enum value, as `.accent` is Badge's; a boolean prop's class is named for the prop (`.invalid`). Write a shorthand of several values as its longhands (`padding-block` and `padding-inline`, `border-width` and `border-color`): the gate compares one token at a time. A focusable element has a `&:focus-visible` rule with an outline in a color token. Write only top-level `.class` rules and their nested `&:state` and `&::placeholder` blocks: `tokens/scripts/contrast.test.mjs` reads text pairs from that shape and throws on any other selector.
 - `<name>.stories.tsx`: a story per variant worth seeing.
 - `<name>.test.tsx`: keep the `variantCases` test it starts with, which gives axe one case per combination of the contract's code-side enums with no list kept by hand. Add a keyboard test with `userEvent` when the component is interactive: tab to it, press the keys it answers, assert what each does.
 - `<name>.figma.tsx`: map each prop to its Figma property. The node URL stays a placeholder until the system has a Figma file.
