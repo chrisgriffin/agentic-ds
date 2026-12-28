@@ -18,13 +18,18 @@ import { fileURLToPath } from "node:url"
 
 const repo = fileURLToPath(new URL("..", import.meta.url))
 
-/** `t` is the running test: the copy is removed when it ends. */
-export function system(t, entries) {
-  const dir = mkdtempSync(path.join(tmpdir(), "ds-test-"))
-  t.after(() => rmSync(dir, { recursive: true, force: true }))
+/**
+ * `t` is the running test: the copy is removed when it ends. `workspace` puts
+ * the copy where a workspace holds a package, its tools installed two folders up.
+ */
+export function system(t, entries, { workspace = false } = {}) {
+  const root = mkdtempSync(path.join(tmpdir(), "ds-test-"))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const dir = workspace ? path.join(root, "packages/system") : root
+  mkdirSync(dir, { recursive: true })
   for (const entry of entries)
     cpSync(path.join(repo, entry), path.join(dir, entry), { recursive: true })
-  symlinkSync(path.join(repo, "node_modules"), path.join(dir, "node_modules"))
+  symlinkSync(path.join(repo, "node_modules"), path.join(root, "node_modules"))
   const at = file => path.join(dir, file)
   return {
     dir,
@@ -101,8 +106,8 @@ const TOKENS = {
  * system changes its colors, sizes and fonts, and these tests ship with it, so
  * none may lean on a value in tokens/json.
  */
-export function tokenSystem(t, entries = []) {
-  const copy = system(t, ["tokens/scripts", "terrazzo.config.mjs", ...entries])
+export function tokenSystem(t, options) {
+  const copy = system(t, ["tokens/scripts", "terrazzo.config.mjs"], options)
   for (const [file, tree] of Object.entries(TOKENS)) {
     mkdirSync(path.dirname(copy.at(`tokens/json/${file}`)), { recursive: true })
     copy.write(`tokens/json/${file}.json`, JSON.stringify(tree, null, 2))

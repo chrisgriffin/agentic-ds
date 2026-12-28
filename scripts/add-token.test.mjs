@@ -6,8 +6,8 @@ import { tokenSystem } from "./test-system.mjs"
 // `npm run ds add token` (#154), over a small token source and this checkout's
 // token build: which tier a value makes, where the token lands, and every refusal,
 // each of which must leave the source as it was.
-function setup(t) {
-  const copy = tokenSystem(t)
+function setup(t, options) {
+  const copy = tokenSystem(t, options)
   const add = (...args) => copy.ds(["add", "token", ...args])
   const token = (file, id) =>
     id
@@ -70,6 +70,17 @@ for (const [id, value, file, $type, $value] of [
       `✓ added ${id} to tokens/json/primitives/${file}.json\n  a semantic token points at it: npm run ds add token <id> ${id}\n`,
     )
   })
+
+test("#242 a system in a workspace, its tools installed above it, gets the same file", t => {
+  const file = "tokens/json/primitives/space.json"
+  const [alone, inWorkspace] = [false, true].map(workspace => {
+    const { add, read } = setup(t, { workspace })
+    const { status, stderr } = add("spacing.41", "41px")
+    assert.equal(status, 0, stderr)
+    return read(file)
+  })
+  assert.equal(inWorkspace, alone)
+})
 
 test("a primitive's id makes a semantic token, built into the CSS", t => {
   const { add, token, read } = setup(t)

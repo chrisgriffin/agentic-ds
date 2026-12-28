@@ -12,6 +12,8 @@ import {
 } from "node:fs"
 import path from "node:path"
 
+import { format } from "./format.mjs"
+
 export function addComponent(name) {
   if (!/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(name))
     throw new Error(
@@ -52,11 +54,7 @@ export function addComponent(name) {
     JSON.stringify(contract, null, 2),
   )
   rmSync(draft.output)
-  execFileSync(
-    process.execPath,
-    ["node_modules/prettier/bin/prettier.cjs", "--write", dir],
-    { stdio: "inherit" },
-  )
+  format(dir, { stdio: "inherit" })
   console.log(`✓ added ${dir}: ${Object.keys(files).length + 1} files`)
 }
 

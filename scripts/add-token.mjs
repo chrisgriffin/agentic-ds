@@ -20,10 +20,9 @@ import path from "node:path"
 import { isDeepStrictEqual } from "node:util"
 
 import { loadSource, PREFIX, typeOf } from "../tokens/scripts/source.mjs"
+import { format } from "./format.mjs"
 
 const JSON_DIR = "tokens/json"
-// Run as Node runs it: npx takes a second to find what is installed (#242).
-const PRETTIER = "node_modules/prettier/bin/prettier.cjs"
 const COMMAND = "npm run ds add token"
 // npm takes a word that starts with a minus as its own flag, unless a -- comes first.
 const commandFor = raw =>
@@ -327,7 +326,7 @@ export function addToken(id, value, dark) {
     writeFileSync(file, JSON.stringify(tree, null, 2))
     loadSource(JSON_DIR)
     const quiet = { encoding: "utf8", stdio: "pipe" }
-    execFileSync(process.execPath, [PRETTIER, "--write", file], quiet)
+    format(file, quiet)
     execFileSync(process.execPath, ["tokens/scripts/build-css.mjs"], quiet)
   } catch (error) {
     if (before) writeFileSync(file, before)
