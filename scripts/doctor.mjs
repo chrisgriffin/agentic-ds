@@ -185,8 +185,9 @@ const CHECKS = [
   ],
   [
     // CI runs the version the shared workflow pins, and `ds check` runs KNIP:
-    // a doc that restates it goes stale when the two move (#251).
-    `Knip's version is named only in ${CHECK}, at the pin in chrisgriffin/workflows' _reusable-node-ci.yml`,
+    // a doc that restates it goes stale when the two move (#251). The row
+    // reads no workflow, so matching KNIP to that pin stays a hand step.
+    `no doc names Knip's version, which only ${CHECK} holds`,
     () => {
       const docs = [
         ...filesIn("docs", /\.md$/),

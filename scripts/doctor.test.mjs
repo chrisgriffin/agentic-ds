@@ -63,7 +63,7 @@ const PASSES = [
   "every token Storybook's own files use exists",
   "every font the tokens name is loaded",
   "every check the release docs require has a job",
-  "Knip's version is named only in scripts/check.mjs, at the pin in chrisgriffin/workflows' _reusable-node-ci.yml",
+  "no doc names Knip's version, which only scripts/check.mjs holds",
 ]
 // Builds the copy's own tokens, so a test does not lean on this checkout's.
 const build = ({ dir }) =>
@@ -193,7 +193,7 @@ for (const [why, name, break_, found, fix] of [
   ],
   [
     "a doc that restates Knip's version",
-    "Knip's version is named only in scripts/check.mjs, at the pin in chrisgriffin/workflows' _reusable-node-ci.yml",
+    "no doc names Knip's version, which only scripts/check.mjs holds",
     c => c.edit("docs/testing.md", "Knip at", "`npx --yes knip@1.2.3` at"),
     "docs/testing.md names knip@1.2.3, which scripts/check.mjs holds",
     "point docs/testing.md at scripts/check.mjs",
