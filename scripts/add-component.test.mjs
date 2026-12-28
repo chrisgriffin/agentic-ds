@@ -7,13 +7,12 @@ import { test } from "node:test"
 import { system } from "./test-system.mjs"
 
 // npm run ds add component, in a temp copy of the files it reads.
-function setup(t) {
-  const { dir, ds } = system(t, [
-    "package.json",
-    "design-delta.json",
-    "components",
-    "tokens",
-  ])
+function setup(t, options) {
+  const { dir, ds } = system(
+    t,
+    ["package.json", "design-delta.json", "components", "tokens"],
+    options,
+  )
   return {
     dir,
     run: name => ds(["add", "component", name]),
@@ -76,6 +75,19 @@ test("adds a component in badge's shape with a draft contract beside it", t => {
     encoding: "utf8",
   })
   assert.equal(verify.status, 0, verify.stdout + verify.stderr)
+})
+
+test("#242 a system in a workspace, its tools installed above it, gets the same files", t => {
+  const [alone, inWorkspace] = [false, true].map(workspace => {
+    const { dir, run } = setup(t, { workspace })
+    const { status, stderr } = run("date-picker")
+    assert.equal(status, 0, stderr)
+    const folder = path.join(dir, "components/date-picker")
+    return readdirSync(folder)
+      .sort()
+      .map(file => [file, readFileSync(path.join(folder, file), "utf8")])
+  })
+  assert.deepEqual(inWorkspace, alone)
 })
 
 for (const name of ["Badge2", "my--widget", "-widget", "2widget", "../up"])

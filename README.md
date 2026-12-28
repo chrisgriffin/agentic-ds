@@ -44,7 +44,7 @@ To watch the create command run from a checkout of the template, run `npm run de
 - A page follows the machine's light or dark setting. `data-theme="light"` or `data-theme="dark"`, on the root or on any element below it, overrides that: set `light` on the root for a page that is only ever light. `color-scheme` is set with each, so scrollbars and form controls match.
 - Every duration token is `0ms` for a person who asked their machine for reduced motion, so a transition built from tokens needs nothing more.
 - A component token ships as `--ads-<id>: var(--ads-<semantic>)`, declared again in each block that changes its semantic token, so it follows the theme too.
-- `tokens/scripts/build-manifest.mjs` exports the same tokens with resolved values, for the token pages.
+- `tokens/scripts/build-manifest.mjs` exports the same tokens with resolved values, for the Tokens page. Storybook builds both itself, as it starts and on each edit to a token file.
 
 Token files are plain JSON with one-line diffs, so any DTCG editor works on them as-is.
 
@@ -63,7 +63,7 @@ Each component is a directory under `components/`, of the same seven files: `nam
 | --- | --- |
 | `badge` | The minimal component, the one to copy. |
 | `button` | Enum props with defaults, an icon slot, and a design-only `state` axis: tokens bound per state. |
-| `card` | Composition: `Card` and `Card.Header` are two contracts in one directory, each against its file. |
+| `card` | Composition: `Card` and `Card.Header`, a contract each. `titleAs` sets the title's level. |
 
 A **contract** (`*.contract.json`) is the source of truth for a component: its props, its element structure and the tokens its styles bind. `npm run drift:verify` runs [design-delta](https://github.com/chrisgriffin/design-delta) over `design-delta.json` and fails when the code or a stylesheet disagrees with a contract, or when a component has no contract: `design-delta.json` raises to `error` each rule for a prop, a token or a literal the contract does not name, and for a component or a state the engine could not compare, and `test-utils/contract-coverage.test.ts` holds them there. That test also fails on a token a component stylesheet binds that no contract is compared with, and `tokens/scripts/focus-ring.test.mjs` on a focusable element with no focus ring. Styles use only `--ads-*` custom properties; Stylelint refuses a literal where a token belongs, in any property, and ESLint does the same for an inline `style`.
 
@@ -93,7 +93,7 @@ Commit the block and the snapshots together, once `npm run verify` passes. Git i
 
 `npm run storybook` serves the component stories plus two system pages, and `npm run build-storybook` writes `storybook-static/`, published to [GitHub Pages](https://chrisgriffin.github.io/agentic-ds/) on every push to `main`.
 
-- **Tokens** renders every semantic token from the build manifest, the colors in both themes side by side, and the primitive palette.
+- **Tokens** renders every semantic token from the build manifest, the colors in both themes side by side, and the primitive palette. Edit a file in `tokens/json/` while Storybook runs, and this page and every component follow; a file the build refuses is named in the terminal.
 - **Design Drift** renders `design-delta audit --json`, run when Storybook starts: the same verdict `npm run verify` gates on.
 
 The toolbar's theme toggle sets `data-theme` on the preview's root, which overrides the machine's setting. Docs come from `@storybook/addon-docs`. `@storybook/addon-a11y` shows an accessibility panel beside each story; it reports to whoever is looking and fails nothing. What fails is the gate: every component's test runs axe-core over its variants in jsdom, so a violation turns `npm run verify` red. jsdom cannot measure colour contrast, so `tokens/scripts/contrast.test.mjs` does instead: every text pair a component stylesheet sets must reach 4.5:1 in both themes, or the gate fails naming it.

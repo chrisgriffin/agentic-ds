@@ -30,6 +30,7 @@ Finish `<name>.contract.json` before the code. Every field it can hold is in `no
 ## 4. Build to the contract
 
 - `<name>.tsx`: the props the contract declares, no more; the root element and class its anatomy names. Extend `ComponentPropsWithRef<"…">` for that element and pass `className` and the rest, the `ref` among them, through, as Badge does.
+- A component that renders a heading takes its level as a prop with a default, since only the page knows it: `titleAs: Title = "h3"`, rendered as `<Title>`.
 - No inline `style` but a token, or a `--*` property holding a value only the code knows: ESLint refuses the rest.
 - `<name>.module.css`: every color, size, space, font, radius and motion value is a `var(--<prefix>-…)` semantic token, where the prefix is `PREFIX` in `tokens/scripts/source.mjs` and the name is the token's id with dots as hyphens. One class per enum value, as `.accent` is Badge's; a boolean prop's class is named for the prop (`.invalid`). Write a shorthand of several values as its longhands (`padding-block` and `padding-inline`, `border-width` and `border-color`): the gate compares one token at a time. A focusable element has a `&:focus-visible` rule with an outline in a color token. Write only top-level `.class` rules and their nested `&:state` and `&::placeholder` blocks: `tokens/scripts/contrast.test.mjs` reads text pairs from that shape and throws on any other selector.
 - `<name>.stories.tsx`: a story per variant worth seeing.

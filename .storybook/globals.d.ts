@@ -1,6 +1,10 @@
-// Inlined by .storybook/main.ts at build time (Vite `define`).
-declare const __TOKEN_MANIFEST__: import("../tokens/scripts/build-manifest.mjs").TokenManifest
+// Served by tokens/scripts/live-tokens.mjs.
+declare module "virtual:token-manifest" {
+  const manifest: import("../tokens/scripts/build-manifest.mjs").TokenManifest
+  export default manifest
+}
 
+// Inlined by .storybook/main.ts as Storybook starts (Vite `define`).
 declare const __DRIFT_AUDIT__: {
   counts: Record<string, number>
   findings: {

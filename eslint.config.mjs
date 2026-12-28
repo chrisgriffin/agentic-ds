@@ -67,7 +67,6 @@ export default [
     languageOptions: {
       globals: {
         ...globals.browser,
-        __TOKEN_MANIFEST__: "readonly",
         __DRIFT_AUDIT__: "readonly",
       },
     },
