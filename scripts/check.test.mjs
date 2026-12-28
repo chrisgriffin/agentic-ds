@@ -62,7 +62,10 @@ test("#242 a reading step after one that writes waits for it", t => {
   assert.equal(status, 0, stdout)
   const ran = read("ran").trim().split("\n")
   assert.deepEqual(ran.slice(0, 2), ["types", "build"])
-  assert.deepEqual(ran.slice(2, 4).sort(), ["npx --yes knip@6.46.1", "styles"])
+  assert.match(
+    ran.slice(2, 4).sort().join("\n"),
+    /^npx --yes knip@\S+\nstyles$/,
+  )
   assert.equal(ran[4], "test")
 })
 

@@ -22,6 +22,7 @@ const LOOKS = /\.(css|html|tsx?)$/
 const BUILT_IN =
   /^(system-ui|ui-.+|-apple-system|(sans-)?serif|monospace|arial|helvetica|verdana|georgia|times new roman|courier new)$/i
 const INSTALL = "npm ci"
+const CHECK = "scripts/check.mjs"
 
 const older = (version, least) => {
   const [a, b] = [version, least].map(v => v.split(".").map(Number))
@@ -180,6 +181,25 @@ const CHECKS = [
           `${docs} requires \`${gone} / ci\`, and no workflow has a job ${gone}`,
           `name the job as it is now in ${docs}, and in the branch ruleset`,
         ]
+    },
+  ],
+  [
+    // CI runs the version the shared workflow pins, and `ds check` runs KNIP:
+    // a doc that restates it goes stale when the two move (#251).
+    `Knip's version is named only in ${CHECK}, at the pin in chrisgriffin/workflows' _reusable-node-ci.yml`,
+    () => {
+      const docs = [
+        ...filesIn("docs", /\.md$/),
+        ...["README.md", "CLAUDE.md"].filter(file => existsSync(file)),
+      ]
+      for (const file of docs) {
+        const [named] = read(file).match(/knip@\d[\w.-]*/) ?? []
+        if (named)
+          return [
+            `${file} names ${named}, which ${CHECK} holds`,
+            `point ${file} at ${CHECK}`,
+          ]
+      }
     },
   ],
 ]
