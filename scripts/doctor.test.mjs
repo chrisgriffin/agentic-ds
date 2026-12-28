@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
-import { chmodSync, mkdirSync, readdirSync, rmSync, symlinkSync } from "node:fs"
+import { mkdirSync, readdirSync, rmSync, symlinkSync } from "node:fs"
 import path from "node:path"
 import { test } from "node:test"
 import { fileURLToPath } from "node:url"
@@ -19,7 +19,6 @@ const FILES = {
   "package.json": JSON.stringify({
     type: "module",
     engines: { node: ">=22.15" },
-    devDependencies: { one: "github:someone/one" },
   }),
   "package-lock.json": LOCK,
   "design-delta.json": JSON.stringify({
@@ -33,8 +32,7 @@ const FILES = {
   "docs/releasing.md": "Require the check `build / ci`.",
 }
 
-// `npm run ds doctor` (#154), in a small system with a stand-in npm that answers
-// for its settings, broken one way at a time.
+// `npm run ds doctor` (#154), in a small system broken one way at a time.
 function setup(t) {
   const copy = tokenSystem(t)
   for (const [file, text] of Object.entries(FILES)) {
@@ -52,25 +50,11 @@ function setup(t) {
     "node_modules/.package-lock.json",
     LOCK.replace(/,"node_modules\/elsewhere":\{[^}]*\}/, ""),
   )
-  mkdirSync(copy.at("bin"))
-  const npm = answer => {
-    copy.write("bin/npm", `#!/bin/sh\necho ${answer}\n`)
-    chmodSync(copy.at("bin/npm"), 0o755)
-  }
-  npm("root")
-  return {
-    ...copy,
-    npm,
-    doctor: () =>
-      copy.ds(["doctor"], {
-        PATH: `${copy.at("bin")}${path.delimiter}${process.env.PATH}`,
-      }),
-  }
+  return { ...copy, doctor: () => copy.ds(["doctor"]) }
 }
 
 const PASSES = [
   "Node is new enough",
-  "npm may fetch the git packages",
   "every package is installed at its locked version",
   "the contracts and the tokens use one prefix",
   "the built tokens match their source",
@@ -107,13 +91,6 @@ for (const [why, name, break_, found, fix] of [
     c => c.edit("package.json", ">=22.15", ">=99.1"),
     `Node ${process.versions.node} is older than 99.1`,
     "install Node 99.1 or newer",
-  ],
-  [
-    "an npm that fetches nothing from git",
-    "npm may fetch the git packages",
-    c => c.npm("none"),
-    "npm refuses one, which comes from git",
-    "put allow-git=root in .npmrc",
   ],
   [
     "no install",
@@ -226,13 +203,6 @@ for (const [why, name, break_, found, fix] of [
     )
     assert.equal(status, 1)
   })
-
-test("an npm that fetches nothing from git is fine with no git package", t => {
-  const copy = setup(t)
-  copy.npm("none")
-  copy.edit("package.json", "github:someone/one", "1.0.0")
-  assert.match(copy.doctor().stdout, /✓ npm may fetch the git packages\n/)
-})
 
 for (const [how, file, text] of [
   [

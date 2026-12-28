@@ -57,9 +57,8 @@
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build"
   },
-  "prettier": "@chrisgriffin/config/prettier",
+  "prettier": "cg-config/prettier",
   "devDependencies": {
-    "@chrisgriffin/config": "github:chrisgriffin/config#v1",
     "@figma/code-connect": "^2.1.0",
     "@storybook/addon-a11y": "^10.6.6",
     "@storybook/addon-docs": "^10.6.6",
@@ -78,6 +77,7 @@
     "@vitest/coverage-v8": "^5.1.0",
     "axe-core": "^4.14.0",
     "c8": "^12.0.0",
+    "cg-config": "^1.2.0",
     "design-delta": "^0.33.0",
     "eslint": "^9.39.5",
     "globals": "^17.13.0",

@@ -2,7 +2,6 @@
 // its fix (#154). It changes nothing, runs with nothing installed, and looks
 // only where the gate does not: the machine, the install, and the couplings
 // CLAUDE.md § Architecture lists as ones the gate misses.
-import { execFileSync } from "node:child_process"
 import { existsSync, readdirSync, readFileSync } from "node:fs"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
@@ -63,24 +62,6 @@ const CHECKS = [
         return [
           `Node ${process.versions.node} is older than ${least}`,
           `install Node ${least} or newer`,
-        ]
-    },
-  ],
-  [
-    "npm may fetch the git packages",
-    () => {
-      const { devDependencies = {}, dependencies = {} } = json("package.json")
-      const [name] =
-        Object.entries({ ...devDependencies, ...dependencies }).find(
-          ([, from]) => /^(github:|git[+:])/.test(from),
-        ) ?? []
-      const allowed = execFileSync("npm", ["config", "get", "allow-git"], {
-        encoding: "utf8",
-      }).trim()
-      if (name && allowed === "none")
-        return [
-          `npm refuses ${name}, which comes from git`,
-          "put allow-git=root in .npmrc",
         ]
     },
   ],

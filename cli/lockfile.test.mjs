@@ -108,3 +108,13 @@ test("no package in package-lock.json resolves inside an advisory #133 cleared",
   }
   assert.deepEqual(affected, [])
 })
+
+// npm 12 refuses a package fetched from git, so one such entry stops `npm ci`
+// here and in every system made from the template.
+test("#224 every package in package-lock.json comes from the npm registry, none from git", () => {
+  const elsewhere = Object.entries(lock.packages)
+    .filter(([key]) => key)
+    .filter(([, e]) => !e.resolved?.startsWith("https://registry.npmjs.org/"))
+    .map(([key, { resolved }]) => `${key} from ${resolved}`)
+  assert.deepEqual(elsewhere, [])
+})

@@ -18,9 +18,11 @@
 }
 
 .success {
+  background: var(--ads-color-surface-success-subtle);
   color: var(--ads-color-fg-success-default);
 }
 
 .danger {
+  background: var(--ads-color-surface-error-subtle);
   color: var(--ads-color-fg-error-default);
 }
