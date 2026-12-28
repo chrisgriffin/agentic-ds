@@ -40,7 +40,8 @@ says why when it refuses, and then nothing has changed.
   (`spacing.24`), a curve by its shape (`easing.out`). A step added to a ramp
   keeps the ramp's step names. Where the group's primitives are named for
   their numbers, a new one is too, at the same scale (`font-weight.900`,
-  `line-height.175` for 1.75), and a minus is an `n` (`spacing.n4`). npm takes
+  `line-height.175` for 1.75), as is the first number in a new group
+  (`z-index.100`, never `z-index.modal`), and a minus is an `n` (`spacing.n4`). npm takes
   a value that starts with a minus as its own flag, so a `--` goes first:
   `npm run ds -- add token spacing.n4 -4px`.
 - **A semantic token** takes a primitive's id:

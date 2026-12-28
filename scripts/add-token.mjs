@@ -91,22 +91,29 @@ const nameOf = number => String(number).replace("-", "n").replace(".", "-")
 // A raw number, as a scalar or a measure's value.
 const numberOf = value =>
   typeof value === "number" ? value : value?.unit && value.value
-// What a new primitive among `siblings` ([name, value] pairs) is called, when
-// each is named for its value times one power of ten (font-weight.400 is 400,
-// line-height.150 is 1.5); undefined when they are named some other way.
-function namingOf(siblings) {
-  const named = power => number =>
-    nameOf(Number((number * 10 ** power).toPrecision(12)))
-  const power = [0, 1, 2, 3].find(
-    power =>
-      siblings.length &&
-      siblings.every(
-        ([name, held]) =>
-          typeof numberOf(held) === "number" &&
-          name === named(power)(numberOf(held)),
-      ),
+// What a primitive of this value is called among `siblings` ([name, value]
+// pairs), when each is named for its value times one power of ten
+// (font-weight.400 is 400, line-height.150 is 1.5); undefined when they are
+// named some other way, or the value is no number. The first in a group sets
+// the power: `name` when it is the value at one, else the usual one.
+function namedFor(value, siblings, name) {
+  const number = numberOf(value)
+  if (typeof number !== "number") return
+  const at = (power, of = number) =>
+    nameOf(Number((of * 10 ** power).toPrecision(12)))
+  const powers = [0, 1, 2, 3]
+  if (!siblings.length)
+    return powers.some(power => at(power) === name)
+      ? name
+      : at(value.unit || Number.isInteger(number) ? 0 : 2)
+  const power = powers.find(power =>
+    siblings.every(
+      ([name, held]) =>
+        typeof numberOf(held) === "number" &&
+        name === at(power, numberOf(held)),
+    ),
   )
-  return power === undefined ? undefined : named(power)
+  return power === undefined ? undefined : at(power)
 }
 // A value as a shell needs it typed.
 const typed = raw => (/[^\w.-]/.test(raw) ? `'${raw}'` : raw)
@@ -169,23 +176,22 @@ function primitive(source, id, raw, near) {
       `${id} is a component token, which points at a semantic token, never a value`,
     )
   // A primitive is named for its value where its neighbors are (spacing.24),
-  // which holds only while they share a unit.
+  // which holds only while they share a unit, and so is the first in a group.
   const siblings = near.primitives.ids
     .filter(one => group(one) === group(id))
     .map(one => [last(one), source.value(one)])
-  const naming = namingOf(siblings)
-  const named = naming && naming(numberOf(token.$value))
+  const named = namedFor(token.$value, siblings, last(id))
   const { unit } = token.$value
-  const [[, { unit: held } = {}] = []] = siblings
-  if (named && unit && token.$type === source.type(neighbor) && unit !== held)
+  const held = siblings[0]?.[1].unit
+  if (named && held && token.$type === source.type(neighbor) && unit !== held)
     refuse(`${group(id)} is in ${held}, and ${raw} is not`)
-  // A group both tiers hold (font-weight.400, font-weight.bold): a name that
-  // is not its value's is a purpose, so the token is a semantic one.
+  // A group both tiers hold (font-weight.400, font-weight.bold), or neither
+  // yet: a name that is not its value's is a purpose, so the token is a
+  // semantic one.
+  const shared = near.semantics.depth === near.primitives.depth
   if (
     near.semantics.depth > near.primitives.depth ||
-    (named &&
-      last(id) !== named &&
-      near.semantics.depth === near.primitives.depth)
+    (shared && named && last(id) !== named)
   ) {
     // The primitive with this value, from a group its neighbors point into.
     const groups = near.semantics.ids.map(one =>
@@ -198,7 +204,7 @@ function primitive(source, id, raw, near) {
           groups.includes(group(one)) &&
           isDeepStrictEqual(source.value(one), token.$value),
       )
-    const add = `${commandFor(raw)} ${named ? `${group(id)}.${named}` : "<primitive id>"} ${typed(raw)}`
+    const add = `${commandFor(raw)} ${shared ? `${group(id)}.${named}` : "<primitive id>"} ${typed(raw)}`
     refuse(
       `${id} is a semantic token, which points at a primitive, never a value. ${
         same

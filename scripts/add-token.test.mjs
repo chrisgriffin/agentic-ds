@@ -57,7 +57,8 @@ for (const [id, value, file, $type, $value] of [
     "color",
     { ...srgb(0, 0, 0), alpha: 0.502 },
   ],
-  ["opacity.half", "0.5", "opacity", "number", 0.5],
+  ["opacity.50", "0.5", "opacity", "number", 0.5],
+  ["z-index.100", "100", "z-index", "number", 100],
 ])
   test(`${id} ${value} is a primitive in ${file}.json`, t => {
     const { add, token } = setup(t)
@@ -116,11 +117,11 @@ test("a semantic duration stops for reduced motion", t => {
 
 test("a new kind of value starts a file in each tier", t => {
   const { add, token } = setup(t)
-  assert.equal(add("opacity.half", "0.5").status, 0)
-  assert.equal(add("opacity.disabled", "opacity.half").status, 0)
+  assert.equal(add("opacity.50", "0.5").status, 0)
+  assert.equal(add("opacity.disabled", "opacity.50").status, 0)
   assert.equal(
     token("semantics/opacity.json", "opacity.disabled").$value,
-    "{opacity.half}",
+    "{opacity.50}",
   )
 })
 
@@ -312,7 +313,7 @@ test("a token the build refuses is taken back out, its new file with it", t => {
   write("tokens/scripts/build-css.mjs", 'throw new Error("no build")')
   for (const args of [
     ["inset.wide", "spacing.40"],
-    ["opacity.half", "0.5"],
+    ["opacity.50", "0.5"],
   ]) {
     const { status, stderr } = add(...args)
     assert.equal(status, 1)
@@ -400,6 +401,56 @@ for (const [args, message] of [
     const { add } = setup(t)
     assert.equal(add(...args).stderr, `✗ ${message}\n`)
   })
+
+// With no neighbor to be named like, a purpose once went in as a primitive.
+for (const [args, primitive] of [
+  [["z-index.modal", "100"], "z-index.100 100"],
+  [["opacity.disabled", "0.5"], "opacity.50 0.5"],
+  [["breakpoint.wide", "1200px"], "breakpoint.1200 1200px"],
+  [["blur.soft", "0.5px"], "blur.0-5 0.5px"],
+])
+  test(`#242 refuses ${args.join(" ")}, a purpose in a new group, and takes it once its primitive is there`, t => {
+    const { add, has } = setup(t)
+    const [name] = args[0].split(".")
+    const { status, stderr } = add(...args)
+    assert.equal(
+      stderr,
+      `✗ ${args[0]} ${SEMANTIC} Add the primitive first: npm run ds add token ${primitive}\n`,
+    )
+    assert.equal(status, 1)
+    assert.equal(has(`tokens/json/primitives/${name}.json`), false)
+    assert.equal(add(...primitive.split(" ")).status, 0)
+    assert.equal(add(args[0], primitive.split(" ")[0]).status, 0)
+  })
+
+test("#242 a new group below one that holds tokens names its first for its value, in any unit", t => {
+  const { add } = setup(t)
+  assert.equal(
+    add("spacing.fluid.wide", "2rem").stderr,
+    "✗ a primitive in spacing.fluid is named for its value: npm run ds add token spacing.fluid.2 2rem\n",
+  )
+  const { status, stderr } = add("spacing.fluid.2", "2rem")
+  assert.equal(status, 0, stderr)
+})
+
+test("a group whose primitives are named by hand takes another such name", t => {
+  const { add, write } = setup(t)
+  const small = { $type: "dimension", $value: { value: 640, unit: "px" } }
+  write(
+    "tokens/json/primitives/breakpoint.json",
+    JSON.stringify({ breakpoint: { small } }),
+  )
+  const { status, stderr } = add("breakpoint.wide", "1200px")
+  assert.equal(status, 0, stderr)
+})
+
+test("#242 a color in a group of numbers is refused for its type", t => {
+  const { add } = shared(t)
+  assert.equal(
+    add("font-weight.black", "#fff").stderr,
+    "✗ #fff is a color, and font-weight holds a fontWeight, like 450\n",
+  )
+})
 
 test("a negative value is a primitive named with an n", t => {
   const { add, token } = setup(t)
