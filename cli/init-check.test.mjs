@@ -79,3 +79,11 @@ test("the lock file check passes over a copy's own fields and nothing else", () 
     assert.notEqual(bare(resolved), bare(template))
   }
 })
+
+test("#224 the create run is under npm 12, and npm 10 and 11 are handed its lock file", () => {
+  const lines = yml.split("\n")
+  const create = lines.find(l => l.includes("cli/create.mjs --prefix"))
+  assert.match(create, / npx -y -p npm@12 -- node cli\/create\.mjs /)
+  const others = lines.find(l => l.includes(" ci --dry-run"))
+  assert.match(others, /for npm in 10 11; do .*npx -y "npm@\$npm" ci --dry-run/)
+})
