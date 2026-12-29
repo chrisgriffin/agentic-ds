@@ -29,6 +29,18 @@ for (let at = repo; at !== path.dirname(at); at = path.dirname(at))
 export const installed = file =>
   installs.map(one => path.join(one, file)).find(existsSync)
 
+/**
+ * Copies this checkout's design-delta.json to `to` without its `design` block.
+ * A copy holds no design snapshots, so a block there fails `verify` on the
+ * design side; the tests that copy the config check the code side (#258).
+ */
+export function copyConfig(to) {
+  const text = readFileSync(path.join(repo, "design-delta.json"), "utf8")
+  const config = JSON.parse(text.replace(/^\uFEFF/, ""))
+  delete config.design
+  writeFileSync(to, `${JSON.stringify(config, null, 2)}\n`)
+}
+
 /** A new folder under `root` that finds the packages this checkout does. */
 export function installIn(root) {
   let dir = root
@@ -51,7 +63,9 @@ export function system(t, entries, { workspace = false } = {}) {
   const dir = workspace ? path.join(home, "packages/system") : home
   mkdirSync(dir, { recursive: true })
   for (const entry of entries)
-    cpSync(path.join(repo, entry), path.join(dir, entry), { recursive: true })
+    if (entry === "design-delta.json") copyConfig(path.join(dir, entry))
+    else
+      cpSync(path.join(repo, entry), path.join(dir, entry), { recursive: true })
   const at = file => path.join(dir, file)
   return {
     dir,
