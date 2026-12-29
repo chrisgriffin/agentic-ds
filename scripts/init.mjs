@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Turns a fresh copy of the template into a named design system, then deletes
 // itself: `node scripts/init.mjs --name <kebab> --prefix <prefix> --owner <login>`.
-import { execSync } from "node:child_process"
+import { execFileSync, execSync } from "node:child_process"
 import {
   existsSync,
   readdirSync,
@@ -112,6 +112,52 @@ export const dropIssueRefs = (text, file) =>
     : text
         .replace(COMMENT, comment => edit(comment, COMMENT_PROSE))
         .replace(TITLE, "$1")
+
+// The files under root that were there before the template was copied in
+// (#257): those git holds unchanged, by path from root, none outside a
+// repository or in a clone of the template, which holds this script unchanged.
+// The first run writes them to the git folder with root and HEAD, so a run
+// again after a failure, once the rewrites below have changed some, reads the
+// same ones; a record for another root or HEAD is stale and ignored, and the
+// run that finishes removes it.
+const ownFiles = root => {
+  const git = (...args) =>
+    execFileSync("git", args, {
+      cwd: root,
+      encoding: "utf8",
+      maxBuffer: Infinity,
+      stdio: ["ignore", "pipe", "ignore"],
+    })
+  let record
+  try {
+    record = path.resolve(root, git("rev-parse", "--git-path", OWN).trim())
+  } catch {
+    return { own: new Set(), record: undefined }
+  }
+  let head = ""
+  try {
+    head = git("rev-parse", "--verify", "--quiet", "HEAD").trim()
+  } catch {
+    // A repository with no commit yet holds no files of its own.
+  }
+  const at = { root: path.resolve(root), head }
+  const saved = existsSync(record)
+    ? JSON.parse(readFileSync(record, "utf8"))
+    : {}
+  if (
+    saved.root === at.root &&
+    saved.head === at.head &&
+    Array.isArray(saved.own)
+  )
+    return { own: new Set(saved.own), record }
+  const list = (...args) => git("ls-files", "-z", ...args, ".").split("\0")
+  const changed = new Set(list("--modified"))
+  const files = list().filter(rel => rel && !changed.has(rel))
+  const own = files.includes(self) ? [] : files
+  writeFileSync(record, JSON.stringify({ ...at, own }))
+  return { own: new Set(own), record }
+}
+const OWN = "init-own-files.json"
 
 // Bun before 1.2 writes the binary bun.lockb, and from 1.2 the text bun.lock.
 const OTHER_LOCKS = ["yarn.lock", "bun.lock", "bun.lockb"]
@@ -266,9 +312,12 @@ export function init(root, argv) {
   if (figma) swaps.push(["FIGMA_FILE_KEY", figma])
 
   // The dock writes this hook, whose issue numbers are the engine's; cli/ leaves
-  // the copy below.
+  // the copy below; a file the folder held before the template keeps its own.
+  const { own, record } = ownFiles(root)
   const keepsRefs = rel =>
-    rel === ".claude/hooks/design-delta-verify.mjs" || rel.startsWith("cli/")
+    rel === ".claude/hooks/design-delta-verify.mjs" ||
+    rel.startsWith("cli/") ||
+    own.has(rel)
   const changed = new Set()
   for (const rel of walk("")) {
     if (rel === self) continue
@@ -522,6 +571,7 @@ export function init(root, argv) {
   // leaves (#62).
   edit(manifest, pkg => delete pkg.bin)
   edit(lockfile, lock => delete lock.packages[""].bin)
+  if (record) rmSync(record, { force: true })
   console.log(`\n${tick(`${name} is ready`)}\n`)
   console.log(
     rows([
