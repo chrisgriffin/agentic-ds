@@ -22,6 +22,8 @@ const KEPT = ["add-component", "add-token", "change-theme"].map(
   s => `agentic-ds-${s}`,
 )
 const ONCE = "setup-system"
+const { dependencies, devDependencies } = JSON.parse(read("package.json"))
+const DEPENDENCIES = { ...dependencies, ...devDependencies }
 const file = name => `.claude/skills/${name}/SKILL.md`
 // What init removes from a copy (scripts/init.mjs, `removed`).
 const REMOVED = [
@@ -63,11 +65,16 @@ for (const name of [...KEPT, ONCE]) {
       .filter(p => !p.startsWith("/") && /\/|\.(md|json|html|mjs)$/.test(p))
       // A bare extension (`.contract.json`) names a kind of file, and the
       // built CSS exists only after a build (CLAUDE.md, invariant 4).
-      // A scoped npm package (`@chrisgriffinio/config`) is not a path (#261).
       .filter(p => !/^\.[\w.-]+$/.test(p) && !p.startsWith("tokens/css/"))
-      .filter(p => !p.startsWith("@"))
     assert.ok(paths.length > 3, `only ${paths.length} paths found`)
     for (const p of paths) {
+      // A scoped package (`@chrisgriffinio/config`) is one package.json
+      // installs, not a path (#261).
+      const pkg = p.match(/^@[^/]+\/[^/]+/)?.[0]
+      if (pkg) {
+        assert.ok(pkg in DEPENDENCIES, `${pkg} is not in package.json`)
+        continue
+      }
       assert.ok(existsSync(new URL(p, root)), `${p} does not exist`)
       const gone = REMOVED.find(r => p === r || p.startsWith(`${r}/`))
       assert.equal(gone, undefined, `${p} is removed by init`)
