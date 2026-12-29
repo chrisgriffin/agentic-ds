@@ -1,9 +1,6 @@
-import assert from "node:assert/strict"
-import { spawnSync } from "node:child_process"
 import { test } from "node:test"
-import { stripVTControlCharacters } from "node:util"
 
-import { installed, system } from "./test-system.mjs"
+import { installed, runsIn, system } from "./test-system.mjs"
 
 // README § Comparing with Figma adds a `design` block to design-delta.json.
 // The tests that copy the config into a folder of their own pass with it there.
@@ -30,7 +27,7 @@ test("#258 a system's own tests pass with a design block in its config", t => {
       design: { provider: "figma", files: ["KEY"] },
     }),
   )
-  for (const [passed, command, ...args] of [
+  runsIn(dir, [
     [
       /pass 1\b/,
       process.execPath,
@@ -47,14 +44,5 @@ test("#258 a system's own tests pass with a design block in its config", t => {
       "--coverage.enabled=false",
       "--testNamePattern=the edit hook blocks a fresh checkout",
     ],
-  ]) {
-    const run = spawnSync(command, args, {
-      cwd: dir,
-      encoding: "utf8",
-      // Set, it makes a nested `node --test` skip every file and pass.
-      env: { ...process.env, NODE_TEST_CONTEXT: undefined },
-    })
-    assert.equal(run.status, 0, run.stdout + run.stderr)
-    assert.match(stripVTControlCharacters(run.stdout), passed)
-  }
+  ])
 })

@@ -15,6 +15,7 @@ import {
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
+import { stripVTControlCharacters } from "node:util"
 
 const repo = fileURLToPath(new URL("..", import.meta.url))
 
@@ -108,6 +109,24 @@ export function system(t, entries, { workspace = false } = {}) {
           env: { ...process.env, ...env },
         },
       ),
+  }
+}
+
+/**
+ * Runs each `[passed, command, ...args]` in `dir`, a copy: it exits 0 and its
+ * output matches `passed`, the count of the tests it ran.
+ */
+export function runsIn(dir, runs) {
+  for (const [passed, command, ...args] of runs) {
+    const run = spawnSync(command, args, {
+      cwd: dir,
+      encoding: "utf8",
+      // Set, it makes a nested `node --test` skip every file and pass.
+      env: { ...process.env, NODE_TEST_CONTEXT: undefined },
+    })
+    assert.equal(run.status, 0, run.stdout + run.stderr)
+    // CI colours the output, which splits the words a pattern matches.
+    assert.match(stripVTControlCharacters(run.stdout), passed)
   }
 }
 

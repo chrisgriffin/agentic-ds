@@ -1,13 +1,11 @@
 import assert from "node:assert/strict"
-import { spawnSync } from "node:child_process"
 import { mkdirSync, symlinkSync } from "node:fs"
 import path from "node:path"
 import { test } from "node:test"
-import { stripVTControlCharacters } from "node:util"
 
 import { loadConfigFromFile } from "vite"
 
-import { installed, system } from "./test-system.mjs"
+import { installed, runsIn, system } from "./test-system.mjs"
 
 // A system inside an npm workspace (#249), where npm installs the shared
 // packages in a folder above it. `build:package`, `ds doctor` and the `ds add`
@@ -72,7 +70,7 @@ test("#249 a system's own tests run in a workspace", t => {
   ])
   // One test for each way a test reaches the installed packages: a copy the
   // commands run in, the packages by name, and design-delta itself.
-  for (const [passed, command, ...args] of [
+  runsIn(dir, [
     [
       /pass 2\b/,
       process.execPath,
@@ -90,15 +88,5 @@ test("#249 a system's own tests run in a workspace", t => {
       "--coverage.enabled=false",
       "--testNamePattern=a component with no contract",
     ],
-  ]) {
-    const run = spawnSync(command, args, {
-      cwd: dir,
-      encoding: "utf8",
-      // Set, it makes a nested `node --test` skip every file and pass.
-      env: { ...process.env, NODE_TEST_CONTEXT: undefined },
-    })
-    assert.equal(run.status, 0, run.stdout + run.stderr)
-    // CI colours the output, which splits the words a pattern matches.
-    assert.match(stripVTControlCharacters(run.stdout), passed)
-  }
+  ])
 })
