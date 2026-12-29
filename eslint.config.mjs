@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs"
 
-import base from "cg-config/eslint"
+import base from "@chrisgriffinio/config/eslint"
 import globals from "globals"
 
 // An inline style is held to the stylesheets' rule (CLAUDE.md, invariant 1):
