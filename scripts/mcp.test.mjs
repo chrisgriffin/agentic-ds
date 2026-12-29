@@ -130,14 +130,14 @@ test("an unknown tool is an error naming every tool, its own and design-delta's"
 // answers to `messages` sent down stdin and then closed. The fixture holds a
 // copy of package.json, CLAUDE.md and components/badge, then `files`;
 // `delta` is a stand-in design-delta bin's source, if any, reached through
-// `bin` (an object, or a string as a package may give it). A resolve hook
-// makes the server find design-delta from the fixture, as it would from a
-// checkout of its own, so with no `delta` it finds none.
+// `bin` (an object, or a string as a package may give it), in a package whose
+// entry file is `entry`. With no `delta` the server finds none.
 const runCopy = (
   messages,
   {
     delta,
     bin = { "design-delta": "src/cli/main.mjs" },
+    entry = "src/index.mjs",
     files = {},
     env = {},
   } = {},
@@ -146,7 +146,7 @@ const runCopy = (
   try {
     for (const rel of ["package.json", "CLAUDE.md", "components/badge"])
       cpSync(path.join(ROOT, rel), path.join(dir, rel), { recursive: true })
-    writeFileSync(path.join(dir, "resolve-hook.mjs"), RESOLVE_HOOK)
+    writeFileSync(path.join(dir, "end-wait.mjs"), END_WAIT)
     if (delta) {
       const pkg = path.join(dir, "node_modules/design-delta")
       mkdirSync(path.join(pkg, "src/cli"), { recursive: true })
@@ -155,11 +155,12 @@ const runCopy = (
         JSON.stringify({
           name: "design-delta",
           type: "module",
-          exports: { ".": "./src/index.mjs" },
+          exports: { ".": `./${entry}` },
           bin,
         }),
       )
-      writeFileSync(path.join(pkg, "src/index.mjs"), "")
+      mkdirSync(path.dirname(path.join(pkg, entry)), { recursive: true })
+      writeFileSync(path.join(pkg, entry), "")
       writeFileSync(path.join(pkg, "src/cli/main.mjs"), delta)
     }
     for (const [rel, source] of Object.entries(files)) {
@@ -168,7 +169,7 @@ const runCopy = (
     }
     const run = spawnSync(
       process.execPath,
-      ["--import", "./resolve-hook.mjs", path.join(ROOT, "scripts/mcp.mjs")],
+      ["--import", "./end-wait.mjs", path.join(ROOT, "scripts/mcp.mjs")],
       {
         cwd: dir,
         input: `${messages.map(m => (typeof m === "string" ? m : JSON.stringify({ jsonrpc: "2.0", ...m }))).join("\n")}\n`,
@@ -199,21 +200,13 @@ const resultText = answer => JSON.parse(answer.result.content[0].text)
 // default, so a server that stopped reading the variable fails here.
 const DELTA_TIMEOUT_MS = 31_000
 
-// Resolves design-delta as if from the fixture's own scripts/mcp.mjs, and ends
-// the server's wait on it when a stand-in says it will not answer (`hang()`
-// writes the file), so a test of that wait never watches the clock (#163). It
-// ends the first wait only: a server that asked a hung child again would sit
-// out the real limit, and the run would time out (#107).
-const RESOLVE_HOOK = `
+// Ends the server's wait on design-delta when a stand-in says it will not
+// answer (`hang()` writes the file), so a test of that wait never watches the
+// clock (#163). It ends the first wait only: a server that asked a hung child
+// again would sit out the real limit, and the run would time out (#107).
+const END_WAIT = `
 import { existsSync } from "node:fs"
-import { registerHooks } from "node:module"
 import path from "node:path"
-import { pathToFileURL } from "node:url"
-const parentURL = pathToFileURL(path.join(process.env.MCP_ROOT, "scripts/mcp.mjs")).href
-registerHooks({
-  resolve: (specifier, context, next) =>
-    next(specifier, specifier === "design-delta" ? { ...context, parentURL } : context),
-})
 const { setTimeout, clearTimeout } = globalThis
 const waits = new Map()
 globalThis.setTimeout = (done, ms) => {
@@ -262,7 +255,10 @@ test("without design-delta its own tools still answer, and design-delta's say wh
   )
   assert.equal(rules.result.isError, false)
   assert.equal(contract.result.isError, true)
-  assert.match(contract.result.content[0].text, /design-delta could not start/)
+  assert.match(
+    contract.result.content[0].text,
+    /design-delta could not start: design-delta is not installed: run `npm install`/,
+  )
 })
 
 // A stand-in design-delta server: answers the handshake with `onInit`'s source
@@ -666,6 +662,17 @@ test("a design-delta bin given as a string is run, its stray lines are skipped, 
   assert.ok(list.result.tools.some(entry => entry.name === "failing_tool"))
   assert.equal(answer.result.isError, true)
   assert.equal(resultText(answer).error, "contract not found")
+})
+
+test("#255 the server finds design-delta however deep its entry sits", () => {
+  for (const entry of ["index.mjs", "dist/esm/src/index.mjs"]) {
+    const [, list] = runCopy(HANDSHAKE, {
+      entry,
+      delta: fakeDelta({ tools: [tool("lent_tool")] }),
+    })
+    const names = list.result.tools.map(({ name }) => name)
+    assert.ok(names.includes("lent_tool"), `${entry}: ${names.join(", ")}`)
+  }
 })
 
 test("a design-delta whose tools/list has no result lends no tools", () => {

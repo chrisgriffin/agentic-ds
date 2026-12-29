@@ -12,6 +12,7 @@ import {
 } from "node:fs"
 import path from "node:path"
 
+import { designDelta } from "./design-delta.mjs"
 import { format } from "./format.mjs"
 
 export function addComponent(name) {
@@ -23,6 +24,8 @@ export function addComponent(name) {
   const dir = path.join("components", name)
   if (existsSync(dir)) throw new Error(`${dir} already exists`)
 
+  // Before anything is written, so none installed leaves nothing behind.
+  const engine = designDelta()
   const files = templates(name, pascal)
   mkdirSync(dir)
   for (const [file, text] of Object.entries(files))
@@ -33,8 +36,8 @@ export function addComponent(name) {
   const drafted = () => {
     try {
       return execFileSync(
-        "npx",
-        ["design-delta", "scaffold", pascal, "--json", "--quiet"],
+        process.execPath,
+        [engine, "scaffold", pascal, "--json", "--quiet"],
         { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] },
       )
     } catch (error) {

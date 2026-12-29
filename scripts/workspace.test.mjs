@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
-import { mkdirSync, symlinkSync, writeFileSync } from "node:fs"
+import { mkdirSync, symlinkSync } from "node:fs"
 import path from "node:path"
 import { test } from "node:test"
 import { stripVTControlCharacters } from "node:util"
@@ -20,7 +20,11 @@ const inWorkspace = (t, entries) =>
     { workspace: true },
   )
 
-const STORYBOOK = [".storybook", "terrazzo.config.mjs"]
+const STORYBOOK = [
+  ".storybook",
+  "terrazzo.config.mjs",
+  "scripts/design-delta.mjs",
+]
 const storybookConfig = async dir => {
   const { config } = await loadConfigFromFile(
     { command: "build", mode: "production" },
@@ -37,21 +41,15 @@ test("#249 Storybook's config finds design-delta where a workspace installs it",
 })
 
 // npx, asked for a package that is not there, downloads the latest and runs it.
+// The commands and the edit hook are held to the same in design-delta.test.mjs.
 test("#249 with no design-delta installed, Storybook says so and downloads none", async t => {
-  const { dir, at, has, uninstall } = inWorkspace(t, STORYBOOK)
+  const { dir, at, has, uninstall, fakeNpx } = inWorkspace(t, STORYBOOK)
   uninstall()
   mkdirSync(at("node_modules"))
   symlinkSync(installed("@terrazzo"), at("node_modules/@terrazzo"))
-  // An npx that leaves a mark and answers as design-delta would.
-  mkdirSync(at("bin"))
-  writeFileSync(
-    at("bin/npx"),
-    `#!/bin/sh\ntouch "${at("npx-ran")}"\necho '{"findings":[]}'\n`,
-    { mode: 0o755 },
-  )
   const { PATH } = process.env
   t.after(() => (process.env.PATH = PATH))
-  process.env.PATH = `${at("bin")}${path.delimiter}${PATH}`
+  process.env.PATH = fakeNpx()
   await assert.rejects(
     storybookConfig(dir),
     /design-delta is not installed.*npm install/,
