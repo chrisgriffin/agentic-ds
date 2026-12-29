@@ -15,3 +15,14 @@ export const Neutral: Story = {}
 export const Accent: Story = { args: { tone: "accent" } }
 export const Success: Story = { args: { tone: "success" } }
 export const Danger: Story = { args: { tone: "danger" } }
+/** In a space too narrow for it, the label keeps to one line and runs past. */
+export const Narrow: Story = {
+  args: { children: "In review" },
+  decorators: [
+    Story => (
+      <div style={{ inlineSize: 0 }}>
+        <Story />
+      </div>
+    ),
+  ],
+}

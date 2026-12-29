@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs"
 import { render, screen } from "@testing-library/react"
 import { createRef } from "react"
 import { expect, test } from "vitest"
@@ -10,6 +11,18 @@ test("renders its label and tone class", () => {
   render(<Badge tone="accent">New</Badge>)
   const badge = screen.getByText("New")
   expect(badge).toHaveClass("badge", "accent")
+})
+
+// Vitest leaves the stylesheet out, so the test puts it on the page.
+test("#262 a two-word label stays on one line", () => {
+  const css = readFileSync("components/badge/badge.module.css", "utf8")
+  render(
+    <>
+      <style>{css}</style>
+      <Badge>In review</Badge>
+    </>,
+  )
+  expect(screen.getByText("In review")).toHaveStyle({ whiteSpace: "nowrap" })
 })
 
 test("#147 a ref reaches the element", () => {
