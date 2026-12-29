@@ -12,6 +12,7 @@ import {
 import path from "node:path"
 import { test } from "node:test"
 
+import { runInit } from "./run-init.mjs"
 import { ROOT, tempDirEach } from "./test-folders.mjs"
 import { gitIn as git, wrappedGit as wrappedGitIn } from "./test-git.mjs"
 
@@ -110,6 +111,40 @@ test("#75 in a clean repo it keeps the history and branch and names what it repl
     /✓ Replaced {2}LICENSE, README\.md \(git diff shows what changed\)/,
   )
   assert.match(git(repo, "status", "--porcelain").stdout, /^ M README\.md$/m)
+})
+
+// init drops the template's issue references, and only the template's: a
+// file the repo already held keeps its own, and a file the copy wrote over is
+// the template's (#257).
+test("#257 a repo's own files keep their issue references, and the template's lose theirs", () => {
+  githubRepo()
+  mkdirSync(path.join(repo, "docs"))
+  const own = {
+    "docs/notes.md": "Fixed the login loop (#12).\n",
+    "a.ts": "// the API drops the first call (#12).\nexport const a = 1\n",
+  }
+  for (const [rel, text] of Object.entries(own))
+    writeFileSync(path.join(repo, rel), text)
+  writeFileSync(path.join(repo, "README.md"), "Mine (#12).\n")
+  git(repo, "add", "-A")
+  assert.equal(git(repo, "commit", "--quiet", "-m", "own").status, 0)
+  assert.equal(create(repo).status, 0)
+  // npm and npx stand in for the install and the gate, which need the network.
+  const bin = path.join(dir, "bin")
+  mkdirSync(bin)
+  for (const name of ["npm", "npx"])
+    writeFileSync(path.join(bin, name), "#!/bin/sh\nexit 0\n", { mode: 0o755 })
+  const init = runInit(repo, ["--name", "sample-system", ...VALUES], {
+    env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}` },
+  })
+  assert.equal(init.status, 0, init.stderr)
+  for (const [rel, text] of Object.entries(own))
+    assert.equal(readFileSync(path.join(repo, rel), "utf8"), text, rel)
+  assert.match(TEMPLATE_README, /\(#\d+[,)]/, "the template names its issues")
+  assert.doesNotMatch(
+    readFileSync(path.join(repo, "README.md"), "utf8"),
+    /\(#\d+[,)]/,
+  )
 })
 
 for (const [change, make] of [

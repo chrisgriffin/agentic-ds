@@ -113,6 +113,26 @@ export const dropIssueRefs = (text, file) =>
         .replace(COMMENT, comment => edit(comment, COMMENT_PROSE))
         .replace(TITLE, "$1")
 
+// The files under root that git holds as committed, by path from root: none
+// outside a repository, or in a clone of the template.
+const ownFiles = root => {
+  const git = (...args) =>
+    execSync(`git ${args.join(" ")}`, {
+      cwd: root,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    })
+  let tracked, changed
+  try {
+    if (git("ls-files", "-z", self)) return new Set()
+    tracked = git("ls-files", "-z", ".")
+    changed = new Set(git("ls-files", "-z", "--modified", ".").split("\0"))
+  } catch {
+    return new Set()
+  }
+  return new Set(tracked.split("\0").filter(rel => rel && !changed.has(rel)))
+}
+
 // root is the copy to rewrite and argv its arguments. Run as a script, root is
 // the folder above this one; a test runs this checkout's script on a temp copy,
 // so coverage counts it (#177).
@@ -241,9 +261,14 @@ export function init(root, argv) {
   if (figma) swaps.push(["FIGMA_FILE_KEY", figma])
 
   // The dock writes this hook, whose issue numbers are the engine's; cli/ leaves
-  // the copy below.
+  // the copy below. A file git holds unchanged is the folder's own, already
+  // there when the create command copied the template in (#257), unless git
+  // holds this script too: then the folder is a clone of the template.
+  const own = ownFiles(root)
   const keepsRefs = rel =>
-    rel === ".claude/hooks/design-delta-verify.mjs" || rel.startsWith("cli/")
+    rel === ".claude/hooks/design-delta-verify.mjs" ||
+    rel.startsWith("cli/") ||
+    own.has(rel)
   const changed = new Set()
   for (const rel of walk("")) {
     if (rel === self) continue
