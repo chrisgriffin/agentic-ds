@@ -1,0 +1,207 @@
+{
+  "$schema": "../../node_modules/design-delta/schema/contract.schema.json",
+  "id": "button",
+  "title": "Button",
+  "status": "published",
+  "sources": {
+    "code": {
+      "path": "components/button/button.tsx",
+      "styles": "components/button/button.module.css"
+    }
+  },
+  "props": {
+    "children": {
+      "type": "string",
+      "_comment": "The label, text only."
+    },
+    "size": {
+      "type": "enum",
+      "values": ["sm", "md", "lg"],
+      "default": "md",
+      "required": false
+    },
+    "variant": {
+      "type": "enum",
+      "values": ["default", "outline"],
+      "default": "default",
+      "required": false
+    },
+    "state": {
+      "type": "enum",
+      "values": ["resting", "hover", "active", "focus-visible", "disabled"],
+      "default": "resting",
+      "code": "none",
+      "_comment": "Design-only interaction axis: code realizes each value as the pseudo-class of that name, never as a `state` prop, which `code: none` asserts. `disabled` is on when the native `disabled` attribute is set, which Button passes through."
+    },
+    "iconBefore": {
+      "type": "slot",
+      "required": false,
+      "_comment": "A design slot always occupies space, so a design tool models it as a boolean toggling a preset icon; code takes the node itself."
+    }
+  },
+  "anatomy": {
+    "root": {
+      "type": "container",
+      "element": "button",
+      "codeClass": "button",
+      "content": {
+        "$prop": "children"
+      }
+    }
+  },
+  "styles": {
+    "root": {
+      "base": {
+        "borderRadius": {
+          "token": "radius.md"
+        },
+        "background": {
+          "token": "color.surface.primary.default"
+        },
+        "color": {
+          "token": "color.fg.on-primary"
+        },
+        "padding": {
+          "block": {
+            "token": "inset.sm"
+          },
+          "inline": {
+            "token": "inset.md"
+          }
+        },
+        "border": {
+          "width": {
+            "token": "border-width.thin"
+          },
+          "color": "raw(transparent)"
+        },
+        "fontFamily": {
+          "token": "font-family.body"
+        },
+        "fontSize": {
+          "token": "font-size.md"
+        },
+        "fontWeight": {
+          "token": "font-weight.semibold"
+        },
+        "lineHeight": {
+          "token": "line-height.flat"
+        },
+        "gap": {
+          "token": "inline.sm"
+        }
+      },
+      "variants": [
+        {
+          "when": {
+            "size": "sm"
+          },
+          "padding": {
+            "block": {
+              "token": "inset.xs"
+            },
+            "inline": {
+              "token": "inset.sm"
+            }
+          },
+          "fontSize": {
+            "token": "font-size.sm"
+          }
+        },
+        {
+          "when": {
+            "size": "lg"
+          },
+          "padding": {
+            "block": {
+              "token": "inset.md"
+            },
+            "inline": {
+              "token": "inset.lg"
+            }
+          },
+          "fontSize": {
+            "token": "font-size.lg"
+          }
+        },
+        {
+          "when": {
+            "variant": "outline"
+          },
+          "background": "raw(transparent)",
+          "color": {
+            "token": "color.fg.primary.default"
+          },
+          "border": {
+            "color": {
+              "token": "color.border.primary.default"
+            }
+          }
+        },
+        {
+          "when": {
+            "state": "hover"
+          },
+          "background": {
+            "token": "color.surface.primary.hover"
+          }
+        },
+        {
+          "when": {
+            "state": "active"
+          },
+          "background": {
+            "token": "color.surface.primary.active"
+          }
+        },
+        {
+          "when": {
+            "state": "focus-visible"
+          },
+          "_comment": "The focus ring. A contract has no field for an outline, nor for a shadow on a state, so the ring and the line inside the edge (box-shadow, border-width.medium in the label's color) are not bound here: this entry fails the gate when the stylesheet has no :focus-visible rule, and tokens/scripts/focus-ring.test.mjs when that rule sets no outline from a token, and button.test.tsx when it draws no line inside."
+        },
+        {
+          "when": {
+            "state": "disabled"
+          },
+          "background": {
+            "token": "color.surface.muted"
+          },
+          "color": {
+            "token": "color.fg.muted"
+          },
+          "border": {
+            "color": {
+              "token": "color.border.default"
+            }
+          }
+        },
+        {
+          "when": {
+            "variant": "outline",
+            "state": "hover"
+          },
+          "background": {
+            "token": "color.surface.primary.subtle"
+          }
+        },
+        {
+          "when": {
+            "variant": "outline",
+            "state": "active"
+          },
+          "background": {
+            "token": "color.surface.primary.subtle"
+          }
+        },
+        {
+          "when": {
+            "variant": "outline",
+            "state": "disabled"
+          },
+          "background": "raw(transparent)"
+        }
+      ]
+    }
+  }
+}

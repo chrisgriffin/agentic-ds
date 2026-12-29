@@ -1,0 +1,25 @@
+name: Deploy Storybook
+
+# Thin stub: on every push to main, builds the tokens and the Storybook and
+# publishes storybook-static/ to GitHub Pages (the repo's Pages source is
+# "GitHub Actions"), through chrisgriffin/workflows' _reusable-deploy-pages.yml.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  pages:
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: chrisgriffin/workflows/.github/workflows/_reusable-deploy-pages.yml@develop
+    with:
+      build_command: npm run build:tokens && npm run build-storybook
+      path: storybook-static

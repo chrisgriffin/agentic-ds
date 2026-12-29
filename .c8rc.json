@@ -1,0 +1,12 @@
+{
+  "report-dir": "coverage/node",
+  "all": true,
+  "include": ["cli/**/*.mjs", "scripts/**/*.mjs", "tokens/scripts/**/*.mjs"],
+  "exclude": ["**/*.test.mjs"],
+  "reporter": ["text-summary", "json-summary"],
+  "check-coverage": true,
+  "statements": 100,
+  "branches": 100,
+  "functions": 100,
+  "lines": 100
+}

@@ -1,0 +1,78 @@
+{
+  "extends": ["stylelint-config-standard", "stylelint-config-css-modules"],
+  "plugins": [
+    "stylelint-value-no-unknown-custom-properties",
+    "stylelint-declaration-strict-value"
+  ],
+  "rules": {
+    "color-named": "never",
+    "csstools/value-no-unknown-custom-properties": [
+      true,
+      {
+        "importFrom": ["tokens/css/tokens.css"]
+      }
+    ],
+    "declaration-property-value-disallowed-list": [
+      {
+        "/^(?!content$)/": [
+          "/(^|[\\s(,*\\/+-])(?=[\\d.]*[1-9])[\\d.]+(px|r?em|r?ex|r?ch|r?cap|r?ic|r?lh|pt|pc|cm|mm|in|q|m?s)\\b/i",
+          "/(^|[\\s(,])#[\\da-f]{3,8}\\b/i",
+          "/\\b(rgba?|hsla?|hwb|(ok)?(lab|lch)|color|cubic-bezier|steps|linear)\\(/i",
+          "/\\b(calc|min|max|clamp)\\((?![\\s\\S]*(var\\(|%|\\dd?s?v[hw]))/i"
+        ],
+        "/^(transition|animation)/": [
+          "/(^|[\\s,])(ease(-in)?(-out)?|linear|step-start|step-end)(?=[\\s,]|$)/i"
+        ],
+        "/^(border|outline|column-rule)/": [
+          "/(^|[\\s,])(thin|medium|thick)(?=[\\s,]|$)/i"
+        ]
+      },
+      {
+        "message": "Expected a token, var(--…), in place of a raw length, time, color or curve"
+      }
+    ],
+    "scale-unlimited/declaration-strict-value": [
+      [
+        "/color$/",
+        "fill",
+        "stroke",
+        "font-family",
+        "font-size",
+        "font-weight",
+        "line-height",
+        "/^border(-[a-z]+)*-radius$/",
+        "/^(margin|padding)(-[a-z]+)*$/",
+        "/gap$/",
+        "opacity",
+        "z-index",
+        "/^(transition|animation)-(duration|delay|timing-function)$/"
+      ],
+      {
+        "expandShorthand": true,
+        "ignoreValues": {
+          "": [
+            "0",
+            "0s",
+            "0ms",
+            "auto",
+            "inherit",
+            "initial",
+            "unset",
+            "none",
+            "currentcolor",
+            "transparent",
+            "normal",
+            "/^-?[\\d.]+(vh|vw|svh|dvh|%)$/"
+          ],
+          "opacity": ["0", "1", "inherit", "initial", "unset"]
+        }
+      }
+    ],
+    "selector-class-pattern": [
+      "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$|^[a-z][a-zA-Z0-9]+$",
+      {
+        "message": "Expected class selector to be kebab-case or camelCase (CSS Modules read camelCase as a property)"
+      }
+    ]
+  }
+}
