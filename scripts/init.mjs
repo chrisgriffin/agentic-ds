@@ -113,6 +113,22 @@ export const dropIssueRefs = (text, file) =>
         .replace(COMMENT, comment => edit(comment, COMMENT_PROSE))
         .replace(TITLE, "$1")
 
+// Whether npm installs `root` as part of a workspace: its prefix is then the
+// workspace's root, a folder above. An npm that cannot say fails at the install
+// below, which names the command.
+const inWorkspace = root => {
+  try {
+    const prefix = execSync("npm prefix", {
+      cwd: root,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim()
+    return realpathSync(prefix) !== realpathSync(root)
+  } catch {
+    return false
+  }
+}
+
 // root is the copy to rewrite and argv its arguments. Run as a script, root is
 // the folder above this one; a test runs this checkout's script on a temp copy,
 // so coverage counts it (#177).
@@ -412,6 +428,7 @@ export function init(root, argv) {
   // The lock file is renamed here, not by an install, so it stays the template's:
   // npm install lets the local npm re-resolve it, and another npm can drop an
   // entry the npm 10 on CI's Node 22 needs (#44). npm ci below installs it and writes nothing.
+  // In a workspace npm reads the lock file at the workspace's root, never this one.
   edit(lockfile, lock => {
     lock.name = lock.packages[""].name = name
     lock.version = lock.packages[""].version = "0.0.0"
@@ -464,7 +481,13 @@ export function init(root, argv) {
       process.exit(1)
     }
   }
-  run("npm ci --no-audit --no-fund")
+  // npm ci refuses the lock file at a workspace's root, which cannot list a
+  // system added a moment ago. npm install adds it, and shallow puts what the
+  // workspace lacks in the system's own folder: npm's default would raise a
+  // version the workspace has locked to share it (#250).
+  run(
+    `npm ${inWorkspace(root) ? "install --install-strategy=shallow" : "ci"} --no-audit --no-fund`,
+  )
   // Its closing line says the hook is not wired, which the copy's settings do.
   run("npx design-delta dock", "pipe")
   run("npx prettier --write . --log-level warn")
