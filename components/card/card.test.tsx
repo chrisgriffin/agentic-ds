@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs"
 import { render, screen } from "@testing-library/react"
 import { createRef } from "react"
 import { expect, test } from "vitest"
@@ -31,6 +32,22 @@ test("padding none drops the inset", () => {
     </Card>,
   )
   expect(screen.getByTestId("card")).toHaveClass("paddingNone")
+})
+
+// Vitest leaves the stylesheet out, so the test puts it on the page.
+test("#263 a Card with no padding clips its content, and a padded one does not", () => {
+  const css = readFileSync("components/card/card.module.css", "utf8")
+  render(
+    <>
+      <style>{css}</style>
+      <Card data-testid="flush" padding="none">
+        Body
+      </Card>
+      <Card data-testid="padded">Body</Card>
+    </>,
+  )
+  expect(screen.getByTestId("flush")).toHaveStyle({ overflow: "clip" })
+  expect(screen.getByTestId("padded")).not.toHaveStyle({ overflow: "clip" })
 })
 
 test("#243 a Card under an h1 can hold an h2, so no heading level is skipped", async () => {

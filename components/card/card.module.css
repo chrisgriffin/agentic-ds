@@ -13,4 +13,5 @@
 
 .paddingNone {
   padding: 0;
+  overflow: clip;
 }
