@@ -11,6 +11,7 @@
   "include": [
     "components",
     "tokens/scripts",
+    "scripts/*.d.mts",
     ".storybook/**/*",
     "test-utils",
     "types",

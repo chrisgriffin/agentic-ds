@@ -11,6 +11,8 @@ import path from "node:path"
 import { createInterface } from "node:readline"
 import { fileURLToPath } from "node:url"
 
+import { designDelta } from "./design-delta.mjs"
+
 const PROTOCOL_VERSION = "2024-11-05"
 // How long design-delta's server gets to answer the handshake or one call
 // before the asker is told it did not, so a hung child never stops the queue.
@@ -20,8 +22,7 @@ const DELTA_TIMEOUT_MS = Number(process.env.MCP_DELTA_TIMEOUT_MS) || 30_000
 const MANIFEST_TIMEOUT_MS =
   Number(process.env.MCP_MANIFEST_TIMEOUT_MS) || 30_000
 // The system it answers for: this checkout, or MCP_ROOT, so the tests can run
-// this file against a fixture folder (they point design-delta's resolution at
-// it with a resolve hook; this file still resolves it from itself).
+// this file against a fixture folder.
 const root =
   process.env.MCP_ROOT ?? fileURLToPath(new URL("..", import.meta.url))
 const read = rel => readFileSync(path.join(root, rel), "utf8")
@@ -242,14 +243,7 @@ const startDelta = () =>
     }
     const unavailable = () => failed
     try {
-      const pkgRoot = fileURLToPath(
-        new URL("..", import.meta.resolve("design-delta")),
-      )
-      const { bin } = JSON.parse(
-        readFileSync(path.join(pkgRoot, "package.json"), "utf8"),
-      )
-      const main = typeof bin === "string" ? bin : bin["design-delta"]
-      child = spawn(process.execPath, [path.join(pkgRoot, main), "mcp"], {
+      child = spawn(process.execPath, [designDelta(root), "mcp"], {
         cwd: root,
         stdio: ["pipe", "pipe", "pipe"],
       })
