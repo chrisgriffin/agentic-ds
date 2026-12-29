@@ -45,7 +45,7 @@ test("#258 a system's own tests pass with a design block in its config", t => {
       "run",
       "test-utils/contract-coverage.test.ts",
       "--coverage.enabled=false",
-      "--testNamePattern=#208 the edit hook blocks",
+      "--testNamePattern=the edit hook blocks a fresh checkout",
     ],
   ]) {
     const run = spawnSync(command, args, {
