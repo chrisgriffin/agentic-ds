@@ -15,6 +15,7 @@ import {
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
+import { stripVTControlCharacters } from "node:util"
 
 const repo = fileURLToPath(new URL("..", import.meta.url))
 
@@ -28,6 +29,18 @@ for (let at = repo; at !== path.dirname(at); at = path.dirname(at))
 /** Where this checkout finds `file`, a path inside a node_modules. */
 export const installed = file =>
   installs.map(one => path.join(one, file)).find(existsSync)
+
+/**
+ * Copies this checkout's design-delta.json to `to` without its `design` block.
+ * A copy holds no design snapshots, so a block there fails `verify` on the
+ * design side; the tests that copy the config check the code side (#258).
+ */
+export function copyConfig(to) {
+  const text = readFileSync(path.join(repo, "design-delta.json"), "utf8")
+  const config = JSON.parse(text.replace(/^\uFEFF/, ""))
+  delete config.design
+  writeFileSync(to, `${JSON.stringify(config, null, 2)}\n`)
+}
 
 /** A new folder under `root` that finds the packages this checkout does. */
 export function installIn(root) {
@@ -51,7 +64,9 @@ export function system(t, entries, { workspace = false } = {}) {
   const dir = workspace ? path.join(home, "packages/system") : home
   mkdirSync(dir, { recursive: true })
   for (const entry of entries)
-    cpSync(path.join(repo, entry), path.join(dir, entry), { recursive: true })
+    if (entry === "design-delta.json") copyConfig(path.join(dir, entry))
+    else
+      cpSync(path.join(repo, entry), path.join(dir, entry), { recursive: true })
   const at = file => path.join(dir, file)
   return {
     dir,
@@ -94,6 +109,24 @@ export function system(t, entries, { workspace = false } = {}) {
           env: { ...process.env, ...env },
         },
       ),
+  }
+}
+
+/**
+ * Runs each `[passed, command, ...args]` in `dir`, a copy: it exits 0 and its
+ * output matches `passed`, the count of the tests it ran.
+ */
+export function runsIn(dir, runs) {
+  for (const [passed, command, ...args] of runs) {
+    const run = spawnSync(command, args, {
+      cwd: dir,
+      encoding: "utf8",
+      // Set, it makes a nested `node --test` skip every file and pass.
+      env: { ...process.env, NODE_TEST_CONTEXT: undefined },
+    })
+    assert.equal(run.status, 0, run.stdout + run.stderr)
+    // CI colours the output, which splits the words a pattern matches.
+    assert.match(stripVTControlCharacters(run.stdout), passed)
   }
 }
 

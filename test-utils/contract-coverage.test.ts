@@ -16,7 +16,7 @@ import { fileURLToPath } from "node:url"
 import ts from "typescript"
 import { afterEach, beforeEach, expect, test } from "vitest"
 
-import { installed, installIn } from "../scripts/test-system.mjs"
+import { copyConfig, installed, installIn } from "../scripts/test-system.mjs"
 
 /**
  * Holds CLAUDE.md invariant 2 at the gate: a component no contract references
@@ -56,7 +56,7 @@ let project: string
 beforeEach(() => {
   temp = mkdtempSync(join(tmpdir(), "contract-coverage-"))
   project = installIn(temp)
-  cpSync(join(ROOT, "design-delta.json"), join(project, "design-delta.json"))
+  copyConfig(join(project, "design-delta.json"))
   for (const dir of ["components", "tokens"]) {
     cpSync(join(ROOT, dir), join(project, dir), { recursive: true })
   }
