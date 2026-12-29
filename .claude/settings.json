@@ -48,7 +48,7 @@
           },
           {
             "type": "command",
-            "command": "cd \"$CLAUDE_PROJECT_DIR\" && node .claude/hooks/design-delta-verify.mjs"
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" && node scripts/run-hook.mjs .claude/hooks/design-delta-verify.mjs"
           }
         ]
       }

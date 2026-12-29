@@ -455,7 +455,8 @@ test.each([
   "#208 the edit hook blocks a fresh checkout's drift from %s",
   (_, folder) => {
     const baseline = join(".design-delta", "hook-baseline.json")
-    cpSync(join(ROOT, ".claude"), join(project, ".claude"), { recursive: true })
+    for (const dir of [".claude", "scripts"])
+      cpSync(join(ROOT, dir), join(project, dir), { recursive: true })
     cpSync(join(ROOT, baseline), join(project, baseline))
     const settings = JSON.parse(
       readFileSync(join(project, ".claude", "settings.json"), "utf8"),

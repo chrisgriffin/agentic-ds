@@ -70,6 +70,19 @@ export function system(t, entries, { workspace = false } = {}) {
       assert.notEqual(after, before, `${file} has no ${from}`)
       writeFileSync(at(file), after)
     },
+    /**
+     * The PATH with an npx first that never downloads: it leaves `npx-ran`
+     * behind and answers as a design-delta that found nothing would.
+     */
+    fakeNpx: () => {
+      mkdirSync(at("bin"))
+      writeFileSync(
+        at("bin/npx"),
+        `#!/bin/sh\ntouch "${at("npx-ran")}"\necho '{"findings":{"gating":[]}}'\n`,
+        { mode: 0o755 },
+      )
+      return `${at("bin")}${path.delimiter}${process.env.PATH}`
+    },
     /** This checkout's `npm run ds`, in the copy. */
     ds: (args, env) =>
       spawnSync(
