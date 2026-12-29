@@ -63,7 +63,9 @@ for (const name of [...KEPT, ONCE]) {
       .filter(p => !p.startsWith("/") && /\/|\.(md|json|html|mjs)$/.test(p))
       // A bare extension (`.contract.json`) names a kind of file, and the
       // built CSS exists only after a build (CLAUDE.md, invariant 4).
+      // A scoped npm package (`@chrisgriffinio/config`) is not a path (#261).
       .filter(p => !/^\.[\w.-]+$/.test(p) && !p.startsWith("tokens/css/"))
+      .filter(p => !p.startsWith("@"))
     assert.ok(paths.length > 3, `only ${paths.length} paths found`)
     for (const p of paths) {
       assert.ok(existsSync(new URL(p, root)), `${p} does not exist`)
