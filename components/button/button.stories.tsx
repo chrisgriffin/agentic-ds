@@ -26,3 +26,13 @@ export const DisabledOutline: Story = {
 export const WithIcon: Story = {
   args: { iconBefore: <span aria-hidden="true">→</span>, children: "Continue" },
 }
+/** Focus it: the ring outside is cut off here, and the line inside is not. */
+export const AtAClippedEdge: Story = {
+  decorators: [
+    Story => (
+      <div style={{ display: "inline-block", overflow: "clip" }}>
+        <Story />
+      </div>
+    ),
+  ],
+}

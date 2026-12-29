@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs"
 import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { createRef } from "react"
@@ -72,6 +73,13 @@ test("keyboard: a disabled Button is skipped by Tab and fires nothing on Enter o
   await user.keyboard("{Enter}")
   await user.keyboard(" ")
   expect(onClick).not.toHaveBeenCalled()
+})
+
+// jsdom applies no nested rule, so this reads the stylesheet's own words.
+test("#263 a focused Button draws a line inside its edge, which no container can clip", () => {
+  const css = readFileSync("components/button/button.module.css", "utf8")
+  const [, focused] = /&:focus-visible \{([^}]*)\}/.exec(css) ?? []
+  expect(focused).toMatch(/box-shadow: inset 0 0 0 var\([\w-]+\) currentcolor;/)
 })
 
 test("#147 a ref reaches the element", () => {
