@@ -10,6 +10,7 @@
   font-size: var(--ads-font-size-xs);
   font-weight: var(--ads-font-weight-medium);
   line-height: var(--ads-line-height-flat);
+  white-space: nowrap;
 }
 
 .accent {
