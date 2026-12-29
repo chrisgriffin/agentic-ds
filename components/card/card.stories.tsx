@@ -30,3 +30,23 @@ export const TitleAsH2: Story = {
   },
 }
 export const NoPadding: Story = { args: { padding: "none" } }
+/** With no padding, what fills the card is cut to its rounded corners. */
+export const Filled: Story = {
+  args: {
+    padding: "none",
+    children: (
+      <svg
+        role="img"
+        aria-label="A cover image"
+        viewBox="0 0 16 3"
+        display="block"
+      >
+        <rect
+          width="16"
+          height="3"
+          fill="var(--ads-color-surface-primary-default)"
+        />
+      </svg>
+    ),
+  },
+}
