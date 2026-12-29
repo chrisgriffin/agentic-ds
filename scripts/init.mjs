@@ -116,9 +116,10 @@ export const dropIssueRefs = (text, file) =>
 // The files under root that were there before the template was copied in
 // (#257): those git holds unchanged, by path from root, none outside a
 // repository or in a clone of the template, which holds this script unchanged.
-// The first run writes them to the git folder, so a run again after a failure,
-// once the rewrites below have changed some, reads the same ones; the run that
-// finishes removes it.
+// The first run writes them to the git folder with root and HEAD, so a run
+// again after a failure, once the rewrites below have changed some, reads the
+// same ones; a record for another root or HEAD is stale and ignored, and the
+// run that finishes removes it.
 const ownFiles = root => {
   const git = (...args) =>
     execFileSync("git", args, {
@@ -133,14 +134,28 @@ const ownFiles = root => {
   } catch {
     return { own: new Set(), record: undefined }
   }
-  if (existsSync(record))
-    return { own: new Set(JSON.parse(readFileSync(record, "utf8"))), record }
+  let head = ""
+  try {
+    head = git("rev-parse", "--verify", "--quiet", "HEAD").trim()
+  } catch {
+    // A repository with no commit yet holds no files of its own.
+  }
+  const at = { root: path.resolve(root), head }
+  const saved = existsSync(record)
+    ? JSON.parse(readFileSync(record, "utf8"))
+    : {}
+  if (
+    saved.root === at.root &&
+    saved.head === at.head &&
+    Array.isArray(saved.own)
+  )
+    return { own: new Set(saved.own), record }
   const list = (...args) => git("ls-files", "-z", ...args, ".").split("\0")
   const changed = new Set(list("--modified"))
-  const own = list().filter(rel => rel && !changed.has(rel))
-  const clone = own.includes(self)
-  writeFileSync(record, JSON.stringify(clone ? [] : own))
-  return { own: new Set(clone ? [] : own), record }
+  const files = list().filter(rel => rel && !changed.has(rel))
+  const own = files.includes(self) ? [] : files
+  writeFileSync(record, JSON.stringify({ ...at, own }))
+  return { own: new Set(own), record }
 }
 const OWN = "init-own-files.json"
 

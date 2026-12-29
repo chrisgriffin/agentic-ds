@@ -177,6 +177,39 @@ test("#257 init run again after a failure still keeps the repo's own references"
   keeps({ ...OWN, "docs/built.md": "Built with sample-system (#12).\n" })
 })
 
+// A run that failed leaves its list behind; one for another folder or commit
+// is stale, so a later run lists the repo's files again.
+const recordOf = () =>
+  path.join(
+    repo,
+    git(repo, "rev-parse", "--git-path", "init-own-files.json").stdout.trim(),
+  )
+test("#257 a file committed after a failed run keeps its own references", () => {
+  ownRepo(OWN, {})
+  assert.equal(initWith(3).status, 1)
+  assert.ok(existsSync(recordOf()), "the failed run leaves its list")
+  writeFileSync(path.join(repo, "later.md"), "Added later (#13).\n")
+  git(repo, "add", "later.md")
+  assert.equal(git(repo, "commit", "--quiet", "-m", "later").status, 0)
+  const init = initWith(0)
+  assert.equal(init.status, 0, init.stderr)
+  keeps({ ...OWN, "later.md": "Added later (#13).\n" })
+})
+
+test("#257 a list left for another folder is not read", () => {
+  ownRepo(OWN, {})
+  const record = recordOf()
+  const head = git(repo, "rev-parse", "HEAD").stdout.trim()
+  writeFileSync(
+    record,
+    JSON.stringify({ root: path.join(repo, "sub"), head, own: ["README.md"] }),
+  )
+  const init = initWith(0)
+  assert.equal(init.status, 0, init.stderr)
+  keeps(OWN)
+  assert.doesNotMatch(readFileSync(path.join(repo, "README.md"), "utf8"), ISSUE)
+})
+
 for (const [change, make] of [
   ["a modified file", () => writeFileSync(path.join(repo, "README.md"), "x\n")],
   [
