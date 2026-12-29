@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Turns a fresh copy of the template into a named design system, then deletes
 // itself: `node scripts/init.mjs --name <kebab> --prefix <prefix> --owner <login>`.
-import { execSync } from "node:child_process"
+import { execFileSync, execSync } from "node:child_process"
 import {
   existsSync,
   readdirSync,
@@ -113,25 +113,36 @@ export const dropIssueRefs = (text, file) =>
         .replace(COMMENT, comment => edit(comment, COMMENT_PROSE))
         .replace(TITLE, "$1")
 
-// The files under root that git holds as committed, by path from root: none
-// outside a repository, or in a clone of the template.
+// The files under root that were there before the template was copied in
+// (#257): those git holds unchanged, by path from root, none outside a
+// repository or in a clone of the template, which holds this script unchanged.
+// The first run writes them to the git folder, so a run again after a failure,
+// once the rewrites below have changed some, reads the same ones; the run that
+// finishes removes it.
 const ownFiles = root => {
   const git = (...args) =>
-    execSync(`git ${args.join(" ")}`, {
+    execFileSync("git", args, {
       cwd: root,
       encoding: "utf8",
+      maxBuffer: Infinity,
       stdio: ["ignore", "pipe", "ignore"],
     })
-  let tracked, changed
+  let record
   try {
-    if (git("ls-files", "-z", self)) return new Set()
-    tracked = git("ls-files", "-z", ".")
-    changed = new Set(git("ls-files", "-z", "--modified", ".").split("\0"))
+    record = path.resolve(root, git("rev-parse", "--git-path", OWN).trim())
   } catch {
-    return new Set()
+    return { own: new Set(), record: undefined }
   }
-  return new Set(tracked.split("\0").filter(rel => rel && !changed.has(rel)))
+  if (existsSync(record))
+    return { own: new Set(JSON.parse(readFileSync(record, "utf8"))), record }
+  const list = (...args) => git("ls-files", "-z", ...args, ".").split("\0")
+  const changed = new Set(list("--modified"))
+  const own = list().filter(rel => rel && !changed.has(rel))
+  const clone = own.includes(self)
+  writeFileSync(record, JSON.stringify(clone ? [] : own))
+  return { own: new Set(clone ? [] : own), record }
 }
+const OWN = "init-own-files.json"
 
 // root is the copy to rewrite and argv its arguments. Run as a script, root is
 // the folder above this one; a test runs this checkout's script on a temp copy,
@@ -261,10 +272,8 @@ export function init(root, argv) {
   if (figma) swaps.push(["FIGMA_FILE_KEY", figma])
 
   // The dock writes this hook, whose issue numbers are the engine's; cli/ leaves
-  // the copy below. A file git holds unchanged is the folder's own, already
-  // there when the create command copied the template in (#257), unless git
-  // holds this script too: then the folder is a clone of the template.
-  const own = ownFiles(root)
+  // the copy below; a file the folder held before the template keeps its own.
+  const { own, record } = ownFiles(root)
   const keepsRefs = rel =>
     rel === ".claude/hooks/design-delta-verify.mjs" ||
     rel.startsWith("cli/") ||
@@ -515,6 +524,7 @@ export function init(root, argv) {
   // leaves (#62).
   edit(manifest, pkg => delete pkg.bin)
   edit(lockfile, lock => delete lock.packages[""].bin)
+  if (record) rmSync(record, { force: true })
   console.log(`\n${tick(`${name} is ready`)}\n`)
   console.log(
     rows([

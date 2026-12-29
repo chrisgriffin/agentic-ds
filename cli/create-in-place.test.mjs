@@ -115,36 +115,66 @@ test("#75 in a clean repo it keeps the history and branch and names what it repl
 
 // init drops the template's issue references, and only the template's: a
 // file the repo already held keeps its own, and a file the copy wrote over is
-// the template's (#257).
-test("#257 a repo's own files keep their issue references, and the template's lose theirs", () => {
+// the template's (#257). npm and npx stand in for the install and the gate,
+// which need the network; `exit` is what each stub exits with.
+const ownRepo = (own, replaced) => {
   githubRepo()
-  mkdirSync(path.join(repo, "docs"))
-  const own = {
-    "docs/notes.md": "Fixed the login loop (#12).\n",
-    "a.ts": "// the API drops the first call (#12).\nexport const a = 1\n",
-  }
-  for (const [rel, text] of Object.entries(own))
+  for (const [rel, text] of Object.entries({ ...own, ...replaced })) {
+    mkdirSync(path.dirname(path.join(repo, rel)), { recursive: true })
     writeFileSync(path.join(repo, rel), text)
-  writeFileSync(path.join(repo, "README.md"), "Mine (#12).\n")
+  }
   git(repo, "add", "-A")
   assert.equal(git(repo, "commit", "--quiet", "-m", "own").status, 0)
   assert.equal(create(repo).status, 0)
-  // npm and npx stand in for the install and the gate, which need the network.
-  const bin = path.join(dir, "bin")
-  mkdirSync(bin)
+}
+const initWith = exit => {
+  const bin = path.join(dir, `bin-${exit}`)
+  mkdirSync(bin, { recursive: true })
   for (const name of ["npm", "npx"])
-    writeFileSync(path.join(bin, name), "#!/bin/sh\nexit 0\n", { mode: 0o755 })
-  const init = runInit(repo, ["--name", "sample-system", ...VALUES], {
+    writeFileSync(path.join(bin, name), `#!/bin/sh\nexit ${exit}\n`, {
+      mode: 0o755,
+    })
+  return runInit(repo, ["--name", "sample-system", ...VALUES], {
     env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}` },
   })
-  assert.equal(init.status, 0, init.stderr)
+}
+const OWN = {
+  "docs/notes.md": "Fixed the login loop (#12).\n",
+  "a.ts": "// the API drops the first call (#12).\nexport const a = 1\n",
+}
+const keeps = own => {
   for (const [rel, text] of Object.entries(own))
     assert.equal(readFileSync(path.join(repo, rel), "utf8"), text, rel)
-  assert.match(TEMPLATE_README, /\(#\d+[,)]/, "the template names its issues")
-  assert.doesNotMatch(
-    readFileSync(path.join(repo, "README.md"), "utf8"),
-    /\(#\d+[,)]/,
-  )
+}
+const ISSUE = /\(#\d+[,)]/
+
+test("#257 a repo's own files keep their issue references, and the template's lose theirs", () => {
+  ownRepo(OWN, { "README.md": "Mine (#12).\n" })
+  const init = initWith(0)
+  assert.equal(init.status, 0, init.stderr)
+  keeps(OWN)
+  assert.match(TEMPLATE_README, ISSUE, "the template names its issues")
+  assert.doesNotMatch(readFileSync(path.join(repo, "README.md"), "utf8"), ISSUE)
+  const record = git(repo, "rev-parse", "--git-path", "init-own-files.json")
+  assert.ok(!existsSync(path.join(repo, record.stdout.trim())), "it is removed")
+})
+
+test("#257 a repo that held a scripts/init.mjs of its own still keeps its references", () => {
+  ownRepo(OWN, { "scripts/init.mjs": "// mine (#12).\n" })
+  const init = initWith(0)
+  assert.equal(init.status, 0, init.stderr)
+  keeps(OWN)
+})
+
+// The first run renames the template in the repo's own file, so the second
+// finds it changed.
+test("#257 init run again after a failure still keeps the repo's own references", () => {
+  const own = { ...OWN, "docs/built.md": "Built with agentic-ds (#12).\n" }
+  ownRepo(own, {})
+  assert.equal(initWith(3).status, 1)
+  const init = initWith(0)
+  assert.equal(init.status, 0, init.stderr)
+  keeps({ ...OWN, "docs/built.md": "Built with sample-system (#12).\n" })
 })
 
 for (const [change, make] of [
