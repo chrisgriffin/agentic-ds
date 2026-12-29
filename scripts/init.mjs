@@ -114,8 +114,9 @@ export const dropIssueRefs = (text, file) =>
         .replace(TITLE, "$1")
 
 // Whether npm installs `root` as part of a workspace: its prefix is then the
-// workspace's root, a folder above. An npm that cannot say fails at the install
-// below, which names the command.
+// workspace's root, a folder above. One that Yarn or Bun installs is not npm's:
+// npm would write over its lock file. An npm that cannot say fails at the
+// install below, which names the command.
 const inWorkspace = root => {
   try {
     const prefix = execSync("npm prefix", {
@@ -123,7 +124,10 @@ const inWorkspace = root => {
       encoding: "utf8",
       stdio: ["ignore", "pipe", "ignore"],
     }).trim()
-    return realpathSync(prefix) !== realpathSync(root)
+    return (
+      realpathSync(prefix) !== realpathSync(root) &&
+      !["yarn.lock", "bun.lock"].some(f => existsSync(path.join(prefix, f)))
+    )
   } catch {
     return false
   }
@@ -198,8 +202,10 @@ export function init(root, argv) {
   // A node_modules means an install already ran in this copy and may have
   // re-resolved the lock (#44), so the committed one is restored before anything
   // is written; a copy with no committed lock to restore stops here, unchanged.
+  // An install in a workspace never writes this lock (#250).
   const lockfile = path.join(root, "package-lock.json")
-  if (existsSync(path.join(root, "node_modules"))) {
+  const shared = inWorkspace(root)
+  if (!shared && existsSync(path.join(root, "node_modules"))) {
     let committed
     try {
       committed = execSync("git show HEAD:./package-lock.json", {
@@ -486,7 +492,7 @@ export function init(root, argv) {
   // workspace lacks in the system's own folder: npm's default would raise a
   // version the workspace has locked to share it (#250).
   run(
-    `npm ${inWorkspace(root) ? "install --install-strategy=shallow" : "ci"} --no-audit --no-fund`,
+    `npm ${shared ? "install --install-strategy=shallow" : "ci"} --no-audit --no-fund`,
   )
   // Its closing line says the hook is not wired, which the copy's settings do.
   run("npx design-delta dock", "pipe")

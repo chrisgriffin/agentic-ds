@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { after, before, test } from "node:test"
 import { Worker } from "node:worker_threads"
@@ -10,19 +10,22 @@ import { ROOT, tempDirEach } from "./test-folders.mjs"
 
 // A system created in a folder an npm workspace includes (#250), set up to the
 // end by the real npm. The packages are stand-ins from a registry this file
-// serves, so it needs no network; the real ones are the init check's in CI.
+// serves, so it needs no network and proves the install, not the gate.
 const json = file => JSON.parse(readFileSync(file, "utf8"))
 const write = (file, value) => writeFileSync(file, JSON.stringify(value))
 const { devDependencies } = json(path.join(ROOT, "package.json"))
 
 // What init itself needs installed, at the lowest version the template takes,
-// and an older React for a workspace to have locked.
-const NEEDED = ["react", "prettier", "design-delta"]
-const OLD_REACT = `${devDependencies.react.match(/\d+/)[0]}.0.0`
-const versionsOf = name => [
-  ...(name === "react" ? [OLD_REACT] : []),
-  devDependencies[name].replace(/^\D/, ""),
-]
+// and a package the system wants newer than the workspace has locked.
+const NEEDED = Object.fromEntries(
+  ["react", "prettier", "design-delta"].map(n => [n, devDependencies[n]]),
+)
+const VERSIONS = {
+  ...Object.fromEntries(
+    Object.entries(NEEDED).map(([n, range]) => [n, [range.replace(/^\D/, "")]]),
+  ),
+  shared: ["1.0.0", "1.1.0"],
+}
 
 // A thread of its own: the tests block this one while npm runs.
 const REGISTRY = `
@@ -57,7 +60,7 @@ let port
 before(async () => {
   registry = new Worker(REGISTRY, {
     eval: true,
-    workerData: Object.fromEntries(NEEDED.map(n => [n, versionsOf(n)])),
+    workerData: VERSIONS,
   })
   port = await new Promise((resolve, reject) =>
     registry.once("message", resolve).once("error", reject),
@@ -75,33 +78,39 @@ const npmEnv = () => ({
   npm_config_userconfig: path.join(dir, "npmrc"),
 })
 
-// Creates packages/sample-system in a workspace with `dependencies`, and
-// returns the lock file its root is left with. `locked` installs first, at the
-// versions `dependencies` starts with, then widens each range.
-const createIn = (dependencies, { locked }) => {
+const npmInstall = cwd => {
+  const npm = spawnSync("npm", ["install"], {
+    cwd,
+    encoding: "utf8",
+    env: npmEnv(),
+  })
+  assert.equal(npm.status, 0, npm.stderr)
+}
+
+const VALUES = ["--prefix", "sds", "--owner", "sample-owner"]
+const NODE = "node --version"
+
+// packages/sample-system, copied into a new workspace that `before` prepares,
+// and init in it. The stand-ins are all the registry has, and they build and
+// check nothing, so its scripts are stood in for too.
+const systemIn = (before = () => {}) => {
   const root = path.join(dir, "workspace")
   const system = path.join(root, "packages/sample-system")
-  const manifest = path.join(root, "package.json")
-  const workspace = { private: true, workspaces: ["packages/*"] }
+  const manifest = path.join(system, "package.json")
   mkdirSync(root)
-  write(manifest, { ...workspace, dependencies })
-  if (locked) {
-    const npm = spawnSync("npm", ["install"], {
-      cwd: root,
-      encoding: "utf8",
-      env: npmEnv(),
+  const workspace = (dependencies = {}) =>
+    write(path.join(root, "package.json"), {
+      private: true,
+      workspaces: ["packages/*"],
+      dependencies,
     })
-    assert.equal(npm.status, 0, npm.stderr)
-    const ranges = Object.entries(dependencies).map(([n, v]) => [n, `^${v}`])
-    write(manifest, { ...workspace, dependencies: Object.fromEntries(ranges) })
-  }
-
-  const values = ["--prefix", "sds", "--owner", "sample-owner"]
+  workspace()
+  before(root, workspace)
   const create = spawnSync(
     process.execPath,
     [
       path.join(ROOT, "cli/create.mjs"),
-      ...values,
+      ...VALUES,
       "--from",
       ROOT,
       "--no-init",
@@ -111,31 +120,67 @@ const createIn = (dependencies, { locked }) => {
     { encoding: "utf8" },
   )
   assert.equal(create.status, 0, create.stderr)
-  // The stand-ins are all the registry has, and they build and check nothing.
-  const file = path.join(system, "package.json")
-  const pkg = json(file)
-  pkg.devDependencies = Object.fromEntries(
-    NEEDED.map(name => [name, devDependencies[name]]),
-  )
-  for (const script of ["verify", "build:package", "build-storybook"])
-    pkg.scripts[script] = "node --version"
-  write(file, pkg)
-
-  const init = runInit(system, ["--name", "sample-system", ...values], {
-    env: npmEnv(),
+  const script = scripts => {
+    const pkg = json(manifest)
+    write(manifest, { ...pkg, scripts: { ...pkg.scripts, ...scripts } })
+  }
+  script({ verify: NODE, "build:package": NODE, "build-storybook": NODE })
+  write(manifest, {
+    ...json(manifest),
+    devDependencies: { ...NEEDED, shared: "^1.1.0" },
   })
-  assert.equal(init.status, 0, init.stdout + init.stderr)
-  assert.match(init.stdout, /✓ sample-system is ready/)
+  return {
+    root,
+    script,
+    init: () =>
+      runInit(system, ["--name", "sample-system", ...VALUES], {
+        env: npmEnv(),
+      }),
+  }
+}
+
+// The lock file the root is left with, once init is through.
+const lockedAfter = ({ root, init }) => {
+  const run = init()
+  assert.equal(run.status, 0, run.stdout + run.stderr)
+  assert.match(run.stdout, /✓ sample-system is ready/)
   const { packages } = json(path.join(root, "package-lock.json"))
   assert.ok(packages["packages/sample-system"], "the root does not list it")
   return packages
 }
 
 test("#250 a system is created in a workspace with no lock file", () => {
-  createIn({}, { locked: false })
+  lockedAfter(systemIn())
 })
 
 test("#250 a system is created in a workspace with a lock file, whose versions stay", () => {
-  const packages = createIn({ react: OLD_REACT }, { locked: true })
-  assert.equal(packages["node_modules/react"].version, OLD_REACT)
+  const system = systemIn((root, workspace) => {
+    workspace({ shared: "1.0.0" })
+    npmInstall(root)
+    // A range the system's newer version is in too, so npm could raise it.
+    workspace({ shared: "^1.0.0" })
+  })
+  const packages = lockedAfter(system)
+  assert.equal(packages["node_modules/shared"].version, "1.0.0")
+})
+
+test("#250 in a workspace, init runs again after a step past the install failed", () => {
+  const system = systemIn()
+  system.script({ verify: "exit 1" })
+  assert.match(system.init().stderr, /npm run verify failed/)
+  system.script({ verify: NODE })
+  lockedAfter(system)
+})
+
+// npm would write its own version of a Yarn lock file over the one there.
+test("#250 a workspace another package manager installs is left as it was", () => {
+  const { root, init } = systemIn(root =>
+    writeFileSync(path.join(root, "yarn.lock"), "# yarn lockfile v1\n"),
+  )
+  assert.equal(init().status, 1)
+  assert.equal(
+    readFileSync(path.join(root, "yarn.lock"), "utf8"),
+    "# yarn lockfile v1\n",
+  )
+  assert.ok(!existsSync(path.join(root, "package-lock.json")))
 })
