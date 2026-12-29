@@ -172,15 +172,17 @@ test("#250 in a workspace, init runs again after a step past the install failed"
   lockedAfter(system)
 })
 
-// npm would write its own version of a Yarn lock file over the one there.
-test("#250 a workspace another package manager installs is left as it was", () => {
-  const { root, init } = systemIn(root =>
-    writeFileSync(path.join(root, "yarn.lock"), "# yarn lockfile v1\n"),
-  )
-  assert.equal(init().status, 1)
-  assert.equal(
-    readFileSync(path.join(root, "yarn.lock"), "utf8"),
-    "# yarn lockfile v1\n",
-  )
-  assert.ok(!existsSync(path.join(root, "package-lock.json")))
-})
+// npm would write its own lock file over the one another manager keeps there.
+for (const [lock, text] of [
+  ["yarn.lock", "# yarn lockfile v1\n"],
+  ["bun.lock", "{}\n"],
+  ["bun.lockb", "bun-lockfile-format-v0\n"],
+])
+  test(`#250 a workspace with a ${lock} is left as it was`, () => {
+    const { root, init } = systemIn(root =>
+      writeFileSync(path.join(root, lock), text),
+    )
+    assert.equal(init().status, 1)
+    assert.equal(readFileSync(path.join(root, lock), "utf8"), text)
+    assert.ok(!existsSync(path.join(root, "package-lock.json")))
+  })

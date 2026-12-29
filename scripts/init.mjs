@@ -113,6 +113,9 @@ export const dropIssueRefs = (text, file) =>
         .replace(COMMENT, comment => edit(comment, COMMENT_PROSE))
         .replace(TITLE, "$1")
 
+// Bun before 1.2 writes the binary bun.lockb, and from 1.2 the text bun.lock.
+const OTHER_LOCKS = ["yarn.lock", "bun.lock", "bun.lockb"]
+
 // Whether npm installs `root` as part of a workspace: its prefix is then the
 // workspace's root, a folder above. One that Yarn or Bun installs is not npm's:
 // npm would write over its lock file. An npm that cannot say fails at the
@@ -126,7 +129,7 @@ const inWorkspace = root => {
     }).trim()
     return (
       realpathSync(prefix) !== realpathSync(root) &&
-      !["yarn.lock", "bun.lock"].some(f => existsSync(path.join(prefix, f)))
+      !OTHER_LOCKS.some(f => existsSync(path.join(prefix, f)))
     )
   } catch {
     return false
