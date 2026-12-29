@@ -18,6 +18,8 @@ import react from "@vitejs/plugin-react"
 import ts from "typescript"
 import { build } from "vite"
 
+import { packageFile } from "./format.mjs"
+
 const OUT = "dist"
 const TYPES = path.join(OUT, "types")
 const node = (...args) =>
@@ -34,7 +36,7 @@ node("tokens/scripts/build-css.mjs")
 
 // The types, first: they show which names each component exports.
 node(
-  "node_modules/typescript/bin/tsc",
+  packageFile("typescript/bin/tsc"),
   ...["--project", "tsconfig.package.json", "--outDir", TYPES],
 )
 // tsc keeps `./badge` as written; a project on Node's own module resolution

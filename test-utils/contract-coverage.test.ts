@@ -8,7 +8,6 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
-  symlinkSync,
   writeFileSync,
 } from "node:fs"
 import { tmpdir } from "node:os"
@@ -16,6 +15,8 @@ import { join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import ts from "typescript"
 import { afterEach, beforeEach, expect, test } from "vitest"
+
+import { installed, installIn } from "../scripts/test-system.mjs"
 
 /**
  * Holds CLAUDE.md invariant 2 at the gate: a component no contract references
@@ -45,14 +46,16 @@ import { afterEach, beforeEach, expect, test } from "vitest"
  * `test-utils/*.test.ts` file leaves the program `npm run typecheck` checks.
  */
 const ROOT = fileURLToPath(new URL("..", import.meta.url))
-const BIN = join(ROOT, "node_modules", ".bin", "design-delta")
+const BIN = installed(".bin/design-delta") ?? "design-delta is not installed"
 const RULE = "coverage/uncontracted-component"
 const FIXTURE = "components/no-contract/no-contract.tsx"
 
+let temp: string
 let project: string
 
 beforeEach(() => {
-  project = mkdtempSync(join(tmpdir(), "contract-coverage-"))
+  temp = mkdtempSync(join(tmpdir(), "contract-coverage-"))
+  project = installIn(temp)
   cpSync(join(ROOT, "design-delta.json"), join(project, "design-delta.json"))
   for (const dir of ["components", "tokens"]) {
     cpSync(join(ROOT, dir), join(project, dir), { recursive: true })
@@ -65,7 +68,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  rmSync(project, { recursive: true, force: true })
+  rmSync(temp, { recursive: true, force: true })
 })
 
 const run = (...args: string[]) =>
@@ -454,7 +457,6 @@ test.each([
     const baseline = join(".design-delta", "hook-baseline.json")
     cpSync(join(ROOT, ".claude"), join(project, ".claude"), { recursive: true })
     cpSync(join(ROOT, baseline), join(project, baseline))
-    symlinkSync(join(ROOT, "node_modules"), join(project, "node_modules"))
     const settings = JSON.parse(
       readFileSync(join(project, ".claude", "settings.json"), "utf8"),
     ) as { hooks: { PostToolUse: { hooks: { command: string }[] }[] } }

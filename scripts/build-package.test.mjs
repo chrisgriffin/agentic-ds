@@ -15,13 +15,15 @@ import path from "node:path"
 import { after, before, test } from "node:test"
 import { fileURLToPath } from "node:url"
 
+import { installed, installIn, system as copyOf } from "./test-system.mjs"
+
 // npm run build:package (#152), this checkout's script run in a temp copy of
 // the files it reads, with a component added there: nothing lists it, so its
 // place in the package proves the entry is read from components/. The build is
 // then installed in a project of its own, where only React is there to find.
 const repo = fileURLToPath(new URL("..", import.meta.url))
 const temp = mkdtempSync(path.join(tmpdir(), "build-package-test-"))
-const system = path.join(temp, "system")
+const system = installIn(path.join(temp, "system"))
 const app = path.join(temp, "app")
 const dist = path.join(app, "node_modules/system/dist")
 const read = file => readFileSync(path.join(dist, file), "utf8")
@@ -52,24 +54,21 @@ const buildIn = cwd =>
     env: { ...process.env, NODE_ENV: "development" },
   })
 
+const READS = [
+  "package.json",
+  "components",
+  "tokens",
+  "types",
+  "terrazzo.config.mjs",
+  "tsconfig.json",
+  "tsconfig.package.json",
+]
+
 before(() => {
-  mkdirSync(system)
-  for (const entry of [
-    "package.json",
-    "components",
-    "tokens",
-    "types",
-    "terrazzo.config.mjs",
-    "tsconfig.json",
-    "tsconfig.package.json",
-  ])
+  for (const entry of READS)
     cpSync(path.join(repo, entry), path.join(system, entry), {
       recursive: true,
     })
-  symlinkSync(
-    path.join(repo, "node_modules"),
-    path.join(system, "node_modules"),
-  )
   const probe = path.join(system, "components/probe")
   mkdirSync(probe)
   for (const [file, text] of Object.entries(PROBE))
@@ -98,11 +97,15 @@ before(() => {
       },
     }),
   )
-  for (const name of ["react", "react-dom", "scheduler", "@types", "csstype"])
-    symlinkSync(
-      path.join(repo, "node_modules", name),
-      path.join(app, "node_modules", name),
-    )
+  mkdirSync(path.join(app, "node_modules/@types"))
+  for (const name of [
+    "react",
+    "react-dom",
+    "scheduler",
+    "csstype",
+    "@types/react",
+  ])
+    symlinkSync(installed(name), path.join(app, "node_modules", name))
 })
 after(() => rmSync(temp, { recursive: true, force: true }))
 
@@ -143,7 +146,7 @@ test("#152 #240 the types resolve as Node resolves them, the stylesheets' too, a
     return spawnSync(
       process.execPath,
       [
-        path.join(repo, "node_modules/typescript/bin/tsc"),
+        installed("typescript/bin/tsc"),
         ...["--noEmit", "--strict", "--jsx", "react-jsx"],
         ...["--module", "nodenext", "--types", "react", "app.tsx"],
       ],
@@ -236,4 +239,12 @@ test("#152 no source, story or test is built", () => {
     files.filter(file => /\.(stories|test|figma)\./.test(file)),
     [],
   )
+})
+
+test("#249 a system in a workspace, its tools installed above it, builds", t => {
+  const { dir, has } = copyOf(t, READS, { workspace: true })
+  const built = buildIn(dir)
+  assert.equal(built.status, 0, built.stdout + built.stderr)
+  for (const file of ["index.js", "index.d.ts", "styles.css"])
+    assert.ok(has(`dist/${file}`), file)
 })

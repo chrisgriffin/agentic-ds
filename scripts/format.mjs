@@ -3,12 +3,19 @@ import { createRequire } from "node:module"
 import path from "node:path"
 
 /**
- * Prettier over what a command wrote. Found as Node finds a package from the
- * system's folder, since a workspace installs it in a folder above, and run
- * directly: npx takes a second to find it (#242).
+ * A package's file, found as Node finds a package from the system's folder,
+ * since a workspace installs it in a folder above (#242, #249).
  */
-export function format(at, options) {
-  const { resolve } = createRequire(path.resolve("package.json"))
-  const prettier = resolve("prettier/bin/prettier.cjs")
-  execFileSync(process.execPath, [prettier, "--write", at], options)
-}
+export const packageFile = file =>
+  createRequire(path.resolve("package.json")).resolve(file)
+
+/**
+ * Prettier over what a command wrote, run directly: npx takes a second to find
+ * it (#242).
+ */
+export const format = (at, options) =>
+  execFileSync(
+    process.execPath,
+    [packageFile("prettier/bin/prettier.cjs"), "--write", at],
+    options,
+  )
