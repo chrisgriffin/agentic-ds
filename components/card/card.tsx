@@ -6,8 +6,10 @@ import styles from "./card.module.css"
 export interface CardProps extends ComponentPropsWithRef<"div"> {
   children: ReactNode
   /**
-   * `none` lets an image fill the card, cut to its rounded corners. A focus ring
-   * drawn outside something at the edge is cut too: draw that one inside.
+   * `none` lets an image fill the card, and cuts everything in it to the card's
+   * rounded corners. That takes in a menu that opens past the edge, so render it
+   * outside the card, and the focus ring of a control at the edge, so draw a
+   * line inside the control too.
    */
   padding?: "default" | "none"
 }

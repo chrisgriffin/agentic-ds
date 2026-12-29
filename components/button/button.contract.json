@@ -158,7 +158,7 @@
           "when": {
             "state": "focus-visible"
           },
-          "_comment": "The focus ring. A contract has no field for an outline, so its token is not bound here: this entry fails the gate when the stylesheet has no :focus-visible rule, and tokens/scripts/focus-ring.test.mjs when that rule sets no outline from a token."
+          "_comment": "The focus ring. A contract has no field for an outline, nor for a shadow on a state, so the ring and the line inside the edge (box-shadow, border-width.medium in the label's color) are not bound here: this entry fails the gate when the stylesheet has no :focus-visible rule, and tokens/scripts/focus-ring.test.mjs when that rule sets no outline from a token, and button.test.tsx when it draws no line inside."
         },
         {
           "when": {

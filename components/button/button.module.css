@@ -34,7 +34,7 @@
       var(--ads-color-focus-ring-color);
     outline-offset: var(--ads-border-width-medium);
 
-    /* Seen when a container clips the ring, as a Card with no padding does. */
+    /* What still shows when a container clips the ring outside. */
     box-shadow: inset 0 0 0 var(--ads-border-width-medium) currentcolor;
   }
 
