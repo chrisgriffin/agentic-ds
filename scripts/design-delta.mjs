@@ -19,7 +19,8 @@ export function designDelta(system = process.cwd()) {
       const file = path.join(dir, "package.json")
       if (!existsSync(file)) continue
       const { name, bin } = JSON.parse(readFileSync(file, "utf8"))
-      if (name === NAME) return path.join(dir, bin[NAME])
+      if (name === NAME)
+        return path.join(dir, typeof bin === "string" ? bin : bin[NAME])
     }
     throw new Error(`no package.json above ${entry} is named ${NAME}`)
   } catch (cause) {

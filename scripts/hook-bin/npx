@@ -1,0 +1,5 @@
+#!/bin/sh
+# The npx the edit hook finds (scripts/run-hook.mjs): `npx design-delta …` runs
+# the installed one. The real npx downloads one it cannot find.
+shift
+exec "$DESIGN_DELTA_NODE" "$DESIGN_DELTA_COMMAND" "$@"

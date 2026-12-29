@@ -13,6 +13,8 @@ import { system } from "./test-system.mjs"
 const ROOT = fileURLToPath(new URL("..", import.meta.url))
 const READS = ["package.json", "design-delta.json", "components", "tokens"]
 const HOOK = ".claude/hooks/design-delta-verify.mjs"
+// The hook's baseline, and the design snapshots a system with a Figma file has.
+const STATE = ".design-delta"
 
 // The command .claude/settings.json runs after an edit, in the copy `copy`,
 // with this checkout's scripts, so coverage counts them.
@@ -25,7 +27,7 @@ const editHook = copy => {
   )
   return spawnSync(
     "sh",
-    ["-c", command.replace("scripts/", `${ROOT}scripts/`)],
+    ["-c", command.replace("scripts/", `"${ROOT}"scripts/`)],
     {
       encoding: "utf8",
       env: {
@@ -70,20 +72,23 @@ for (const [where, workspace] of [
   ["a folder above", true],
 ])
   test(`#255 the edit hook runs the design-delta installed in ${where}`, t => {
-    const copy = system(
-      t,
-      [...READS, HOOK, ".design-delta/hook-baseline.json"],
-      {
-        workspace,
-      },
-    )
+    const copy = system(t, [...READS, HOOK, STATE], {
+      workspace,
+    })
     const clean = editHook(copy)
     assert.equal(clean.status, 0, clean.stdout + clean.stderr)
     assert.ok(!copy.has("npx-ran"), "npx ran")
   })
 
+// The agent goes on after any exit but 2, so a crash must not be a 1.
+test("#255 an edit hook that crashes stops the edit", t => {
+  const copy = system(t, [...READS, HOOK])
+  copy.write(HOOK, "throw new Error()")
+  assert.equal(editHook(copy).status, 2)
+})
+
 test("#255 the edit hook still stops an edit that drifts", t => {
-  const copy = system(t, [...READS, HOOK, ".design-delta/hook-baseline.json"])
+  const copy = system(t, [...READS, HOOK, STATE])
   mkdirSync(copy.at("components/no-contract"))
   copy.write(
     "components/no-contract/no-contract.tsx",
@@ -109,10 +114,12 @@ const standIn = (t, manifest, files) => {
 const MANIFEST = { name: "design-delta", bin: { "design-delta": "cli.mjs" } }
 
 test("#255 design-delta is found however deep its entry sits", t => {
-  for (const entry of ["index.mjs", "dist/esm/src/index.mjs"]) {
-    const { dir, at } = standIn(t, { ...MANIFEST, exports: `./${entry}` }, [
-      entry,
-    ])
+  for (const [entry, bin] of [
+    ["index.mjs", MANIFEST.bin],
+    ["dist/esm/src/index.mjs", "cli.mjs"],
+  ]) {
+    const manifest = { ...MANIFEST, bin, exports: `./${entry}` }
+    const { dir, at } = standIn(t, manifest, [entry])
     assert.equal(
       designDelta(dir),
       path.join(realpathSync(at("node_modules/design-delta")), "cli.mjs"),
