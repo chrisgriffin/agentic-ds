@@ -30,8 +30,8 @@ test("#266 a primitive or a raw font size never ships, and a text style does", (
   assert.equal(shipped("typography.body.md"), "--ads-typography-body-md")
 })
 
-// #148: a role's tint is paler in light than in dark. contrast.test.mjs holds
-// the role's text on it.
+// #148: a role's tint is paler in light than in dark. `contrast`
+// in tokens.config.mjs holds the role's text on it.
 test("#148 each role has a subtle surface that follows the theme", () => {
   const lightness = value =>
     value.match(/[\d.]+(?=%)/g).reduce((sum, part) => sum + Number(part), 0) / 3

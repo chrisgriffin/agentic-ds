@@ -339,7 +339,7 @@ test("#266 a font size does not ship, and the command says what uses it", t => {
   assert.doesNotMatch(read("tokens/css/tokens.css"), /font-size/)
   assert.match(
     stdout,
-    /it does not ship on its own: a text style in typography points at it\n$/,
+    /it does not ship on its own: use it through a token that points at it\n$/,
   )
 })
 

@@ -39,7 +39,7 @@ jsdom cannot measure contrast, so `tokens/scripts/contrast.test.mjs` holds every
 | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
 | `prefix` in `tokens.config.mjs`                           | `conventions.cssVarPrefix` in `design-delta.json`, and every `--ads-*` reference in `components/**` and `.storybook/**` |
 | a font family in `tokens/json/primitives/typography.json` | the font links in `.storybook/preview-head.html`                                                                        |
-| the themes in `tokens.config.mjs`                         | the theme test in `tokens/scripts/tokens.test.mjs`, and the theme switch in `.storybook/preview.ts`                     |
+| the themes in `tokens.config.mjs`                         | the list in the `agentic-ds-change-theme` skill, § Change it                                                            |
 | a prop or an element in `<name>.tsx`                      | `<name>.contract.json` (props, anatomy) and `<name>.figma.tsx`; `npm run drift:verify` reports the first two            |
 | a job name in `.github/workflows/*.yml`                   | the check list in `docs/releasing.md`                                                                                   |
 | `components/badge/*`                                      | the templates in `scripts/add-component.mjs`, which copy its shape                                                      |

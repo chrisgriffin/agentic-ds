@@ -357,7 +357,7 @@ export async function addToken(id, value, dark) {
       ? `  a semantic token points at it: ${COMMAND} <id> ${id}`
       : property
         ? `  a stylesheet uses var(${property})`
-        : "  it does not ship on its own: a text style in typography points at it",
+        : "  it does not ship on its own: use it through a token that points at it",
   )
   if (tier === "components")
     console.log(`  components/${name} must use it, or the gate fails`)

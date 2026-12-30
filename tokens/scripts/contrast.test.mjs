@@ -229,18 +229,6 @@ test("#248 every field that can show a placeholder sets its color", () => {
   )
 })
 
-// No component stylesheet need set these yet, so they are listed.
-test("#148 a role's text reaches 4.5:1 on the role's subtle surface", () => {
-  for (const [theme, colors] of Object.entries(THEMES))
-    for (const role of ["primary", "error", "success"]) {
-      const found = ratio(
-        colors[`--ads-color-fg-${role}-default`],
-        colors[`--ads-color-surface-${role}-subtle`],
-      )
-      assert.ok(found >= MIN, `${theme} ${role}: ${found.toFixed(2)}`)
-    }
-})
-
 // How far apart two colors look: the distance between them in OKLab, which sees
 // a tint of the same lightness that a contrast ratio calls equal. About 0.02 is
 // the least a person can tell apart.
