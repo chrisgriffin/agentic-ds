@@ -22,7 +22,7 @@ Primitives never ship. A primitive holds a raw value and is inlined at build; co
 - **A semantic color** takes a primitive for each theme, light then dark: `npm run ds add token color.fg.accent color.blue.600 color.blue.300`. A semantic duration gets its reduced value, zero, on its own.
 - **A component token** takes a semantic token's id, and its own id starts with the component's name: `npm run ds add token badge.bg color.surface.primary.default`. It follows the theme through that token.
 
-Any other shape (a text style, a shadow) is written by hand, in the form its nearest neighbor has. A text style is named for its role and its font size (`typography.body.md`), and a font size ships only inside one. The build refuses a semantic color missing a theme, and a semantic duration missing its reduced value (`$extensions.mode`).
+Any other shape (a text style, a shadow) is written by hand, in the form its nearest neighbor has. A text style is named for its role and its font size (`typography.label.lg`), and a font size ships only inside one. The build refuses a semantic color missing a theme, and a semantic duration missing its reduced value (`$extensions.mode`).
 
 A font family added or changed also changes the font link in `.storybook/preview-head.html`: `npm run ds doctor` names a family nothing loads.
 

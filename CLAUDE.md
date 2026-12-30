@@ -23,7 +23,7 @@ npm run build:package     # components/ and the tokens → dist/, what a project
 npm run drift:verify      # design-delta: every contract against its code and styles
 npm run ds                # the commands: add component, add token, check, doctor
 npm run storybook         # the stories, the Tokens page, the Design Drift page
-npm run typecheck         # tsc --noEmit: components, tokens/scripts, .storybook, test-utils, types, vitest.setup.ts
+npm run typecheck         # tsc --noEmit, over what tsconfig.json includes
 npm run verify            # the first half of build / ci, typecheck included; Storybook builds in storybook / ci
 ```
 
