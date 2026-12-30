@@ -1,56 +1,44 @@
-// The one check that fails if the pipeline breaks: the built CSS ships no
-// primitive, in both themes, and the manifest resolves every value. The
-// component tier's own checks are component-tokens.test.mjs.
+// What tokens.config.mjs asks of the build, on this repo's own tokens. How a
+// token file is read, checked and written is @chrisgriffinio/token-forge's, and
+// tested there.
 import assert from "node:assert/strict"
-import { execFileSync } from "node:child_process"
-import { readFileSync } from "node:fs"
 import { test } from "node:test"
 
-const ROOT = new URL("../../", import.meta.url)
-execFileSync(process.execPath, ["tokens/scripts/build-css.mjs"], {
-  cwd: ROOT,
-  stdio: "pipe",
-})
-const css = readFileSync(new URL("tokens/css/tokens.css", ROOT), "utf8")
+import {
+  buildCss,
+  buildManifest,
+  unusedComponentTokens,
+} from "@chrisgriffinio/token-forge"
 
-test("only semantic and component --ads-* custom properties ship, with no var() chains left", async () => {
-  const { COMPONENT_IDS } = await import("./source.mjs")
-  const components = new Set(
-    [...COMPONENT_IDS].map(id => `--ads-${id.replaceAll(".", "-")}`),
-  )
-  assert.doesNotMatch(css, /--ads-primitive-/)
-  // The one var() left is a component token's alias of the semantic token it
-  // names (#120), which source.mjs has already checked is semantic.
-  for (const [, prop, value] of css.matchAll(/^\s*(--ads-[\w-]+):\s*(.+);$/gm))
-    if (value.includes("var("))
-      assert.ok(
-        components.has(prop) && /^var\(--ads-[\w-]+\)$/.test(value),
-        `${prop}: ${value} is a var() chain outside a component token`,
-      )
-  assert.ok((css.match(/^\s*--ads-[\w-]+:/gm) || []).length > 40)
-})
+import { system } from "../../scripts/test-system.mjs"
+
+const cwd = new URL("../../", import.meta.url)
+const css = await buildCss({ cwd })
+const manifest = await buildManifest({ cwd })
 
 test("both themes are present and differ", () => {
-  const dark = css.split('[data-theme="dark"]')[1]
-  assert.ok(dark, 'a [data-theme="dark"] block')
-  assert.match(css, /--ads-color-bg-default: rgb\(100% 100% 100%\)/)
-  assert.match(dark, /--ads-color-bg-default: rgb\(5% 5% 5%\)/)
+  const { themes } = manifest.find(({ id }) => id === "color.bg.default")
+  assert.deepEqual(Object.keys(themes), ["light", "dark"])
+  assert.notEqual(themes.light, themes.dark)
 })
 
-// #148: a role's tint is paler in light than in dark. contrast.test.mjs holds
-// the role's text on it.
-test("#148 each role has a subtle surface that follows the theme", async () => {
-  const { default: manifest } = await import("./build-manifest.mjs")
+test("#266 a primitive or a raw font size never ships, and a text style does", () => {
+  const shipped = id => manifest.find(token => token.id === id).name
+  for (const { id, tier, name } of manifest)
+    if (tier === "primitive" || id.startsWith("font-size."))
+      assert.equal(name, null, id)
+  assert.equal(shipped("typography.body.md"), "--ads-typography-body-md")
+})
+
+// #148: a role's tint is paler in light than in dark. `contrast`
+// in tokens.config.mjs holds the role's text on it.
+test("#148 each role has a subtle surface that follows the theme", () => {
   const lightness = value =>
     value.match(/[\d.]+(?=%)/g).reduce((sum, part) => sum + Number(part), 0) / 3
   for (const role of ["primary", "error", "success"]) {
-    const name = `--ads-color-surface-${role}-subtle`
-    const { light, dark } = manifest.themes
-    assert.ok(light[name], `${name} is declared`)
-    assert.ok(
-      lightness(light[name]) > lightness(dark[name]),
-      `${name} follows the theme`,
-    )
+    const id = `color.surface.${role}.subtle`
+    const { light, dark } = manifest.find(token => token.id === id).themes
+    assert.ok(lightness(light) > lightness(dark), `${id} follows the theme`)
   }
 })
 
@@ -102,92 +90,19 @@ test("#153 every duration is zero under reduced motion", () => {
   for (const [name, value] of reduced) assert.equal(value, "0ms", name)
 })
 
-test("#153 a duration with no reduced value fails the build, naming it", async () => {
-  const { buildTokensCSS } = await import("./build-tokens.mjs")
-  const { document } = await import("./source.mjs")
-  const source = structuredClone(document)
-  delete source.duration.fast.$extensions
-  await assert.rejects(buildTokensCSS(source), /duration\.fast/)
+test("#153 a duration with no reduced value fails the build, naming it", async t => {
+  const copy = system(t, ["tokens/json", "tokens.config.mjs"])
+  const file = "tokens/json/semantics/motion.json"
+  const motion = JSON.parse(copy.read(file))
+  delete motion.duration.fast.$extensions
+  copy.write(file, JSON.stringify(motion))
+  await assert.rejects(buildCss({ cwd: copy.dir }), /duration\.fast/)
 })
 
-test("#153 a duration is found by its type, wherever it sits", async () => {
-  const { idsOfType } = await import("./source.mjs")
-  const $value = "{duration.200}"
-  const tree = {
-    duration: { overlay: { enter: { $type: "duration", $value } } },
-    delay: { $type: "duration", tooltip: { $value } },
-    easing: { exit: { $type: "cubicBezier", $value: "{easing.in}" } },
-  }
-  assert.deepEqual(idsOfType(tree, "duration"), [
-    "duration.overlay.enter",
-    "delay.tooltip",
-  ])
-  assert.deepEqual(idsOfType({}, "duration"), [])
-})
-
-test("#153 a duration typed only by its alias is found, as DTCG types it", async () => {
-  const { idsOfType } = await import("./source.mjs")
-  const lookup = {
-    duration: { 100: { $type: "duration", $value: "1ms" } },
-    motion: { $type: "duration", quick: { $value: "1ms" } },
-  }
-  const tree = {
-    transition: {
-      fade: { $value: "{duration.100}" },
-      slide: { $value: "{transition.fade}" },
-      grouped: { $value: "{motion.quick}" },
-    },
-    shadow: { $type: "shadow", lift: { $value: "{duration.100}" } },
-    loop: { a: { $value: "{loop.b}" }, b: { $value: "{loop.a}" } },
-    plain: { $value: "{nowhere.at.all}" },
-  }
-  Object.assign(lookup, tree)
-  assert.deepEqual(idsOfType(tree, "duration", lookup), [
-    "transition.fade",
-    "transition.slide",
-    "transition.grouped",
-    "shadow.lift",
-  ])
-})
-
-test("#153 the durations found are the ones Terrazzo types, alias-typed included", async () => {
-  const { parse, defineConfig, Logger } = await import("@terrazzo/parser")
-  const { document, idsOfType, semantics, PRIMITIVE_IDS } =
-    await import("./source.mjs")
-  const logger = new Logger()
-  const config = defineConfig(
-    { lint: { rules: {} } },
-    { cwd: import.meta.url, logger },
+test("#120 every component token is used by a component stylesheet", async () => {
+  assert.deepEqual(
+    await unusedComponentTokens({ cwd }),
+    [],
+    "a component token exists only for its component: use it in that component's stylesheet, or delete it from tokens/json/components/ (README § Tokens)",
   )
-  const { tokens } = await parse(
-    [
-      {
-        filename: new URL("tokens.json", import.meta.url),
-        src: JSON.stringify(document),
-      },
-    ],
-    { config, logger },
-  )
-  const typed = Object.values(tokens)
-    .filter(t => t.$type === "duration" && !PRIMITIVE_IDS.has(t.id))
-    .map(t => t.id)
-    .sort()
-  assert.deepEqual(idsOfType(semantics, "duration", document).sort(), typed)
-})
-
-test("the manifest resolves every semantic token to a literal", async () => {
-  const { default: manifest } = await import("./build-manifest.mjs")
-  assert.ok(manifest.semantic.length > 30)
-  for (const t of manifest.semantic)
-    assert.doesNotMatch(t.value, /[{}]|var\(/, t.name)
-  for (const theme of ["light", "dark"]) {
-    assert.ok(Object.keys(manifest.themes[theme]).length >= 15)
-    for (const [name, v] of Object.entries(manifest.themes[theme]))
-      assert.doesNotMatch(v, /[{}]|var\(/, name)
-  }
-  assert.notEqual(
-    manifest.themes.light["--ads-color-bg-default"],
-    manifest.themes.dark["--ads-color-bg-default"],
-  )
-  assert.ok(manifest.primitivePalette.length > 20)
 })

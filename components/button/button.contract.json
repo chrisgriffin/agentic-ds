@@ -75,17 +75,8 @@
           },
           "color": "raw(transparent)"
         },
-        "fontFamily": {
-          "token": "font-family.body"
-        },
-        "fontSize": {
-          "token": "font-size.md"
-        },
-        "fontWeight": {
-          "token": "font-weight.semibold"
-        },
-        "lineHeight": {
-          "token": "line-height.flat"
+        "font": {
+          "token": "typography.label.md"
         },
         "gap": {
           "token": "inline.sm"
@@ -104,8 +95,8 @@
               "token": "inset.sm"
             }
           },
-          "fontSize": {
-            "token": "font-size.sm"
+          "font": {
+            "token": "typography.label.sm"
           }
         },
         {
@@ -120,8 +111,8 @@
               "token": "inset.lg"
             }
           },
-          "fontSize": {
-            "token": "font-size.lg"
+          "font": {
+            "token": "typography.label.lg"
           }
         },
         {

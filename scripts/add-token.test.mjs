@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { tokenSystem } from "./test-system.mjs"
+import { failContrast, tokenSystem } from "./test-system.mjs"
 
 // `npm run ds add token` (#154), over a small token source and this checkout's
 // token build: which tier a value makes, where the token lands, and every refusal,
@@ -90,7 +90,7 @@ test("a primitive's id makes a semantic token, built into the CSS", t => {
     $type: "dimension",
     $value: "{spacing.40}",
   })
-  assert.match(read("tokens/css/tokens.css"), /--ads-inset-wide: 40px;/)
+  assert.match(read("tokens/css/tokens.css"), /--ads-inset-wide: 2\.5rem;/)
   assert.match(stdout, /a stylesheet uses var\(--ads-inset-wide\)\n$/)
 })
 
@@ -170,7 +170,7 @@ for (const [why, args, message] of [
   [
     "an id under a token",
     ["inset.sm.wide", "spacing.40"],
-    `tokens: inset.sm is a token and holds another, "wide"; a token holds no other token`,
+    `tokens: inset.sm is a token and holds another, "wide"; a token holds no other token (semantics/space.json)`,
   ],
   [
     "a value nothing can read",
@@ -306,7 +306,7 @@ test("a neighbor written by hand, with no alias, is no obstacle", t => {
   edit(
     "tokens/json/semantics/space.json",
     '"inset": {',
-    '"shadow": { "raised": { "$type": "shadow", "$value": { "blur": "{spacing.4}" } } }, "inset": {',
+    '"shadow": { "raised": { "$type": "shadow", "$value": { "color": "{color.gray.900}", "offsetX": "{spacing.4}", "offsetY": "{spacing.4}", "blur": "{spacing.4}", "spread": "{spacing.4}" } } }, "inset": {',
   )
   assert.match(
     add("shadow.overlay", "4px").stderr,
@@ -319,19 +319,28 @@ test("a neighbor written by hand, with no alias, is no obstacle", t => {
 })
 
 test("a token the build refuses is taken back out, its new file with it", t => {
-  const { add, write, has, read } = setup(t)
-  const space = read("tokens/json/semantics/space.json")
-  write("tokens/scripts/build-css.mjs", 'throw new Error("no build")')
-  for (const args of [
-    ["inset.wide", "spacing.40"],
-    ["opacity.50", "0.5"],
-  ]) {
-    const { status, stderr } = add(...args)
+  const { add, has, read } = setup(t)
+  const before = read("tokens/json/semantics/color.json")
+  // Each makes the property color.bg.default already has.
+  for (const id of ["color.bg-default", "color-bg.default"]) {
+    const { status, stderr } = add(id, "color.gray.100", "color.gray.900")
     assert.equal(status, 1)
-    assert.match(stderr, /no build/)
+    assert.match(stderr, /are both --ads-color-bg-default; rename one/)
   }
-  assert.equal(read("tokens/json/semantics/space.json"), space)
-  assert.ok(!has("tokens/json/primitives/opacity.json"))
+  assert.equal(read("tokens/json/semantics/color.json"), before)
+  assert.ok(!has("tokens/json/semantics/color-bg.json"))
+})
+
+test("#266 a font size does not ship, and the command says what uses it", t => {
+  const { add, read } = setup(t)
+  assert.equal(add("font-size.14", "14px").status, 0)
+  const { status, stdout, stderr } = add("font-size.sm", "font-size.14")
+  assert.equal(status, 0, stderr)
+  assert.doesNotMatch(read("tokens/css/tokens.css"), /font-size/)
+  assert.match(
+    stdout,
+    /it does not ship on its own: a token that does, like a text style, points at it in tokens\/json\/semantics\n$/,
+  )
 })
 
 // Font weights and line heights share their group's name in both tiers
@@ -538,4 +547,41 @@ test("a neighbor with no $type is typed by the token it points at", t => {
     $type: "dimension",
     $value: "{inset.sm}",
   })
+})
+
+test("#266 a token is added while a contrast pair fails, since it may be the fix", t => {
+  const copy = setup(t)
+  failContrast(copy)
+  const { status, stderr } = copy.add("spacing.41", "41px")
+  assert.equal(status, 0, stderr)
+  assert.ok(copy.token("primitives/space.json", "spacing.41"))
+})
+
+test("#266 a primitive a hand-written alias already names can be added", t => {
+  const { add, edit, token } = setup(t)
+  edit(
+    "tokens/json/semantics/space.json",
+    '"inset": {',
+    '"inset": { "huge": { "$type": "dimension", "$value": "{spacing.44}" },',
+  )
+  const { status, stderr } = add("spacing.44", "44px")
+  assert.equal(status, 0, stderr)
+  assert.deepEqual(token("primitives/space.json", "spacing.44"), {
+    $type: "dimension",
+    $value: { value: 44, unit: "px" },
+  })
+})
+
+test("#266 a source the build refuses for its shape stops the token after the write", t => {
+  const { add, edit, read } = setup(t)
+  edit(
+    "tokens/json/semantics/space.json",
+    '"inset": {',
+    '"stray": 1, "inset": {',
+  )
+  const before = read("tokens/json/primitives/space.json")
+  const { status, stderr } = add("spacing.41", "41px")
+  assert.equal(status, 1)
+  assert.match(stderr, /stray is not a token or a group of them/)
+  assert.equal(read("tokens/json/primitives/space.json"), before)
 })

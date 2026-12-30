@@ -142,7 +142,8 @@ const own = {
     }
   },
   // A fresh node each call: an import here would be cached, and an edited
-  // token source would not be read.
+  // token source would not be read. A contrast pair that fails is left to the
+  // gate, so an agent can still read the colors it is fixing.
   get_theme_tokens({ prefix } = {}) {
     let built
     try {
@@ -151,7 +152,7 @@ const own = {
         [
           "--input-type=module",
           "-e",
-          'import m from "./tokens/scripts/build-manifest.mjs"; process.stdout.write(JSON.stringify(m))',
+          'import { buildManifest } from "@chrisgriffinio/token-forge"; const { default: own } = await import("./tokens.config.mjs"); process.stdout.write(JSON.stringify(await buildManifest({ config: { ...own, contrast: [] } })))',
         ],
         {
           cwd: root,
@@ -166,26 +167,18 @@ const own = {
         error: `the token manifest build did not finish within ${MANIFEST_TIMEOUT_MS} ms`,
       }
     }
-    const manifest = JSON.parse(built)
-    // The manifest keeps colors, the tokens that change with the theme, in
-    // its themes, and every other semantic token, one value, in semantic.
-    const colors = Object.keys(manifest.themes.light).map(name => ({
-      name,
-      category: "color",
-      type: "color",
-      light: manifest.themes.light[name],
-      dark: manifest.themes.dark[name],
-    }))
-    const rest = manifest.semantic.map(({ name, category, type, value }) => ({
-      name,
-      category,
-      type,
-      light: value,
-      dark: value,
-    }))
-    const tokens = [...colors, ...rest].filter(
-      token => !prefix || token.name.startsWith(prefix),
-    )
+    // A token with no name never ships. A text style's parts are what each of
+    // its own properties holds: `font-size` is `<name>-font-size`.
+    const tokens = JSON.parse(built)
+      .filter(({ name }) => name?.startsWith(prefix ?? ""))
+      .map(({ name, id, type, value, themes, parts }) => ({
+        name,
+        category: id.split(".")[0],
+        type,
+        light: themes?.light ?? value,
+        dark: themes?.dark ?? value,
+        ...(parts && { parts }),
+      }))
     return { tokens, count: tokens.length }
   },
   get_rules() {

@@ -174,17 +174,44 @@ const TOKENS = {
   },
 }
 
+// This checkout's config without its contrast pairs, which name its own colors.
+const CONFIG = `import { defineConfig } from "@chrisgriffinio/token-forge"
+
+export default defineConfig({
+  prefix: "ads",
+  themes: {
+    colorScheme: { light: "light", dark: "dark" },
+    followSystem: true,
+  },
+  reducedMotion: true,
+})
+`
+
 /**
  * A copy with this checkout's token build over a small source of its own. A
  * system changes its colors, sizes and fonts, and these tests ship with it, so
  * none may lean on a value in tokens/json.
  */
 export function tokenSystem(t, options) {
-  const copy = system(t, ["tokens/scripts", "terrazzo.config.mjs"], options)
+  const copy = system(t, [], options)
+  copy.write("tokens.config.mjs", CONFIG)
   for (const [file, tree] of Object.entries(TOKENS)) {
     mkdirSync(path.dirname(copy.at(`tokens/json/${file}`)), { recursive: true })
     copy.write(`tokens/json/${file}.json`, JSON.stringify(tree, null, 2))
   }
   mkdirSync(copy.at("components/badge"), { recursive: true })
   return copy
+}
+
+/** `copy`'s token config with a contrast pair no colors can pass. */
+export function failContrast(copy) {
+  copy.write("own.config.mjs", copy.read("tokens.config.mjs"))
+  copy.write(
+    "tokens.config.mjs",
+    `import own from "./own.config.mjs"
+
+const color = "color.fg.default"
+export default { ...own, contrast: [{ foreground: color, background: color }] }
+`,
+  )
 }

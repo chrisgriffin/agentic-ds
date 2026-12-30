@@ -56,14 +56,8 @@
             "token": "color.border.default"
           }
         },
-        "fontFamily": {
-          "token": "font-family.body"
-        },
-        "fontSize": {
-          "token": "font-size.md"
-        },
-        "lineHeight": {
-          "token": "line-height.body"
+        "font": {
+          "token": "typography.body.md"
         }
       },
       "variants": [

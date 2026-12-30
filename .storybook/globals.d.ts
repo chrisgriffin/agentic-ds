@@ -1,6 +1,6 @@
 // Served by tokens/scripts/live-tokens.mjs.
 declare module "virtual:token-manifest" {
-  const manifest: import("../tokens/scripts/build-manifest.mjs").TokenManifest
+  const manifest: import("@chrisgriffinio/token-forge").ManifestEntry[]
   export default manifest
 }
 

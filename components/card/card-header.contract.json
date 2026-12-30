@@ -46,17 +46,8 @@
   "styles": {
     "title": {
       "base": {
-        "fontFamily": {
-          "token": "font-family.heading"
-        },
-        "fontSize": {
-          "token": "font-size.lg"
-        },
-        "fontWeight": {
-          "token": "font-weight.semibold"
-        },
-        "lineHeight": {
-          "token": "line-height.heading"
+        "font": {
+          "token": "typography.heading.lg"
         }
       }
     },
