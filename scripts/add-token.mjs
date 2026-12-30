@@ -8,10 +8,10 @@
 //
 // It writes the one file, then the token build judges the result: a token the
 // build refuses is taken back out.
-import { execFileSync } from "node:child_process"
 import {
   existsSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -19,7 +19,9 @@ import {
 import path from "node:path"
 import { isDeepStrictEqual } from "node:util"
 
-import { loadSource, PREFIX, typeOf } from "../tokens/scripts/source.mjs"
+import { buildManifest } from "@chrisgriffinio/token-forge"
+
+import { writeTokens } from "../tokens/scripts/live-tokens.mjs"
 import { format } from "./format.mjs"
 
 const JSON_DIR = "tokens/json"
@@ -130,24 +132,41 @@ function nearest(all, id) {
   return { depth, ids: depth ? all.filter(one => shared(one) === depth) : [] }
 }
 
-// The token source as the questions a new token asks of it.
-function read() {
-  const { document, files } = loadSource(JSON_DIR)
+const TIERS = ["primitives", "semantics", "components"]
+
+// The token source as the questions a new token asks of it. The build says
+// what each token is, and has checked them all; the files say which one holds
+// it and what it points at.
+async function read() {
+  const tokens = await buildManifest()
+  const types = new Map(tokens.map(({ id, type }) => [id, type]))
+  const files = Object.fromEntries(TIERS.map(tier => [tier, new Map()]))
+  const values = new Map()
+  for (const file of readdirSync(JSON_DIR, { recursive: true })) {
+    const [tier] = file.split(path.sep)
+    if (!files[tier] || !file.endsWith(".json")) continue
+    const tree = JSON.parse(readFileSync(path.join(JSON_DIR, file), "utf8"))
+    for (const { id } of tokens) {
+      const token = id.split(".").reduce((node, key) => node?.[key], tree)
+      if (!token) continue
+      files[tier].set(id, file)
+      values.set(id, token.$value)
+    }
+  }
   const ids = tier => [...files[tier].keys()]
-  const tierOf = id => Object.keys(files).find(tier => files[tier].has(id))
+  const tierOf = id => TIERS.find(tier => files[tier].has(id))
   return {
     files,
     ids,
     tierOf,
-    type: id => typeOf(document, id),
-    value: id =>
-      id.split(".").reduce((node, key) => node[key], document).$value,
+    type: id => types.get(id),
+    value: id => values.get(id),
     // The id of the token `given` names, or undefined for a raw value.
     target(given) {
       const id = given.replace(/^\{(.*)\}$/, "$1")
       if (tierOf(id)) return id
       if (!ID.test(id)) return
-      const near = nearest(Object.keys(files).flatMap(ids), id).ids
+      const near = nearest(TIERS.flatMap(ids), id).ids
       refuse(
         `no token ${id}${near.length ? `; the nearest are ${near.slice(0, 12).join(", ")}` : ""}`,
       )
@@ -278,8 +297,8 @@ function component(source, id, to, near) {
   return { $type: source.type(to), $value: `{${to}}` }
 }
 
-export function addToken(id, value, dark) {
-  const source = read()
+export async function addToken(id, value, dark) {
+  const source = await read()
   if (!ID.test(id))
     refuse(
       `"${id}" is not a token id: use lower case words joined by dots, like inset.lg`,
@@ -297,7 +316,7 @@ export function addToken(id, value, dark) {
       ? "semantics"
       : "components"
 
-  for (const one of ["primitives", "semantics", "components"])
+  for (const one of TIERS)
     for (const [other, file] of source.files[one])
       if (other === id) refuse(`${id} is already in ${JSON_DIR}/${file}`)
       else if (other.startsWith(`${id}.`))
@@ -324,20 +343,21 @@ export function addToken(id, value, dark) {
   mkdirSync(path.dirname(file), { recursive: true })
   try {
     writeFileSync(file, JSON.stringify(tree, null, 2))
-    loadSource(JSON_DIR)
-    const quiet = { encoding: "utf8", stdio: "pipe" }
-    format(file, quiet)
-    execFileSync(process.execPath, ["tokens/scripts/build-css.mjs"], quiet)
+    format(file, { encoding: "utf8", stdio: "pipe" })
+    await writeTokens()
   } catch (error) {
     if (before) writeFileSync(file, before)
     else rmSync(file)
     throw error
   }
   console.log(`✓ added ${id} to ${file}`)
+  const { name: property } = (await buildManifest()).find(t => t.id === id)
   console.log(
     tier === "primitives"
       ? `  a semantic token points at it: ${COMMAND} <id> ${id}`
-      : `  a stylesheet uses var(--${PREFIX}-${id.replaceAll(".", "-")})`,
+      : property
+        ? `  a stylesheet uses var(${property})`
+        : "  it does not ship on its own: a text style in typography points at it",
   )
   if (tier === "components")
     console.log(`  components/${name} must use it, or the gate fails`)

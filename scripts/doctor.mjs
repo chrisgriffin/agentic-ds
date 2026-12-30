@@ -14,10 +14,9 @@ const filesIn = (dir, form) =>
   readdirSync(dir, { recursive: true })
     .filter(file => form.test(file))
     .map(file => path.join(dir, file))
-const SOURCE = "tokens/scripts/source.mjs"
+const CONFIG = "tokens.config.mjs"
 const CSS = "tokens/css/tokens.css"
 const HEAD = ".storybook/preview-head.html"
-const MODES = "terrazzo.config.mjs"
 const LOOKS = /\.(css|html|tsx?)$/
 // Families a browser or every machine has, which nothing needs to load.
 const BUILT_IN =
@@ -35,14 +34,8 @@ const older = (version, least) => {
   return at !== -1 && a[at] < b[at]
 }
 
-// The name of every mode any token under `node` has a value for.
-const modesIn = node =>
-  node && typeof node === "object"
-    ? [
-        ...Object.keys(node.$extensions?.mode ?? {}),
-        ...Object.values(node).flatMap(modesIn),
-      ]
-    : []
+// Imported when a check asks, so the ones that need no package run without it.
+const forge = () => import("@chrisgriffinio/token-forge")
 
 // Whether `text` loads `family`, the whole name and not the start of a longer
 // one: by a link that names it, an @font-face or a font package. A font
@@ -103,21 +96,19 @@ const CHECKS = [
   [
     "the contracts and the tokens use one prefix",
     async () => {
-      const { PREFIX } = await load(SOURCE)
+      const { prefix } = (await load(CONFIG)).default
       const { cssVarPrefix } = json("design-delta.json").conventions
-      if (cssVarPrefix !== `--${PREFIX}-`)
+      if (cssVarPrefix !== `--${prefix}-`)
         return [
-          `tokens are built as --${PREFIX}-*, and contracts look for ${cssVarPrefix}*`,
-          `make PREFIX in ${SOURCE} and conventions.cssVarPrefix in design-delta.json agree`,
+          `tokens are built as --${prefix}-*, and contracts look for ${cssVarPrefix}*`,
+          `make prefix in ${CONFIG} and conventions.cssVarPrefix in design-delta.json agree`,
         ]
     },
   ],
   [
     "the built tokens match their source",
     async () => {
-      const { document } = await load(SOURCE)
-      const { buildTokensCSS } = await load("tokens/scripts/build-tokens.mjs")
-      const [{ contents }] = await buildTokensCSS(document)
+      const contents = await (await forge()).buildCss()
       if (!existsSync(CSS) || read(CSS) !== contents)
         return [
           `${CSS} is ${existsSync(CSS) ? "older than tokens/json" : "not built"}`,
@@ -126,26 +117,9 @@ const CHECKS = [
     },
   ],
   [
-    "every mode a token has reaches the CSS",
-    async () => {
-      const { semantics } = await load(SOURCE)
-      const selected = read(MODES)
-      const mode = modesIn(semantics).find(
-        name => !selected.includes(`mode: "${name}"`),
-      )
-      if (mode)
-        return [
-          `tokens have a "${mode}" value, and no selector turns it on, so the build drops it`,
-          `add "${mode}" to modeSelectors in ${MODES}`,
-        ]
-    },
-  ],
-  [
     "every token Storybook's own files use exists",
     async () => {
-      const { document } = await load(SOURCE)
-      const { buildTokensCSS } = await load("tokens/scripts/build-tokens.mjs")
-      const [{ contents }] = await buildTokensCSS(document)
+      const contents = await (await forge()).buildCss()
       const files = filesIn(".storybook", LOOKS).map(file => [file, read(file)])
       // Any prefix: a name left from before a prefix change is the likely one.
       const declared = [contents, ...files.map(([, text]) => text)].join("\n")
@@ -161,16 +135,13 @@ const CHECKS = [
   [
     "every font the tokens name is loaded",
     async () => {
-      const { document, idsOfType } = await load(SOURCE)
+      const tokens = await (await forge()).buildManifest()
       const text = filesIn(".storybook", LOOKS).map(read).join("\n")
-      for (const id of idsOfType(document, "fontFamily")) {
-        const { $value } = id.split(".").reduce((n, k) => n[k], document)
-        const [family] = [$value].flat()
-        if (
-          !/^\{/.test(family) &&
-          !BUILT_IN.test(family) &&
-          !loads(family, text)
-        )
+      for (const { id, tier, type, value } of tokens) {
+        if (type !== "fontFamily" || tier !== "primitive") continue
+        // The first of the stack, whose name is quoted when it is not a keyword.
+        const [family] = value.match(/(?<=^")[^"]+|^[^",]+/)
+        if (!BUILT_IN.test(family) && !loads(family, text))
           return [
             `nothing loads ${family}, which ${id} names`,
             `add it to ${HEAD}`,

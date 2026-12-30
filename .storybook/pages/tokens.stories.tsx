@@ -4,9 +4,15 @@ import manifest from "virtual:token-manifest"
 
 import styles from "./page.module.css"
 
-// Every semantic token as a literal, colors per theme, from
-// tokens/scripts/build-manifest.mjs; it follows an edit to the token source.
-const { semantic, themes, primitivePalette } = manifest
+// Every token's final value, as the CSS ships it, a color's in each theme; it
+// follows an edit to the token source.
+const shipped = manifest.filter(token => token.name)
+const colors = shipped.filter(token => token.type === "color")
+const scalars = shipped.filter(token => token.type !== "color")
+const palette = manifest.filter(
+  token => token.tier === "primitive" && token.type === "color",
+)
+const categoryOf = ({ id }: { id: string }) => id.split(".")[0]
 
 const meta: Meta = {
   title: "Tokens/Tokens",
@@ -34,16 +40,16 @@ const Colors = () => (
         </tr>
       </thead>
       <tbody>
-        {Object.keys(themes.light).map(name => (
+        {colors.map(({ name, value, themes }) => (
           <tr key={name}>
             <td className={styles.code}>{name}</td>
             <td className={styles.light}>
-              <Swatch value={themes.light[name]} />{" "}
-              <span className={styles.code}>{themes.light[name]}</span>
+              <Swatch value={themes?.light ?? value} />{" "}
+              <span className={styles.code}>{themes?.light ?? value}</span>
             </td>
             <td className={styles.dark}>
-              <Swatch value={themes.dark[name]} />{" "}
-              <span className={styles.code}>{themes.dark[name]}</span>
+              <Swatch value={themes?.dark ?? value} />{" "}
+              <span className={styles.code}>{themes?.dark ?? value}</span>
             </td>
           </tr>
         ))}
@@ -52,7 +58,7 @@ const Colors = () => (
   </>
 )
 
-const categories = [...new Set(semantic.map(t => t.category))]
+const categories = [...new Set(scalars.map(categoryOf))]
 
 const Scalars = () => (
   <>
@@ -61,8 +67,8 @@ const Scalars = () => (
         <h2 className={styles.heading}>{category}</h2>
         <table className={styles.table}>
           <tbody>
-            {semantic
-              .filter(t => t.category === category)
+            {scalars
+              .filter(t => categoryOf(t) === category)
               .map(t => (
                 <tr key={t.name}>
                   <td className={styles.code}>{t.name}</td>
@@ -86,9 +92,9 @@ const Palette = () => (
     </p>
     <table className={styles.table}>
       <tbody>
-        {primitivePalette.map(c => (
-          <tr key={c.path}>
-            <td className={styles.code}>{c.path}</td>
+        {palette.map(c => (
+          <tr key={c.id}>
+            <td className={styles.code}>{c.id}</td>
             <td>
               <Swatch value={c.value} />{" "}
               <span className={styles.code}>{c.value}</span>
@@ -105,10 +111,9 @@ export const Tokens: StoryObj = {
     <main className={styles.page}>
       <h1 className={styles.title}>Tokens</h1>
       <p className={styles.note}>
-        {Object.keys(themes.light).length} colors, {semantic.length} other
-        semantic and component tokens and {primitivePalette.length} primitives,
-        from tokens/json. Primitives never ship; the rest ship as --ads-* custom
-        properties.
+        {colors.length} colors, {scalars.length} other semantic and component
+        tokens and {palette.length} primitives, from tokens/json. Primitives
+        never ship; the rest ship as --ads-* custom properties.
       </p>
       <Colors />
       <Scalars />

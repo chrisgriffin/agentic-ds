@@ -59,7 +59,7 @@ const READS = [
   "components",
   "tokens",
   "types",
-  "terrazzo.config.mjs",
+  "tokens.config.mjs",
   "tsconfig.json",
   "tsconfig.package.json",
 ]

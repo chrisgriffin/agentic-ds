@@ -35,7 +35,7 @@
     "node": ">=22.15"
   },
   "scripts": {
-    "build:tokens": "node tokens/scripts/build-css.mjs",
+    "build:tokens": "token-forge build",
     "build:package": "node scripts/build-package.mjs",
     "prettier:check": "prettier --check .",
     "prettier:format": "prettier --write .",
@@ -60,14 +60,12 @@
   "prettier": "@chrisgriffinio/config/prettier",
   "devDependencies": {
     "@chrisgriffinio/config": "^1.3.0",
+    "@chrisgriffinio/token-forge": "^0.2.0",
     "@figma/code-connect": "^2.1.0",
     "@storybook/addon-a11y": "^10.6.6",
     "@storybook/addon-docs": "^10.6.6",
     "@storybook/addon-themes": "^10.6.6",
     "@storybook/react-vite": "^10.6.6",
-    "@terrazzo/parser": "^2.10.0",
-    "@terrazzo/plugin-css": "^2.10.0",
-    "@terrazzo/token-tools": "^2.10.0",
     "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.8",

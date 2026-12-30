@@ -20,7 +20,7 @@ const inWorkspace = (t, entries) =>
 
 const STORYBOOK = [
   ".storybook",
-  "terrazzo.config.mjs",
+  "tokens.config.mjs",
   "scripts/design-delta.mjs",
 ]
 const storybookConfig = async dir => {
@@ -44,7 +44,7 @@ test("#249 with no design-delta installed, Storybook says so and downloads none"
   const { dir, at, has, uninstall, fakeNpx } = inWorkspace(t, STORYBOOK)
   uninstall()
   mkdirSync(at("node_modules"))
-  symlinkSync(installed("@terrazzo"), at("node_modules/@terrazzo"))
+  symlinkSync(installed("@chrisgriffinio"), at("node_modules/@chrisgriffinio"))
   const { PATH } = process.env
   t.after(() => (process.env.PATH = PATH))
   process.env.PATH = fakeNpx()
@@ -62,7 +62,7 @@ test("#249 a system's own tests run in a workspace", t => {
     "scripts",
     "test-utils",
     "types",
-    "terrazzo.config.mjs",
+    "tokens.config.mjs",
     "tsconfig.json",
     "tsconfig.package.json",
     "vite.config.ts",

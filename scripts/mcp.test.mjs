@@ -94,6 +94,19 @@ test("get_theme_tokens gives a color a value per theme, and the rest one value",
   const all = await call("get_theme_tokens")
   const radius = all.tokens.find(token => token.category === "radius")
   assert.equal(radius.light, radius.dark)
+  assert.ok(
+    all.tokens.every(({ name }) => name),
+    "a primitive is listed",
+  )
+})
+
+test("#266 get_theme_tokens gives a text style's parts, by CSS name", async () => {
+  const { tokens } = await call("get_theme_tokens", {
+    prefix: "--ads-typography-body-md",
+  })
+  assert.equal(tokens.length, 1)
+  assert.equal(tokens[0].type, "typography")
+  assert.match(tokens[0].parts["font-size"], /rem$/)
 })
 
 test("get_rules gives the invariants and the component folder's shape from CLAUDE.md", async () => {
@@ -193,6 +206,14 @@ const runCopy = (
     rmSync(dir, { recursive: true, force: true })
   }
 }
+// A stand-in token-forge whose manifest build runs `body`.
+const tokenForge = body => ({
+  "node_modules/@chrisgriffinio/token-forge/package.json": JSON.stringify({
+    type: "module",
+    exports: "./index.mjs",
+  }),
+  "node_modules/@chrisgriffinio/token-forge/index.mjs": `export const buildManifest = async () => { ${body} }`,
+})
 const resultText = answer => JSON.parse(answer.result.content[0].text)
 
 // The server's limit on design-delta, longer than any machine takes to start a
@@ -384,8 +405,9 @@ test("#107 a manifest build that hangs is an error, and the server still answers
     ],
     {
       files: {
-        "tokens/scripts/build-manifest.mjs":
-          "setInterval(() => {}, 1000)\nexport default {}\n",
+        ...tokenForge(
+          "setInterval(() => {}, 1000); await new Promise(() => {})",
+        ),
       },
       env: { MCP_MANIFEST_TIMEOUT_MS: "500" },
     },
@@ -630,8 +652,7 @@ test("an own tool that cannot read what it needs is an error naming why", () => 
       files: {
         "CLAUDE.md": "# Rules\n\n## Something else\n",
         "components/empty/empty.tsx": "",
-        "tokens/scripts/build-manifest.mjs":
-          'throw new Error("no token sources")\nexport default {}\n',
+        ...tokenForge('throw new Error("no token sources")'),
       },
     },
   )

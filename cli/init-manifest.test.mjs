@@ -19,9 +19,11 @@ import path from "node:path"
 import { after, before, test } from "node:test"
 import { fileURLToPath } from "node:url"
 
+import { buildManifest } from "@chrisgriffinio/token-forge"
+
 import { overLimits } from "../scripts/claude-md.mjs"
 import { dropIssueRefs, YAML_INIT } from "../scripts/init.mjs"
-import { loadSource } from "../tokens/scripts/source.mjs"
+import { writeTokens } from "../tokens/scripts/live-tokens.mjs"
 import { runInit } from "./run-init.mjs"
 
 // This checkout's scripts/init.mjs on a copy of the template (#177), with npm
@@ -734,36 +736,47 @@ const audit = cwd => {
   assert.equal(out.status, 0, out.stderr)
   return JSON.parse(out.stdout).findings
 }
-// The token build's own reader, which takes only the .json files (#135).
-const primitiveIds = cwd =>
-  loadSource(path.join(cwd, "tokens/json")).PRIMITIVE_IDS
+// The token build's own answer, which takes only the .json files (#135).
+const primitiveIds = async cwd =>
+  new Set(
+    (await buildManifest({ cwd }))
+      .filter(({ tier }) => tier === "primitive")
+      .map(({ id }) => id),
+  )
 // Every finding is an unused semantic token, at warn: never an error, never a
-// primitive, and the same list whether or not tokens/css is built.
-const onlyUnusedSemanticWarnings = (cwd, label) => {
+// primitive, and the same list whether or not tokens/css is built. A font size
+// no text style uses is one the built CSS does not declare: unemitted.
+const onlyUnusedSemanticWarnings = async (cwd, label) => {
   const findings = audit(cwd)
-  const primitives = primitiveIds(cwd)
+  const primitives = await primitiveIds(cwd)
   assert.ok(findings.length > 0, `${label}: no unused semantic token listed`)
   for (const f of findings) {
     const at = `${label}: ${f.ruleId} ${f.entity}`
-    assert.equal(f.ruleId, "tokens/token-unreferenced", at)
+    assert.match(f.ruleId, /^tokens\/token-(unreferenced|unemitted)$/, at)
+    assert.equal(
+      f.ruleId.endsWith("unemitted"),
+      label.endsWith("built") && f.entity.startsWith("font-size."),
+      at,
+    )
     assert.equal(f.severity, "warn", at)
     assert.ok(!primitives.has(f.entity), `${at} is a primitive`)
   }
-  return findings.map(f => f.entity).sort()
+  // Built, a text style's shorthand reads its own parts, which the engine takes
+  // for a use, so only a system with no tokens/css lists an unused one.
+  return findings
+    .map(f => f.entity)
+    .filter(id => !id.startsWith("typography."))
+    .sort()
 }
-const auditBeforeAndAfterBuild = (cwd, prefix) => {
-  const unbuilt = onlyUnusedSemanticWarnings(cwd, "with no tokens/css")
-  const build = spawnSync(process.execPath, ["tokens/scripts/build-css.mjs"], {
-    cwd,
-    encoding: "utf8",
-  })
-  assert.equal(build.status, 0, build.stderr)
+const auditBeforeAndAfterBuild = async (cwd, prefix) => {
+  const unbuilt = await onlyUnusedSemanticWarnings(cwd, "with no tokens/css")
+  await writeTokens(cwd)
   assert.match(
     readFileSync(path.join(cwd, "tokens/css/tokens.css"), "utf8"),
     new RegExp(`--${prefix}-`),
   )
   assert.deepEqual(
-    onlyUnusedSemanticWarnings(cwd, "with tokens/css built"),
+    await onlyUnusedSemanticWarnings(cwd, "with tokens/css built"),
     unbuilt,
   )
 }
@@ -781,24 +794,20 @@ test("#84 an audit's own copy keeps the committed design snapshots and drops the
   assert.ok(!existsSync(path.join(to, ".design-delta/state.json")))
 })
 
-test("#35 #119 the template's audit lists only unused semantic tokens, as warnings, before and after its token build", () => {
-  auditBeforeAndAfterBuild(own(ROOT, "template"), "ads")
+test("#35 #119 the template's audit lists only unused semantic tokens, as warnings, before and after its token build", async () => {
+  await auditBeforeAndAfterBuild(own(ROOT, "template"), "ads")
 })
 
-test("#35 #119 an init'd copy's audit lists only unused semantic tokens, as warnings, before and after its token build", () => {
-  auditBeforeAndAfterBuild(own(copy, "audited-copy"), "sds")
+test("#35 #119 an init'd copy's audit lists only unused semantic tokens, as warnings, before and after its token build", async () => {
+  await auditBeforeAndAfterBuild(own(copy, "audited-copy"), "sds")
 })
 
 // A semantic token added after tokens/css was built is declared nowhere, so
 // the engine reports it under tokens/token-unemitted, not -unreferenced: it is
 // still only an unused token, and a warning like the rest (#119).
-test("#119 a semantic token added after the token build is listed as a warning, not a review", () => {
+test("#119 a semantic token added after the token build is listed as a warning, not a review", async () => {
   const cwd = own(ROOT, "unemitted")
-  const build = spawnSync(process.execPath, ["tokens/scripts/build-css.mjs"], {
-    cwd,
-    encoding: "utf8",
-  })
-  assert.equal(build.status, 0, build.stderr)
+  await writeTokens(cwd)
   const file = path.join(cwd, "tokens/json/semantics/shape.json")
   const shape = JSON.parse(readFileSync(file, "utf8"))
   shape.radius.xl = { $type: "dimension", $value: "{radius.9999}" }
@@ -815,15 +824,15 @@ test("#119 a semantic token added after the token build is listed as a warning, 
 // Finder drops a .DS_Store into any folder it opens, and own() copies the
 // checkout as it is: the primitive ids are read from the token files alone,
 // past a non-JSON file and a subfolder beside them (#135).
-test("#135 primitive ids are read past a .DS_Store and a subfolder in the primitives folder", () => {
+test("#135 primitive ids are read past a .DS_Store and a subfolder in the primitives folder", async () => {
   const cwd = own(ROOT, "ds-store")
   const dir = path.join(cwd, "tokens/json/primitives")
   writeFileSync(path.join(dir, ".DS_Store"), "\0\u0001Bud1")
   mkdirSync(path.join(dir, "empty-folder"))
 
-  const ids = primitiveIds(cwd)
+  const ids = await primitiveIds(cwd)
   assert.ok(ids.size > 0, "no primitive id read")
-  assert.deepEqual(ids, primitiveIds(ROOT))
+  assert.deepEqual(ids, await primitiveIds(ROOT))
 })
 
 // Last, so it sees what every test before it left behind (#84).

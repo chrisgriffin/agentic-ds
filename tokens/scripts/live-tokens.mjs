@@ -3,24 +3,28 @@
 // edit under tokens/json/ while Storybook runs. Vite sends the new stylesheet
 // to the page on its own; the manifest is a module, `virtual:token-manifest`,
 // that this reloads.
+import { mkdirSync, writeFileSync } from "node:fs"
 import path from "node:path"
 
-import { buildManifest } from "./build-manifest.mjs"
-import { writeTokensCSS } from "./build-tokens.mjs"
-import { JSON_DIR, loadSource } from "./source.mjs"
+import { buildCss, buildManifest } from "@chrisgriffinio/token-forge"
 
 const MODULE = "virtual:token-manifest"
 const RESOLVED = `\0${MODULE}`
 
-export function liveTokens({
-  jsonDir = JSON_DIR,
-  write = writeTokensCSS,
-} = {}) {
+/** What `npm run build:tokens` writes, for code that builds as it runs. */
+export async function writeTokens(cwd = process.cwd()) {
+  const css = await buildCss({ cwd })
+  const file = path.join(cwd, "tokens/css/tokens.css")
+  mkdirSync(path.dirname(file), { recursive: true })
+  writeFileSync(file, css)
+}
+
+export function liveTokens(cwd) {
+  const jsonDir = path.join(cwd, "tokens/json")
   let manifest
   const build = async () => {
-    const source = loadSource(jsonDir)
-    const built = await buildManifest(source)
-    await write(source.document)
+    const built = await buildManifest({ cwd })
+    await writeTokens(cwd)
     manifest = built
   }
   return {

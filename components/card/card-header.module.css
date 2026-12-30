@@ -8,8 +8,5 @@
 
 .title {
   margin: 0;
-  font-family: var(--ads-font-family-heading);
-  font-size: var(--ads-font-size-lg);
-  font-weight: var(--ads-font-weight-semibold);
-  line-height: var(--ads-line-height-heading);
+  font: var(--ads-typography-heading-lg);
 }

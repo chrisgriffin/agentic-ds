@@ -83,9 +83,7 @@ export function ${pascal}({ children, className, ...rest }: ${pascal}Props) {
     [`${name}.module.css`]: `.${camel} {
   padding: var(--ads-inset-md);
   color: var(--ads-color-fg-default);
-  font-family: var(--ads-font-family-body);
-  font-size: var(--ads-font-size-md);
-  line-height: var(--ads-line-height-body);
+  font: var(--ads-typography-body-md);
 }
 `,
     [`${name}.stories.tsx`]: `import type { Meta, StoryObj } from "@storybook/react-vite"

@@ -5,7 +5,8 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import manifest from "./build-manifest.mjs"
+import { buildManifest } from "@chrisgriffinio/token-forge"
+
 import {
   builtContracts,
   classOf,
@@ -23,7 +24,11 @@ const FOCUSABLE = new Set([
 ])
 
 // Every color token, a component's own (#120) included.
-const COLORS = new Set(Object.keys(manifest.themes.light))
+const COLORS = new Set(
+  (await buildManifest({ cwd: new URL("../../", import.meta.url) }))
+    .filter(({ type }) => type === "color")
+    .map(({ name }) => name),
+)
 
 const OUTLINE = ["outline", "outline-style", "outline-color", "outline-width"]
 

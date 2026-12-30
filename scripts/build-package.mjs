@@ -18,6 +18,7 @@ import react from "@vitejs/plugin-react"
 import ts from "typescript"
 import { build } from "vite"
 
+import { writeTokens } from "../tokens/scripts/live-tokens.mjs"
 import { packageFile } from "./format.mjs"
 
 const OUT = "dist"
@@ -32,7 +33,7 @@ const exportAll = to =>
   names.map(name => `export * from "${to(name)}"\n`).join("")
 
 rmSync(OUT, { recursive: true, force: true })
-node("tokens/scripts/build-css.mjs")
+await writeTokens()
 
 // The types, first: they show which names each component exports.
 node(

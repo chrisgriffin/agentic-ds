@@ -2,6 +2,7 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "entry": [
     "components/*/index.ts",
+    "tokens.config.mjs",
     "scripts/init.mjs",
     "scripts/run-hook.mjs",
     ".claude/hooks/design-delta-verify.mjs"

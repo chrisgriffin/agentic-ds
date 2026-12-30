@@ -50,17 +50,8 @@
             "token": "inset.sm"
           }
         },
-        "fontFamily": {
-          "token": "font-family.body"
-        },
-        "fontSize": {
-          "token": "font-size.xs"
-        },
-        "fontWeight": {
-          "token": "font-weight.medium"
-        },
-        "lineHeight": {
-          "token": "line-height.flat"
+        "font": {
+          "token": "typography.label.xs-medium"
         }
       },
       "variants": [

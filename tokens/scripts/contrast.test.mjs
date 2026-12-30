@@ -7,7 +7,8 @@ import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { test } from "node:test"
 
-import manifest from "./build-manifest.mjs"
+import { buildCss, buildManifest } from "@chrisgriffinio/token-forge"
+
 import {
   builtContracts,
   classOf,
@@ -17,7 +18,6 @@ import {
   stylesheets,
   trees,
 } from "./component-rules.mjs"
-import { COMPONENT_IDS, document, PREFIX } from "./source.mjs"
 
 const MIN = 4.5
 const PAGE = "--ads-color-bg-default"
@@ -27,19 +27,32 @@ const SURFACES = [PAGE, CARD]
 // surfaces too, where an outline or ghost control sets it.
 const BRAND = /^--ads-color-(fg|surface|border)-primary-/
 
-// A component token (#120) as the semantic token it aliases, so the brand
-// check below sees `--ads-link-fg` as the brand color it is.
-const varName = id => `--${PREFIX}-${id.replaceAll(".", "-")}`
-const SEMANTIC_OF = new Map(
-  [...COMPONENT_IDS].map(id => [
-    varName(id),
-    varName(
-      id
-        .split(".")
-        .reduce((node, key) => node[key], document)
-        .$value.slice(1, -1),
+// Every color the CSS ships, by custom property, in each theme.
+const cwd = new URL("../../", import.meta.url)
+const shipped = (await buildManifest({ cwd })).filter(
+  ({ name, type }) => name && type === "color",
+)
+const THEMES = Object.fromEntries(
+  ["light", "dark"].map(theme => [
+    theme,
+    Object.fromEntries(
+      shipped.map(({ name, value, themes }) => [
+        name,
+        themes?.[theme] ?? value,
+      ]),
     ),
   ]),
+)
+
+// A component token (#120) as the semantic token it aliases, which the CSS
+// writes as a var() of it, so the brand check below sees `--ads-link-fg` as
+// the brand color it is.
+const SEMANTIC_OF = new Map(
+  [
+    ...(await buildCss({ cwd })).matchAll(
+      /^\s*(--[\w-]+): var\((--[\w-]+)\);$/gm,
+    ),
+  ].map(([, name, target]) => [name, target]),
 )
 
 // `undefined` is no background of its own.
@@ -177,7 +190,7 @@ test("#60 every component text pair reaches 4.5:1 in both themes", () => {
   for (const file of stylesheets) {
     const css = readFileSync(new URL(file, COMPONENTS), "utf8")
     for (const { fg, bg, where } of textPairs(css))
-      for (const [theme, colors] of Object.entries(manifest.themes)) {
+      for (const [theme, colors] of Object.entries(THEMES)) {
         for (const name of [fg, bg])
           assert.ok(colors[name], `${file}: ${name} is not a color token`)
         const r = ratio(colors[fg], colors[bg])
@@ -218,7 +231,7 @@ test("#248 every field that can show a placeholder sets its color", () => {
 
 // No component stylesheet need set these yet, so they are listed.
 test("#148 a role's text reaches 4.5:1 on the role's subtle surface", () => {
-  for (const [theme, colors] of Object.entries(manifest.themes))
+  for (const [theme, colors] of Object.entries(THEMES))
     for (const role of ["primary", "error", "success"]) {
       const found = ratio(
         colors[`--ads-color-fg-${role}-default`],
@@ -254,7 +267,7 @@ test("#231 every Badge tone's pill shows on the page and on a Card in both theme
   const failures = []
   for (const { cls, decls } of [root, ...tones]) {
     const pill = token(decls.background ?? root.decls.background)
-    for (const [theme, colors] of Object.entries(manifest.themes))
+    for (const [theme, colors] of Object.entries(THEMES))
       for (const surface of SURFACES)
         if (distance(colors[pill], colors[surface]) < 0.025)
           failures.push(`.${cls}: ${pill} on ${surface} in ${theme}`)
@@ -433,7 +446,7 @@ test("#248 a rule that dims with opacity is named, and one that shows all or not
 // `color.border.default` is left out: it divides, and marks no control alone.
 test("#241 the borders a control takes, and the focus ring, reach 3:1 on the page and on a Card", () => {
   const failures = []
-  for (const [theme, colors] of Object.entries(manifest.themes))
+  for (const [theme, colors] of Object.entries(THEMES))
     for (const name of [
       "--ads-color-border-strong",
       "--ads-color-border-primary-default",

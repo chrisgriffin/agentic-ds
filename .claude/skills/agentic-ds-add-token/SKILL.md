@@ -22,14 +22,14 @@ Primitives never ship. A primitive holds a raw value and is inlined at build; co
 - **A semantic color** takes a primitive for each theme, light then dark: `npm run ds add token color.fg.accent color.blue.600 color.blue.300`. A semantic duration gets its reduced value, zero, on its own.
 - **A component token** takes a semantic token's id, and its own id starts with the component's name: `npm run ds add token badge.bg color.surface.primary.default`. It follows the theme through that token.
 
-Any other shape (a shadow, a size that changes with the screen) is written by hand, in the form its nearest neighbor has. The build refuses a semantic color missing a theme, and a semantic duration missing its reduced value (`$extensions.mode`).
+Any other shape (a text style, a shadow) is written by hand, in the form its nearest neighbor has. A text style is named for its role and its font size (`typography.body.md`), and a font size ships only inside one. The build refuses a semantic color missing a theme, and a semantic duration missing its reduced value (`$extensions.mode`).
 
 A font family added or changed also changes the font link in `.storybook/preview-head.html`: `npm run ds doctor` names a family nothing loads.
 
 ## 3. Use it and run the gate
 
-1. In a stylesheet: `var(--<prefix>-<id>)`, the id with dots as hyphens, where the prefix is `PREFIX` in `tokens/scripts/source.mjs`. In a contract's `styles`: the dot id.
-2. A component token must be used by a component stylesheet, or `tokens/scripts/component-tokens.test.mjs` fails, naming it.
+1. In a stylesheet: `var(--<prefix>-<id>)`, the id with dots as hyphens, where the prefix is `prefix` in `tokens.config.mjs`. In a contract's `styles`: the dot id.
+2. A component token must be used by a component stylesheet, or `tokens/scripts/tokens.test.mjs` fails, naming it.
 3. `node --test tokens/scripts/*.test.mjs` for the tokens alone, then `npm run ds check` until it passes. A new text color used by a component is held to 4.5:1 in both themes; if it falls short, the `agentic-ds-change-theme` skill says how to fix it.
 
 Managed by `npm run update:skills`, which overwrites this file. Delete this line to keep your own edits: the update then leaves the file alone.
