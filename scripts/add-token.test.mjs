@@ -556,3 +556,18 @@ test("#266 a token is added while a contrast pair fails, since it may be the fix
   assert.equal(status, 0, stderr)
   assert.ok(copy.token("primitives/space.json", "spacing.41"))
 })
+
+test("#266 a primitive a hand-written alias already names can be added", t => {
+  const { add, edit, token } = setup(t)
+  edit(
+    "tokens/json/semantics/space.json",
+    '"inset": {',
+    '"inset": { "huge": { "$type": "dimension", "$value": "{spacing.44}" },',
+  )
+  const { status, stderr } = add("spacing.44", "44px")
+  assert.equal(status, 0, stderr)
+  assert.deepEqual(token("primitives/space.json", "spacing.44"), {
+    $type: "dimension",
+    $value: { value: 44, unit: "px" },
+  })
+})

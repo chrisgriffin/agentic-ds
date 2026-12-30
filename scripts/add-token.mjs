@@ -134,21 +134,37 @@ function nearest(all, id) {
 
 const TIERS = ["primitives", "semantics", "components"]
 
-// The token source as the questions a new token asks of it. The build says
-// what each token is, and has checked them all; the files say which one holds
-// it and what it points at.
-async function read(config) {
-  const built = await buildManifest({ config })
+// Each token in a tree as [id, $type, $value]: a token takes its group's
+// $type when it has none.
+function* entries(node, type, trail = []) {
+  if (!node || typeof node !== "object") return
+  const held = node.$type ?? type
+  if ("$value" in node) return yield [trail.join("."), held, node.$value]
+  for (const [key, child] of Object.entries(node))
+    if (!key.startsWith("$")) yield* entries(child, held, [...trail, key])
+}
+
+// The token source as the questions a new token asks of it, from the files
+// alone: the build after the write judges the result, so a source the build
+// refuses now, like a hand-written alias to a primitive not yet added, can
+// still take the token that repairs it.
+function read() {
   const tokens = new Map()
-  for (const file of readdirSync(JSON_DIR, { recursive: true })) {
+  for (const file of readdirSync(JSON_DIR, { recursive: true }).sort()) {
     const [tier] = file.split(path.sep)
     if (!TIERS.includes(tier) || !file.endsWith(".json")) continue
     const tree = JSON.parse(readFileSync(path.join(JSON_DIR, file), "utf8"))
-    for (const { id, type } of built) {
-      const token = id.split(".").reduce((node, key) => node?.[key], tree)
-      if (token) tokens.set(id, { tier, file, type, value: token.$value })
-    }
+    for (const [id, type, value] of entries(tree))
+      tokens.set(id, { tier, file, type, value })
   }
+  // An alias with no $type is the type of the token it names.
+  const typeOf = (id, seen = new Set()) => {
+    const token = tokens.get(id)
+    if (!token || token.type || seen.has(id)) return token?.type
+    const alias = /^\{(.*)\}$/.exec(String(token.value))?.[1]
+    return alias && typeOf(alias, seen.add(id))
+  }
+  for (const [id, token] of tokens) token.type ??= typeOf(id)
   const ids = tier =>
     [...tokens.keys()].filter(id => tokens.get(id).tier === tier)
   return {
@@ -295,7 +311,7 @@ function component(source, id, to, near) {
 
 export async function addToken(id, value, dark) {
   const config = await draftConfig()
-  const source = await read(config)
+  const source = read()
   if (!ID.test(id))
     refuse(
       `"${id}" is not a token id: use lower case words joined by dots, like inset.lg`,
