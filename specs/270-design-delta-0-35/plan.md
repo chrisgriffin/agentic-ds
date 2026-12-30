@@ -12,9 +12,9 @@ No new file and no new code.
 
 | Case | Behavior | Test |
 | --- | --- | --- |
-| The generated hook is behind the installed version | `dock --check` fails | the `dock --check` run in the runnable line |
+| The generated hook is behind the installed version | `dock`, then Prettier, leaves a diff | run by hand before the commit |
 | A new finding at `error` | The gate fails, and it is fixed at its cause | `npm run drift:verify` |
 
 ## Surfaces touched
 
-- `README.md` and `docs/architecture.md` name the range.
+- `README.md` and `docs/architecture.md` repeat the version number; they drop it.
