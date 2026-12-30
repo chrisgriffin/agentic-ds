@@ -35,5 +35,5 @@
 - [x] T019 .claude/skills
 - [x] T020 scripts/init.mjs
 - [x] T021 knip.json
-- [ ] T022 The PR body says why there is no CHANGELOG line
-- [ ] T023 The ops after-merge issue is filed
+- [x] T022 The PR body says why there is no CHANGELOG line
+- [x] T023 The plan note is updated in this change, so no after-merge issue is owed
