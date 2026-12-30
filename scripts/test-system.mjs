@@ -202,3 +202,16 @@ export function tokenSystem(t, options) {
   mkdirSync(copy.at("components/badge"), { recursive: true })
   return copy
 }
+
+/** `copy`'s token config with a contrast pair no colors can pass. */
+export function failContrast(copy) {
+  copy.write("own.config.mjs", copy.read("tokens.config.mjs"))
+  copy.write(
+    "tokens.config.mjs",
+    `import own from "./own.config.mjs"
+
+const color = "color.fg.default"
+export default { ...own, contrast: [{ foreground: color, background: color }] }
+`,
+  )
+}

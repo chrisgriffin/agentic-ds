@@ -8,14 +8,15 @@ import { setTimeout as sleep } from "node:timers/promises"
 import { buildManifest } from "@chrisgriffinio/token-forge"
 import { createServer } from "vite"
 
-import { system } from "../../scripts/test-system.mjs"
+import { failContrast, system } from "../../scripts/test-system.mjs"
 import { liveTokens } from "./live-tokens.mjs"
 
 const CSS = "tokens/css/tokens.css"
 const PROBE = "tokens/json/semantics/probe.json"
 
-async function serve(t) {
+async function serve(t, change = () => {}) {
   const copy = system(t, ["tokens/json", "tokens.config.mjs"])
+  change(copy)
   // A token file of the test's own, so no value this system chose is leant on.
   copy.write(PROBE, "{}")
   const errors = []
@@ -77,4 +78,10 @@ test("#242 a token file the build refuses is named, and the last tokens stay", a
   // The next good edit builds, whether or not a page has read the manifest.
   await edit(probe(SIZE), () => css() !== built)
   assert.ok(probed(await manifest()))
+})
+
+test("#266 Storybook starts while a contrast pair fails, to show the colors being fixed", async t => {
+  const { css, manifest } = await serve(t, failContrast)
+  assert.match(css(), /^:root \{/m)
+  assert.ok((await manifest()).length > 0)
 })

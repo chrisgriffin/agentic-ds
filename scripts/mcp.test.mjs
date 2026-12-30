@@ -208,11 +208,12 @@ const runCopy = (
 }
 // A stand-in token-forge whose manifest build runs `body`.
 const tokenForge = body => ({
+  "tokens.config.mjs": 'export default { prefix: "ads" }',
   "node_modules/@chrisgriffinio/token-forge/package.json": JSON.stringify({
     type: "module",
     exports: "./index.mjs",
   }),
-  "node_modules/@chrisgriffinio/token-forge/index.mjs": `export const buildManifest = async () => { ${body} }`,
+  "node_modules/@chrisgriffinio/token-forge/index.mjs": `export const buildManifest = async options => { ${body} }`,
 })
 const resultText = answer => JSON.parse(answer.result.content[0].text)
 
@@ -635,6 +636,42 @@ test("a request handle throws on is an internal error, and the server keeps answ
   }
   assert.equal(answers[2].id, 2)
   assert.equal(resultText(answers[2]).source, "CLAUDE.md")
+})
+
+test("#266 get_theme_tokens answers while a contrast pair fails, so an agent can fix it", () => {
+  const forge = import.meta.resolve("@chrisgriffinio/token-forge")
+  const pair =
+    '{ foreground: "color.fg.sample", background: "color.fg.sample" }'
+  const white = { colorSpace: "srgb", components: [1, 1, 1] }
+  const alias = "{color.white}"
+  const [tokens] = runCopy(
+    [{ id: 1, method: "tools/call", params: { name: "get_theme_tokens" } }],
+    {
+      files: {
+        ...tokenForge(
+          `return (await import(${JSON.stringify(forge)})).buildManifest(options)`,
+        ),
+        "tokens.config.mjs": `export default { prefix: "ads", contrast: [${pair}] }`,
+        "tokens/json/primitives/color.json": JSON.stringify({
+          color: { white: { $type: "color", $value: white } },
+        }),
+        "tokens/json/semantics/color.json": JSON.stringify({
+          color: {
+            fg: {
+              sample: {
+                $type: "color",
+                $value: alias,
+                $extensions: { mode: { light: alias, dark: alias } },
+              },
+            },
+          },
+        }),
+      },
+    },
+  )
+  const answer = resultText(tokens)
+  assert.equal(tokens.result.isError, false, answer.error)
+  assert.equal(answer.tokens[0].name, "--ads-color-fg-sample")
 })
 
 test("an own tool that cannot read what it needs is an error naming why", () => {

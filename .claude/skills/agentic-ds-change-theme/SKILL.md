@@ -22,8 +22,8 @@ Each semantic color has a light and a dark value. Components use only semantic c
 
 ## 3. Hold contrast in both themes
 
-1. `npm run build:tokens`.
-2. `node --test tokens/scripts/contrast.test.mjs`. The build stops first on a pair `tokens.config.mjs` lists under `contrast`, naming its theme. The test reads every text pair the component stylesheets set and checks each at 4.5:1 in both themes, naming each pair that falls short, its theme and its ratio.
+1. `npm run build:tokens`, until it passes: it stops on a pair `tokens.config.mjs` lists under `contrast`, naming its theme.
+2. `node --test tokens/scripts/contrast.test.mjs`. It reads every text pair the component stylesheets set and checks each at 4.5:1 in both themes, naming each pair that falls short, its theme and its ratio.
 3. Fix a pair in the tokens: point the semantic color at another step in that theme, adjust a step's value, or add a step. Never lower the bar or switch the check off. Check every pair, not only the ones the change aimed at: a ramp moved for the brand color moves everything aliasing it.
 4. In the dark theme, expect a conflict: one step rarely carries white text on a `surface.primary` fill at 4.5:1 and also reads as `fg.primary` text on the near-black page. Look at how `fg.on-primary` is aliased today before choosing, and tell the owner which pairs conflicted and what you chose.
 

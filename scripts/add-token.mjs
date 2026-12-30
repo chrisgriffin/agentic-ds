@@ -21,7 +21,7 @@ import { isDeepStrictEqual } from "node:util"
 
 import { buildManifest } from "@chrisgriffinio/token-forge"
 
-import { writeTokens } from "../tokens/scripts/live-tokens.mjs"
+import { draftConfig, writeTokens } from "../tokens/scripts/live-tokens.mjs"
 import { format } from "./format.mjs"
 
 const JSON_DIR = "tokens/json"
@@ -137,8 +137,8 @@ const TIERS = ["primitives", "semantics", "components"]
 // The token source as the questions a new token asks of it. The build says
 // what each token is, and has checked them all; the files say which one holds
 // it and what it points at.
-async function read() {
-  const built = await buildManifest()
+async function read(config) {
+  const built = await buildManifest({ config })
   const tokens = new Map()
   for (const file of readdirSync(JSON_DIR, { recursive: true })) {
     const [tier] = file.split(path.sep)
@@ -294,7 +294,8 @@ function component(source, id, to, near) {
 }
 
 export async function addToken(id, value, dark) {
-  const source = await read()
+  const config = await draftConfig()
+  const source = await read(config)
   if (!ID.test(id))
     refuse(
       `"${id}" is not a token id: use lower case words joined by dots, like inset.lg`,
@@ -339,7 +340,7 @@ export async function addToken(id, value, dark) {
   try {
     writeFileSync(file, JSON.stringify(tree, null, 2))
     format(file, { encoding: "utf8", stdio: "pipe" })
-    await writeTokens()
+    await writeTokens(undefined, config)
   } catch (error) {
     if (before) writeFileSync(file, before)
     else rmSync(file)
@@ -348,11 +349,13 @@ export async function addToken(id, value, dark) {
   console.log(`✓ added ${id} to ${file}`)
   if (tier === "primitives")
     return console.log(`  a semantic token points at it: ${COMMAND} <id> ${id}`)
-  const { name: property } = (await buildManifest()).find(t => t.id === id)
+  const { name: property } = (await buildManifest({ config })).find(
+    t => t.id === id,
+  )
   console.log(
     property
       ? `  a stylesheet uses var(${property})`
-      : "  it does not ship on its own: use it through a token that points at it",
+      : `  it does not ship on its own: a token that does, like a text style, points at it in ${JSON_DIR}/semantics`,
   )
   if (tier === "components")
     console.log(`  components/${name} must use it, or the gate fails`)

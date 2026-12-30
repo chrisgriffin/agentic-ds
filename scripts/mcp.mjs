@@ -142,7 +142,8 @@ const own = {
     }
   },
   // A fresh node each call: an import here would be cached, and an edited
-  // token source would not be read.
+  // token source would not be read. A contrast pair that fails is left to the
+  // gate, so an agent can still read the colors it is fixing.
   get_theme_tokens({ prefix } = {}) {
     let built
     try {
@@ -151,7 +152,7 @@ const own = {
         [
           "--input-type=module",
           "-e",
-          'import { buildManifest } from "@chrisgriffinio/token-forge"; process.stdout.write(JSON.stringify(await buildManifest()))',
+          'import { buildManifest } from "@chrisgriffinio/token-forge"; const { default: own } = await import("./tokens.config.mjs"); process.stdout.write(JSON.stringify(await buildManifest({ config: { ...own, contrast: [] } })))',
         ],
         {
           cwd: root,

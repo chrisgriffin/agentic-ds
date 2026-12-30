@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { tokenSystem } from "./test-system.mjs"
+import { failContrast, tokenSystem } from "./test-system.mjs"
 
 // `npm run ds add token` (#154), over a small token source and this checkout's
 // token build: which tier a value makes, where the token lands, and every refusal,
@@ -339,7 +339,7 @@ test("#266 a font size does not ship, and the command says what uses it", t => {
   assert.doesNotMatch(read("tokens/css/tokens.css"), /font-size/)
   assert.match(
     stdout,
-    /it does not ship on its own: use it through a token that points at it\n$/,
+    /it does not ship on its own: a token that does, like a text style, points at it in tokens\/json\/semantics\n$/,
   )
 })
 
@@ -547,4 +547,12 @@ test("a neighbor with no $type is typed by the token it points at", t => {
     $type: "dimension",
     $value: "{inset.sm}",
   })
+})
+
+test("#266 a token is added while a contrast pair fails, since it may be the fix", t => {
+  const copy = setup(t)
+  failContrast(copy)
+  const { status, stderr } = copy.add("spacing.41", "41px")
+  assert.equal(status, 0, stderr)
+  assert.ok(copy.token("primitives/space.json", "spacing.41"))
 })
