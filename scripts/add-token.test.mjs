@@ -571,3 +571,17 @@ test("#266 a primitive a hand-written alias already names can be added", t => {
     $value: { value: 44, unit: "px" },
   })
 })
+
+test("#266 a source the build refuses for its shape stops the token after the write", t => {
+  const { add, edit, read } = setup(t)
+  edit(
+    "tokens/json/semantics/space.json",
+    '"inset": {',
+    '"stray": 1, "inset": {',
+  )
+  const before = read("tokens/json/primitives/space.json")
+  const { status, stderr } = add("spacing.41", "41px")
+  assert.equal(status, 1)
+  assert.match(stderr, /stray is not a token or a group of them/)
+  assert.equal(read("tokens/json/primitives/space.json"), before)
+})
