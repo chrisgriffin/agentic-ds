@@ -307,7 +307,7 @@ export function init(root, argv) {
     ],
     [TEMPLATE.name, name],
     [`--${TEMPLATE.prefix}-`, `--${prefix}-`],
-    [`PREFIX = "${TEMPLATE.prefix}"`, `PREFIX = "${prefix}"`],
+    [`prefix: "${TEMPLATE.prefix}"`, `prefix: "${prefix}"`],
   ]
   if (figma) swaps.push(["FIGMA_FILE_KEY", figma])
 

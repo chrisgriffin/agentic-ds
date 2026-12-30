@@ -1,9 +1,9 @@
 import assert from "node:assert/strict"
-import { execFileSync } from "node:child_process"
 import { mkdirSync, rmSync } from "node:fs"
 import path from "node:path"
 import { test } from "node:test"
 
+import { writeTokens } from "../tokens/scripts/live-tokens.mjs"
 import { tokenSystem } from "./test-system.mjs"
 
 const LOCK = JSON.stringify({
@@ -63,22 +63,17 @@ const PASSES = [
   "every package is installed at its locked version",
   "the contracts and the tokens use one prefix",
   "the built tokens match their source",
-  "every mode a token has reaches the CSS",
   "every token Storybook's own files use exists",
   "every font the tokens name is loaded",
   "every check the release docs require has a job",
   "no doc names Knip's version, which only scripts/check.mjs holds",
 ]
 // Builds the copy's own tokens, so a test does not lean on this checkout's.
-const build = ({ dir }) =>
-  execFileSync(process.execPath, ["tokens/scripts/build-css.mjs"], {
-    cwd: dir,
-    stdio: "ignore",
-  })
+const build = ({ dir }) => writeTokens(dir)
 
-test("a working checkout passes every check, and nothing changes", t => {
+test("a working checkout passes every check, and nothing changes", async t => {
   const copy = setup(t)
-  build(copy)
+  await build(copy)
   const css = copy.read("tokens/css/tokens.css")
   const { status, stdout, stderr } = copy.doctor()
   assert.equal(
@@ -124,7 +119,7 @@ for (const [why, name, break_, found, fix] of [
     "the contracts and the tokens use one prefix",
     c => c.edit("design-delta.json", '"--ads-"', '"--other-"'),
     "tokens are built as --ads-*, and contracts look for --other-*",
-    "make PREFIX in tokens/scripts/source.mjs and conventions.cssVarPrefix in design-delta.json agree",
+    "make prefix in tokens.config.mjs and conventions.cssVarPrefix in design-delta.json agree",
   ],
   [
     "tokens built before the last change",
@@ -139,18 +134,6 @@ for (const [why, name, break_, found, fix] of [
     c => rmSync(c.at("tokens/css"), { recursive: true }),
     "tokens/css/tokens.css is not built",
     "npm run build:tokens",
-  ],
-  [
-    "a third theme with no selector",
-    "every mode a token has reaches the CSS",
-    c =>
-      c.edit(
-        "tokens/json/semantics/color.json",
-        '"dark":',
-        '"contrast": "{color.gray.900}", "dark":',
-      ),
-    'tokens have a "contrast" value, and no selector turns it on, so the build drops it',
-    'add "contrast" to modeSelectors in terrazzo.config.mjs',
   ],
   [
     "a token Storybook uses that is gone",
@@ -177,13 +160,13 @@ for (const [why, name, break_, found, fix] of [
   [
     "a font changed in the tokens alone",
     "every font the tokens name is loaded",
-    c => {
+    async c => {
       c.edit(
         "tokens/json/primitives/typography.json",
         '"Sample Sans"',
         '"Other Sans"',
       )
-      build(c)
+      await build(c)
     },
     "nothing loads Other Sans, which font-family.sans names",
     "add it to .storybook/preview-head.html",
@@ -203,10 +186,10 @@ for (const [why, name, break_, found, fix] of [
     "point docs/testing.md at scripts/check.mjs",
   ],
 ])
-  test(`finds ${why}, and nothing else`, t => {
+  test(`finds ${why}, and nothing else`, async t => {
     const copy = setup(t)
-    build(copy)
-    break_(copy)
+    await build(copy)
+    await break_(copy)
     const { status, stdout } = copy.doctor()
     assert.equal(
       stdout,
@@ -262,7 +245,24 @@ test("with nothing installed it says so, and what it could not check", t => {
     stdout,
     /✗ cannot tell whether the built tokens match their source: .*\n {2}fix: npm ci\n/,
   )
-  assert.match(stdout, /✓ every font the tokens name is loaded\n/)
+  // What needs no package is still checked.
+  assert.match(stdout, /✓ every check the release docs require has a job\n/)
+})
+
+test("a third theme the config does not name stops the build, and doctor says so", async t => {
+  const copy = setup(t)
+  await build(copy)
+  copy.edit(
+    "tokens/json/semantics/color.json",
+    '"dark":',
+    '"contrast": "{color.gray.900}", "dark":',
+  )
+  const { status, stdout } = copy.doctor()
+  assert.equal(status, 1)
+  assert.match(
+    stdout,
+    /✗ cannot tell whether the built tokens match their source: .*"contrast", which is not a theme.*\n {2}fix: fix that first\n/,
+  )
 })
 
 test("a token source that does not load is reported, not thrown", t => {
@@ -272,15 +272,15 @@ test("a token source that does not load is reported, not thrown", t => {
   assert.equal(status, 1)
   assert.match(
     stdout,
-    /✗ cannot tell whether the contracts and the tokens use one prefix: .*JSON.*\n {2}fix: fix that first\n/,
+    /✗ cannot tell whether the built tokens match their source: .*JSON.*\n {2}fix: fix that first\n/,
   )
 })
 
 // npm installs a workspace from its root, whose lock file is the one it reads:
 // the one the system brought with it stays behind, and out of date.
-function inWorkspace(t) {
+async function inWorkspace(t) {
   const copy = setup(t)
-  build(copy)
+  await build(copy)
   rmSync(copy.at("node_modules"), { recursive: true })
   copy.write("../package.json", JSON.stringify({ workspaces: ["system"] }))
   const { packages } = JSON.parse(LOCK)
@@ -293,8 +293,8 @@ function inWorkspace(t) {
 }
 const firstFix = stdout => stdout.match(/✗ .*\n {2}fix: .*\n/)?.[0]
 
-test("#249 in a workspace, the install at its root is the system's", t => {
-  const copy = inWorkspace(t)
+test("#249 in a workspace, the install at its root is the system's", async t => {
+  const copy = await inWorkspace(t)
   assert.equal(
     firstFix(copy.doctor().stdout),
     "✗ nothing is installed\n  fix: npm ci\n",
@@ -311,8 +311,8 @@ test("#249 in a workspace, the install at its root is the system's", t => {
   )
 })
 
-test("#249 in a workspace whose lock file has no such system, npm ci is not the fix", t => {
-  const copy = inWorkspace(t)
+test("#249 in a workspace whose lock file has no such system, npm ci is not the fix", async t => {
+  const copy = await inWorkspace(t)
   const says =
     "✗ ../package-lock.json does not list this system\n  fix: npm install\n"
   copy.edit("../package-lock.json", '"system"', '"other"')
@@ -321,8 +321,8 @@ test("#249 in a workspace whose lock file has no such system, npm ci is not the 
   assert.equal(firstFix(copy.doctor().stdout), says)
 })
 
-test("#249 in a workspace that is installed, a broken token source is not blamed on the install", t => {
-  const copy = inWorkspace(t)
+test("#249 in a workspace that is installed, a broken token source is not blamed on the install", async t => {
+  const copy = await inWorkspace(t)
   record(copy, "..")
   copy.edit("tokens/json/semantics/space.json", "{", "{{")
   assert.match(
