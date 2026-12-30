@@ -407,7 +407,7 @@ test("#141 #142 the engine compares every token a component stylesheet binds", (
     undefined,
     css(
       `${step1};\n  padding-inline: ${probeVar(2)}`,
-      `padding: ${probeVar(1)} ${probeVar(2)}`,
+      `padding: ${probeVar(1)} calc(${probeVar(2)} * 2)`,
     ),
     css(step1, `padding-block: calc(${probeVar(1)} * 2)`),
     css("&:hover", `&:active { gap: ${probeVar(1)}; }\n\n  &:hover`),
@@ -439,7 +439,7 @@ test("#141 #142 the engine compares every token a component stylesheet binds", (
   ])
   expect(
     found.filter(entry => !ofProbe(entry)),
-    "no contract is compared with these: bind each in its component's contract, a state's under `when: { state }`, and write a shorthand of several values, or a calc(), as longhands of one token each (docs/testing.md, contract-coverage)",
+    "no contract is compared with these: bind each in its component's contract, a state's under `when: { state }`, and write a calc(), or a shorthand with one in it, as longhands of one token each (docs/testing.md, contract-coverage)",
   ).toEqual([])
 }, 60_000)
 
