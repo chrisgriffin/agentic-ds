@@ -746,7 +746,8 @@ const primitiveIds = async cwd =>
 // Every finding is an unused semantic token, at warn: never an error, never a
 // primitive, and the same list whether or not tokens/css is built. A font size
 // no text style uses is one the built CSS does not declare: unemitted.
-const onlyUnusedSemanticWarnings = async (cwd, label) => {
+const onlyUnusedSemanticWarnings = async (cwd, built) => {
+  const label = built ? "with tokens/css built" : "with no tokens/css"
   const findings = audit(cwd)
   const primitives = await primitiveIds(cwd)
   assert.ok(findings.length > 0, `${label}: no unused semantic token listed`)
@@ -755,7 +756,7 @@ const onlyUnusedSemanticWarnings = async (cwd, label) => {
     assert.match(f.ruleId, /^tokens\/token-(unreferenced|unemitted)$/, at)
     assert.equal(
       f.ruleId.endsWith("unemitted"),
-      label.endsWith("built") && f.entity.startsWith("font-size."),
+      built && f.entity.startsWith("font-size."),
       at,
     )
     assert.equal(f.severity, "warn", at)
@@ -769,16 +770,13 @@ const onlyUnusedSemanticWarnings = async (cwd, label) => {
     .sort()
 }
 const auditBeforeAndAfterBuild = async (cwd, prefix) => {
-  const unbuilt = await onlyUnusedSemanticWarnings(cwd, "with no tokens/css")
+  const unbuilt = await onlyUnusedSemanticWarnings(cwd, false)
   await writeTokens(cwd)
   assert.match(
     readFileSync(path.join(cwd, "tokens/css/tokens.css"), "utf8"),
     new RegExp(`--${prefix}-`),
   )
-  assert.deepEqual(
-    await onlyUnusedSemanticWarnings(cwd, "with tokens/css built"),
-    unbuilt,
-  )
+  assert.deepEqual(await onlyUnusedSemanticWarnings(cwd, true), unbuilt)
 }
 
 test("#84 an audit's own copy keeps the committed design snapshots and drops the engine's output", () => {

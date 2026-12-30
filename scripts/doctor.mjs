@@ -36,6 +36,8 @@ const older = (version, least) => {
 
 // Imported when a check asks, so the ones that need no package run without it.
 const forge = () => import("@chrisgriffinio/token-forge")
+let css
+const builtCss = () => (css ??= forge().then(({ buildCss }) => buildCss()))
 
 // Whether `text` loads `family`, the whole name and not the start of a longer
 // one: by a link that names it, an @font-face or a font package. A font
@@ -108,7 +110,7 @@ const CHECKS = [
   [
     "the built tokens match their source",
     async () => {
-      const contents = await (await forge()).buildCss()
+      const contents = await builtCss()
       if (!existsSync(CSS) || read(CSS) !== contents)
         return [
           `${CSS} is ${existsSync(CSS) ? "older than tokens/json" : "not built"}`,
@@ -119,7 +121,7 @@ const CHECKS = [
   [
     "every token Storybook's own files use exists",
     async () => {
-      const contents = await (await forge()).buildCss()
+      const contents = await builtCss()
       const files = filesIn(".storybook", LOOKS).map(file => [file, read(file)])
       // Any prefix: a name left from before a prefix change is the likely one.
       const declared = [contents, ...files.map(([, text]) => text)].join("\n")

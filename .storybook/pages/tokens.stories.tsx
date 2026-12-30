@@ -43,14 +43,15 @@ const Colors = () => (
         {colors.map(({ name, value, themes }) => (
           <tr key={name}>
             <td className={styles.code}>{name}</td>
-            <td className={styles.light}>
-              <Swatch value={themes?.light ?? value} />{" "}
-              <span className={styles.code}>{themes?.light ?? value}</span>
-            </td>
-            <td className={styles.dark}>
-              <Swatch value={themes?.dark ?? value} />{" "}
-              <span className={styles.code}>{themes?.dark ?? value}</span>
-            </td>
+            {(["light", "dark"] as const).map(theme => {
+              const color = themes?.[theme] ?? value
+              return (
+                <td key={theme} className={styles[theme]}>
+                  <Swatch value={color} />{" "}
+                  <span className={styles.code}>{color}</span>
+                </td>
+              )
+            })}
           </tr>
         ))}
       </tbody>
