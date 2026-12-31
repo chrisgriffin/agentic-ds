@@ -118,3 +118,15 @@ test("#224 every package in package-lock.json comes from the npm registry, none 
     .map(([key, { resolved }]) => `${key} from ${resolved}`)
   assert.deepEqual(elsewhere, [])
 })
+
+// glob: the advisories Dependabot's security run reported cover every
+// release from 9.0.0 before 15.0.14, all of 14.x included, so the glob
+// override in package.json lifts each copy to 15 (#276).
+test("#276 no glob in package-lock.json resolves before 15.0.14", () => {
+  const entries = entriesOf("glob")
+  assert.ok(entries.length > 0, "package-lock.json holds no glob at all")
+  const affected = entries
+    .filter(([, entry]) => inRange(entry.version, "9.0.0", "15.0.14"))
+    .map(([key, entry]) => `${key} at ${entry.version ?? "(no version)"}`)
+  assert.deepEqual(affected, [])
+})
