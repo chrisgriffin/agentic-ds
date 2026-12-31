@@ -3,6 +3,54 @@
 Entries start with the first release; `release-pr.yml` writes each one from
 the Conventional Commits since the previous tag.
 
+## [0.2.0](https://github.com/chrisgriffin/agentic-ds/compare/v0.1.0...v0.2.0) (2026-12-31)
+
+### ⚠ BREAKING CHANGES
+
+* **tokens:** a font size no longer has a custom property of its own. A
+stylesheet sets a text style, font: var(--ads-typography-body-md), or reads
+one of its parts, --ads-typography-body-md-font-size. Spacing and radius
+sizes ship in rem.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+
+### Features
+
+* **tokens:** build the tokens with @chrisgriffinio/token-forge ([#266](https://github.com/chrisgriffin/agentic-ds/issues/266)) ([81ac154](https://github.com/chrisgriffin/agentic-ds/commit/81ac154a2bdabce21c26558f335ecae854cc90c9))
+
+### Bug Fixes
+
+* **deps:** override glob past the 14.x advisories ([a3bf4af](https://github.com/chrisgriffin/agentic-ds/commit/a3bf4af79c32fc179c0186dcbf8470150053f23f))
+* **ds:** add token reads the files alone, so a dangling alias can be repaired ([#266](https://github.com/chrisgriffin/agentic-ds/issues/266)) ([ee695f9](https://github.com/chrisgriffin/agentic-ds/commit/ee695f939e085f3fe5fd1e34cdc9b9f99910f0ef))
+* **test:** copy design-delta.json without its design block ([#258](https://github.com/chrisgriffin/agentic-ds/issues/258)) ([3eb25c2](https://github.com/chrisgriffin/agentic-ds/commit/3eb25c204f8da91ac4d922ed02a45bf5b5a144d4))
+* **test:** match the edit-hook tests by words a created copy keeps ([#258](https://github.com/chrisgriffin/agentic-ds/issues/258)) ([f773a62](https://github.com/chrisgriffin/agentic-ds/commit/f773a62473768e97fa9db416599d4694fec5f5a3))
+* **tokens:** add and read tokens while a contrast pair fails ([#266](https://github.com/chrisgriffin/agentic-ds/issues/266)) ([8399af9](https://github.com/chrisgriffin/agentic-ds/commit/8399af9d61e0996ba82fa4ba3fc2bb7986c39d4a))
+
+### Documentation
+
+* **agents:** keep CLAUDE.md under its size limit in a renamed copy ([#266](https://github.com/chrisgriffin/agentic-ds/issues/266)) ([df5a2d0](https://github.com/chrisgriffin/agentic-ds/commit/df5a2d0cf0b209aa5824c90e1462aafb67067521))
+* **releasing:** the template merges main back through a GitHub App ([c907772](https://github.com/chrisgriffin/agentic-ds/commit/c90777298e30d8c9097b67e69631411617299f0d))
+* **spec:** build the tokens with @chrisgriffinio/token-forge ([#266](https://github.com/chrisgriffin/agentic-ds/issues/266)) ([fb1286d](https://github.com/chrisgriffin/agentic-ds/commit/fb1286dc4e4a01a585b0f5704765e476b2dad658))
+* **spec:** install the shared configs as @chrisgriffinio/config ([b6a44b3](https://github.com/chrisgriffin/agentic-ds/commit/b6a44b3f2f33aef8fb62523831a8f36c5914f26f))
+* **spec:** move to design-delta 0.35.0 ([0bb761c](https://github.com/chrisgriffin/agentic-ds/commit/0bb761c09ea0d977f4a7b1c8b732526f1a031439))
+* **spec:** tick the design-delta 0.35.0 tasks ([1734f63](https://github.com/chrisgriffin/agentic-ds/commit/1734f63f026c113a523e38d9cf1addfdc03f8b8d))
+* **spec:** tick the last token-forge tasks ([#266](https://github.com/chrisgriffin/agentic-ds/issues/266)) ([4dcef43](https://github.com/chrisgriffin/agentic-ds/commit/4dcef43ee465419866e32c11c6b8b4577b5f784b))
+* **spec:** tick what the token-forge move has built ([#266](https://github.com/chrisgriffin/agentic-ds/issues/266)) ([47e19fb](https://github.com/chrisgriffin/agentic-ds/commit/47e19fb7f0af6808e66b8b4cbcf59c42362bc256))
+* stop repeating the design-delta version number ([f1b82aa](https://github.com/chrisgriffin/agentic-ds/commit/f1b82aacc17d6149c842ff80e9e4bc4eed62f313))
+
+### Code Refactoring
+
+* **test:** run nested tests through one helper both files call ([#258](https://github.com/chrisgriffin/agentic-ds/issues/258)) ([6aee721](https://github.com/chrisgriffin/agentic-ds/commit/6aee72151a2558f2f0423adda6ebdc35937a69e1))
+* **tokens:** keep each contrast pair and theme list in one place ([#266](https://github.com/chrisgriffin/agentic-ds/issues/266)) ([0b1335e](https://github.com/chrisgriffin/agentic-ds/commit/0b1335ee8168cc3195ec7d8bb4a37fb22f6ba0c0))
+* **tokens:** keep one record per token in the add command ([#266](https://github.com/chrisgriffin/agentic-ds/issues/266)) ([7c2b597](https://github.com/chrisgriffin/agentic-ds/commit/7c2b5971810c6b3c2443f8d8d5b091e1721c11f6))
+
+### Build System
+
+* **deps-dev:** bump js-yaml from 4.3.2 to 4.3.3 ([c328dac](https://github.com/chrisgriffin/agentic-ds/commit/c328dac593ee6b5fc9d2ec590eb189cee3f1fbd1))
+* **deps-dev:** bump minimatch from 11.0.10 to 11.0.31 ([f05199f](https://github.com/chrisgriffin/agentic-ds/commit/f05199f241e8384efbb134772e65c0f91e8a00bd))
+* **deps:** bump ws from 8.23.1 to 8.23.4 ([8a823a1](https://github.com/chrisgriffin/agentic-ds/commit/8a823a156aab5222a73fcf8d699e68a3871b159f))
+* install the shared configs as @chrisgriffinio/config ([c9d8e7d](https://github.com/chrisgriffin/agentic-ds/commit/c9d8e7d09a19629a6297d6969cf9d0aec97eb6a3))
+
 ## 0.1.0 (2026-12-28)
 
 ### ⚠ BREAKING CHANGES
