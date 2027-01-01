@@ -23,7 +23,7 @@ npm run build:package     # components/ and the tokens → dist/, what a project
 npm run drift:verify      # design-delta: every contract against its code and styles
 npm run ds                # the commands: add component, add token, check, doctor
 npm run storybook         # the stories, the Tokens page, the Design Drift page
-npm run typecheck         # tsc --noEmit: components, tokens/scripts, .storybook, test-utils, types, vitest.setup.ts
+npm run typecheck         # tsc --noEmit, over what tsconfig.json includes
 npm run verify            # the first half of build / ci, typecheck included; Storybook builds in storybook / ci
 ```
 
@@ -33,13 +33,13 @@ jsdom cannot measure contrast, so `tokens/scripts/contrast.test.mjs` holds every
 
 ## Architecture — the couplings the gate misses
 
-`npm run ds doctor` reports the prefix, font, mode, job and Knip rows.
+`npm run ds doctor` reports the prefix, font, job and Knip rows.
 
 | If you touch                                              | Then                                                                                                                    |
 | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `PREFIX` in `tokens/scripts/source.mjs`                   | `conventions.cssVarPrefix` in `design-delta.json`, and every `--ads-*` reference in `components/**` and `.storybook/**` |
+| `prefix` in `tokens.config.mjs`                           | `conventions.cssVarPrefix` in `design-delta.json`, and every `--ads-*` reference in `components/**` and `.storybook/**` |
 | a font family in `tokens/json/primitives/typography.json` | the font links in `.storybook/preview-head.html`                                                                        |
-| a semantic token's `$extensions.mode`                     | `modeSelectors` in `terrazzo.config.mjs`, and the theme test in `tokens/scripts/tokens.test.mjs`                        |
+| the themes in `tokens.config.mjs`                         | the list in the `agentic-ds-change-theme` skill, § Change it                                                            |
 | a prop or an element in `<name>.tsx`                      | `<name>.contract.json` (props, anatomy) and `<name>.figma.tsx`; `npm run drift:verify` reports the first two            |
 | a job name in `.github/workflows/*.yml`                   | the check list in `docs/releasing.md`                                                                                   |
 | `components/badge/*`                                      | the templates in `scripts/add-component.mjs`, which copy its shape                                                      |

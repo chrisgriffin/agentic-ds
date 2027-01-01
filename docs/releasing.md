@@ -19,7 +19,9 @@ A release of agentic-ds is a `vX.Y.Z` tag with a GitHub Release, whose notes are
    then publishes the create command to npm (below)<!-- /init -->.
 5. `sync-main-to-develop.yml` merges `main` back into `develop`. When the
    merge conflicts, or `develop`'s ruleset refuses the push, it opens a
-   `sync/main-to-develop-*` PR instead, for a human to merge.
+   `sync/main-to-develop-*` PR instead, for a human to merge<!-- init -->. In
+   the template that job is off: a GitHub App merges `main` back itself, and
+   opens the PR only when the merge conflicts<!-- /init -->.
 
 All three files are thin stubs calling the shared release workflows in the
 public `chrisgriffin/workflows` repo. The same push to `main` also runs

@@ -3,24 +3,42 @@
 // edit under tokens/json/ while Storybook runs. Vite sends the new stylesheet
 // to the page on its own; the manifest is a module, `virtual:token-manifest`,
 // that this reloads.
+import { mkdirSync, writeFileSync } from "node:fs"
 import path from "node:path"
+import { pathToFileURL } from "node:url"
 
-import { buildManifest } from "./build-manifest.mjs"
-import { writeTokensCSS } from "./build-tokens.mjs"
-import { JSON_DIR, loadSource } from "./source.mjs"
+import { buildCss, buildManifest } from "@chrisgriffinio/token-forge"
 
 const MODULE = "virtual:token-manifest"
 const RESOLVED = `\0${MODULE}`
 
-export function liveTokens({
-  jsonDir = JSON_DIR,
-  write = writeTokensCSS,
-} = {}) {
+/**
+ * The token config with no contrast pairs, for what shows or changes a token: a
+ * pair that fails is fixed with these. `build:tokens` and the gate judge them.
+ */
+export async function draftConfig(cwd = process.cwd()) {
+  const file = pathToFileURL(path.join(cwd, "tokens.config.mjs"))
+  return { ...(await import(file)).default, contrast: [] }
+}
+
+/**
+ * What `npm run build:tokens` writes, for code that builds as it runs. `config`
+ * is the project's own when left out.
+ */
+export async function writeTokens(cwd = process.cwd(), config) {
+  const css = await buildCss({ cwd, config })
+  const file = path.join(cwd, "tokens/css/tokens.css")
+  mkdirSync(path.dirname(file), { recursive: true })
+  writeFileSync(file, css)
+}
+
+export function liveTokens(cwd) {
+  const jsonDir = path.join(cwd, "tokens/json")
   let manifest
   const build = async () => {
-    const source = loadSource(jsonDir)
-    const built = await buildManifest(source)
-    await write(source.document)
+    const config = await draftConfig(cwd)
+    const built = await buildManifest({ cwd, config })
+    await writeTokens(cwd, config)
     manifest = built
   }
   return {

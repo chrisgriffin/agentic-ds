@@ -23,7 +23,7 @@ const config: StorybookConfig = {
   // page: the same verdict CI gates on, never a second comparison.
   viteFinal: config => ({
     ...config,
-    plugins: [...(config.plugins ?? []), liveTokens()],
+    plugins: [...(config.plugins ?? []), liveTokens(root)],
     define: {
       ...config.define,
       __DRIFT_AUDIT__: execFileSync(

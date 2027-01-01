@@ -71,7 +71,11 @@ test("#85 #119 a copy with both examples removed by step 6 verifies green, its u
       "the removed examples' tokens are not listed",
     )
     for (const f of findings) {
-      assert.equal(f.ruleId, "tokens/token-unreferenced", f.message)
+      // A font size ships only inside a text style, so an unused one is a token
+      // the built CSS does not declare.
+      assert.match(f.ruleId, /^tokens\/token-(unreferenced|unemitted)$/)
+      if (f.ruleId.endsWith("unemitted"))
+        assert.match(f.entity, /^font-size\./, f.message)
       assert.equal(f.severity, "warn", f.message)
     }
 
@@ -95,7 +99,12 @@ test("#240 the token tests pass once step 5 has renamed the brand's ramp", () =>
   const ROOT = fileURLToPath(root)
   const dir = mkdtempSync(path.join(tmpdir(), "setup-240-"))
   try {
-    for (const entry of ["tokens", "components", "terrazzo.config.mjs"])
+    for (const entry of [
+      "tokens",
+      "components",
+      "scripts",
+      "tokens.config.mjs",
+    ])
       cpSync(path.join(ROOT, entry), path.join(dir, entry), { recursive: true })
     symlinkSync(path.join(ROOT, "node_modules"), path.join(dir, "node_modules"))
     const [, ramp] = skill.match(/the template's is `color\.(\w+)`/)

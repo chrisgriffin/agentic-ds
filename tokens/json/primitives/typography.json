@@ -105,5 +105,14 @@
       "$type": "number",
       "$value": 1.5
     }
+  },
+  "letter-spacing": {
+    "0": {
+      "$type": "dimension",
+      "$value": {
+        "value": 0,
+        "unit": "px"
+      }
+    }
   }
 }

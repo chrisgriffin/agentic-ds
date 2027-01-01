@@ -8,10 +8,10 @@
 //
 // It writes the one file, then the token build judges the result: a token the
 // build refuses is taken back out.
-import { execFileSync } from "node:child_process"
 import {
   existsSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -19,7 +19,9 @@ import {
 import path from "node:path"
 import { isDeepStrictEqual } from "node:util"
 
-import { loadSource, PREFIX, typeOf } from "../tokens/scripts/source.mjs"
+import { buildManifest } from "@chrisgriffinio/token-forge"
+
+import { draftConfig, writeTokens } from "../tokens/scripts/live-tokens.mjs"
 import { format } from "./format.mjs"
 
 const JSON_DIR = "tokens/json"
@@ -130,24 +132,53 @@ function nearest(all, id) {
   return { depth, ids: depth ? all.filter(one => shared(one) === depth) : [] }
 }
 
-// The token source as the questions a new token asks of it.
+const TIERS = ["primitives", "semantics", "components"]
+
+// Each token in a tree as [id, $type, $value]: a token takes its group's
+// $type when it has none.
+function* entries(node, type, trail = []) {
+  if (!node || typeof node !== "object") return
+  const held = node.$type ?? type
+  if ("$value" in node) return yield [trail.join("."), held, node.$value]
+  for (const [key, child] of Object.entries(node))
+    if (!key.startsWith("$")) yield* entries(child, held, [...trail, key])
+}
+
+// The token source as the questions a new token asks of it, from the files
+// alone: the build after the write judges the result, so a source the build
+// refuses now, like a hand-written alias to a primitive not yet added, can
+// still take the token that repairs it.
 function read() {
-  const { document, files } = loadSource(JSON_DIR)
-  const ids = tier => [...files[tier].keys()]
-  const tierOf = id => Object.keys(files).find(tier => files[tier].has(id))
+  const tokens = new Map()
+  for (const file of readdirSync(JSON_DIR, { recursive: true }).sort()) {
+    const [tier] = file.split(path.sep)
+    if (!TIERS.includes(tier) || !file.endsWith(".json")) continue
+    const tree = JSON.parse(readFileSync(path.join(JSON_DIR, file), "utf8"))
+    for (const [id, type, value] of entries(tree))
+      tokens.set(id, { tier, file, type, value })
+  }
+  // An alias with no $type is the type of the token it names.
+  const typeOf = (id, seen = new Set()) => {
+    const token = tokens.get(id)
+    if (!token || token.type || seen.has(id)) return token?.type
+    const alias = /^\{(.*)\}$/.exec(String(token.value))?.[1]
+    return alias && typeOf(alias, seen.add(id))
+  }
+  for (const [id, token] of tokens) token.type ??= typeOf(id)
+  const ids = tier =>
+    [...tokens.keys()].filter(id => tokens.get(id).tier === tier)
   return {
-    files,
+    tokens,
     ids,
-    tierOf,
-    type: id => typeOf(document, id),
-    value: id =>
-      id.split(".").reduce((node, key) => node[key], document).$value,
+    tierOf: id => tokens.get(id)?.tier,
+    type: id => tokens.get(id)?.type,
+    value: id => tokens.get(id)?.value,
     // The id of the token `given` names, or undefined for a raw value.
     target(given) {
       const id = given.replace(/^\{(.*)\}$/, "$1")
-      if (tierOf(id)) return id
+      if (tokens.has(id)) return id
       if (!ID.test(id)) return
-      const near = nearest(Object.keys(files).flatMap(ids), id).ids
+      const near = nearest(TIERS.flatMap(ids), id).ids
       refuse(
         `no token ${id}${near.length ? `; the nearest are ${near.slice(0, 12).join(", ")}` : ""}`,
       )
@@ -278,7 +309,8 @@ function component(source, id, to, near) {
   return { $type: source.type(to), $value: `{${to}}` }
 }
 
-export function addToken(id, value, dark) {
+export async function addToken(id, value, dark) {
+  const config = await draftConfig()
   const source = read()
   if (!ID.test(id))
     refuse(
@@ -297,11 +329,10 @@ export function addToken(id, value, dark) {
       ? "semantics"
       : "components"
 
-  for (const one of ["primitives", "semantics", "components"])
-    for (const [other, file] of source.files[one])
-      if (other === id) refuse(`${id} is already in ${JSON_DIR}/${file}`)
-      else if (other.startsWith(`${id}.`))
-        refuse(`${id} is a group: it holds ${other}`)
+  for (const [other, { file }] of source.tokens)
+    if (other === id) refuse(`${id} is already in ${JSON_DIR}/${file}`)
+    else if (other.startsWith(`${id}.`))
+      refuse(`${id} is a group: it holds ${other}`)
   const token = {
     primitives: () => primitive(source, id, value, near),
     semantics: () => semantic(source, id, to, dark, near),
@@ -312,7 +343,7 @@ export function addToken(id, value, dark) {
 
   // Its nearest neighbor's file, or for a new group one named for it.
   const home =
-    source.files[tier].get(near[tier]?.ids[0]) ?? `${tier}/${name}.json`
+    source.tokens.get(near[tier]?.ids[0])?.file ?? `${tier}/${name}.json`
   const file = path.join(JSON_DIR, home)
   const before = existsSync(file) && readFileSync(file, "utf8")
   const tree = before ? JSON.parse(before) : {}
@@ -324,20 +355,23 @@ export function addToken(id, value, dark) {
   mkdirSync(path.dirname(file), { recursive: true })
   try {
     writeFileSync(file, JSON.stringify(tree, null, 2))
-    loadSource(JSON_DIR)
-    const quiet = { encoding: "utf8", stdio: "pipe" }
-    format(file, quiet)
-    execFileSync(process.execPath, ["tokens/scripts/build-css.mjs"], quiet)
+    format(file, { encoding: "utf8", stdio: "pipe" })
+    await writeTokens(undefined, config)
   } catch (error) {
     if (before) writeFileSync(file, before)
     else rmSync(file)
     throw error
   }
   console.log(`✓ added ${id} to ${file}`)
+  if (tier === "primitives")
+    return console.log(`  a semantic token points at it: ${COMMAND} <id> ${id}`)
+  const { name: property } = (await buildManifest({ config })).find(
+    t => t.id === id,
+  )
   console.log(
-    tier === "primitives"
-      ? `  a semantic token points at it: ${COMMAND} <id> ${id}`
-      : `  a stylesheet uses var(--${PREFIX}-${id.replaceAll(".", "-")})`,
+    property
+      ? `  a stylesheet uses var(${property})`
+      : `  it does not ship on its own: a token that does, like a text style, points at it in ${JSON_DIR}/semantics`,
   )
   if (tier === "components")
     console.log(`  components/${name} must use it, or the gate fails`)
