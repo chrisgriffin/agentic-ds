@@ -3,6 +3,8 @@
 Entries start with the first release; `release-pr.yml` writes each one from
 the Conventional Commits since the previous tag.
 
+## [0.2.1](https://github.com/chrisgriffin/agentic-ds/compare/v0.2.0...v0.2.1) (2027-01-01)
+
 ## [0.2.0](https://github.com/chrisgriffin/agentic-ds/compare/v0.1.0...v0.2.0) (2026-12-31)
 
 ### ⚠ BREAKING CHANGES
