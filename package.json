@@ -60,7 +60,7 @@
   "prettier": "@chrisgriffinio/config/prettier",
   "devDependencies": {
     "@chrisgriffinio/config": "^1.3.0",
-    "@chrisgriffinio/token-forge": "^0.2.0",
+    "@chrisgriffinio/token-forge": "^0.2.1",
     "@figma/code-connect": "^2.1.0",
     "@storybook/addon-a11y": "^10.6.6",
     "@storybook/addon-docs": "^10.6.6",
